@@ -29,7 +29,6 @@
     "chroma-js": "^2.4.2",
     "cytoscape": "^3.30.3",
     "cytoscape-edgehandles": "^4.0.1",
-    "danfojs": "^1.2.0",
     "html2canvas": "1.4.1",
     "jose": "^4.14.1",
     "marked": "^4.3.0",
@@ -42,10 +41,10 @@
     "vue-i18n": "^11.4.25",
     "vue-router": "^4.0.12",
     "vuestic-ui": "1.10.3",
-    "xlsxreader": "file:vendor/xlsxreader-0.1.0.tgz"
-  },
-  "overrides": {
-    "xlsx": "file:vendor/xlsx-0.19.3.tgz"
+    "xlsxreader": "file:vendor/xlsxreader-0.1.0.tgz",
+    "dflib": "file:vendor/dflib-0.2.0.tgz",
+    "dfconverters": "file:vendor/dfconverters-0.2.0.tgz",
+    "@tensorflow/tfjs": "4.22.0"
   },
   "devDependencies": {
     "@capacitor/android": "8.6.3",

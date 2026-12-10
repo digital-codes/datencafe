@@ -15,17 +15,47 @@ import Plotly from "plotly.js-dist-min"; // v2.8
 
 
 // dataframe
-//import * as dfd from 'danfojs/dist/danfojs-browser/src';
-import {
-  DataFrame,
-  concat,
-  merge,
-  toJSON,
-  toCSV,
-  readCSV,
-  readJSON,
-  readExcel,
-} from "danfojs/dist/danfojs-browser/src";
+import DataFrame, { Series } from "dflib";
+import { stringifyCsv } from "@/services/csvParse";
+
+// dtype adapter: dflib dtypes -> the app's int32|float32|string vocabulary
+export function ctypesOf(df: DataFrame): string[] {
+  return df.columnNames().map((col) => {
+    const dtype = df.getDtypes()[col];
+    if (dtype === "number") {
+      const values = df.column(col).values;
+      const numerics = values.filter(
+        (v: any) => typeof v === "number" && !isNaN(v)
+      ) as number[];
+      const allInt =
+        numerics.length > 0 && numerics.every((v) => Number.isInteger(v));
+      return allInt ? "int32" : "float32";
+    }
+    if (dtype === "number-with-nan" || dtype === undefined) {
+      // NaN-containing numeric columns lost their inferred type
+      return "float32";
+    }
+    return "string";
+  });
+}
+
+// CSV download over toArray(true) (replaces danfojs dfd.toCSV download path)
+export function toCsvDownload(
+  df: DataFrame,
+  options: { fileName?: string; download?: boolean; delimiter?: string } = {}
+): void {
+  if (!options.download) return;
+  const csv = stringifyCsv(df.toArray(true), options.delimiter ?? ",");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = options.fileName ?? "datencafe-export.csv";
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
 
 // nodeTypes
 //const typeFile = "../assets/nodes/nodeTypes.json"
@@ -69,13 +99,17 @@ export class DcNode {
   static readonly Plotly = Plotly
   static readonly dfd = {
     DataFrame: DataFrame,
-    toJSON: toJSON,
-    toCSV: toCSV,
-    readExcel: readExcel,
-    readCVS: readCSV,
-    readJSON: readJSON,
-    concat: concat,
-    merge: merge,
+    Series: Series,
+    toJSON: (df: DataFrame) => df.toJSON(true),
+    toCSV: toCsvDownload,
+    concat: DataFrame.concat.bind(DataFrame),
+    merge: (o: {
+      left: DataFrame;
+      right: DataFrame;
+      on: string | string[];
+      how?: "inner" | "left" | "outer";
+    }) => o.left.join(o.right, o.on, o.how ?? "inner"),
+    ctypes: ctypesOf,
   }; // dfd
   //static readonly dfd = dfd
   // instance part
