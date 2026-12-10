@@ -24,6 +24,8 @@ Visit the prototye to get more information on idea and current implementation st
 
 Framework is [Vue](https://vuejs.org/) version 3 built with [Vite](https://vite.dev/), UI kit is [Vuestic UI](https://ui.vuestic.dev/). The former Ionic 6 shell was replaced in the modernization phase 01 (Vite toolchain, Vuestic layout/theme, vue-router, vitest). Documents (text content) are in German, code and specs in English.
 
+The data engine runs on the in-house [dfLib](https://github.com/digital-codes/dfLib) DataFrame (vendored tarballs under `vendor/`, pulled in during modernization phase 02; danfojs and TensorFlow.js are gone from the pipeline - tfjs survives only behind the dfConverters conversion boundary until the ML lab phase).
+
 Flow editor is [cytoscape](https://js.cytoscape.org/). Potential lightweight alternative  [vue-flow](https://vueflow.dev/). Custom/simple solution should be possible, we don't need much magic here.
 
 Data processing library is [Danfo.js](https://danfo.jsdata.org/) providing "Pandas"-like dataframes. Some Tensor functions available as well, not tested yet.
@@ -32,8 +34,7 @@ Orange3 [widget symbols](https://orangedatamining.com/widget-catalog/) are used 
 
 **XLSX**
 
-Excel files are opened by the in-house [xlsxReader](https://github.com/digital-codes/xlsxReader) library (JSZip + browser XML only; consumed locally from `vendor/xlsxreader-0.1.0.tgz`). The SheetJS `xlsx` package is no longer used by the app; it remains only as a transitive dependency of Danfo.js until the data-engine migration replaces Danfo (vendored tarball in `vendor/`).
-Danfo.js itself ships an older XLSX version that is not used to import files; older XLSX versions have security advisories ([SheetJS](https://cdn.sheetjs.com/advisories/CVE-2023-30533)) that can be ignored for this project.
+Excel files are opened by the in-house [xlsxReader](https://github.com/digital-codes/xlsxReader) library (JSZip + browser XML only; consumed locally from `vendor/xlsxreader-0.1.0.tgz`). The SheetJS `xlsx` package is fully removed from the app and its dependency tree.
 
 
 ### Data Processing 
