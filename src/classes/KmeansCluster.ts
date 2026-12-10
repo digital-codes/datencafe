@@ -4,13 +4,19 @@ import { DcNode } from "./DcNode";
 import { SigPort } from "./DcNode";
 import { DataSpecs } from "./DcNode";
 import { NodeSpec } from "@/services/GlobalDefs";
+// echarts adapter + tile config (cluster scatter via config)
+import { chart, ChartHandle, ChartTileConfig } from "@/services/echarts";
+import i18n from "@/i18n";
+import scatterTile from "@/assets/charts/scatter.json";
+
+const tileConfig = scatterTile as unknown as ChartTileConfig;
 
 export class KmeansCluster extends DcNode {
   // properties
   private updCnt = 0;
   static _display = true;
   static _type = NodeSpec.CHART; //"chart"
-  private plot: any = null;
+  private plot: ChartHandle | null = null;
   // constructor
   constructor(id: string, typeInfo: any) {
     // although we need to call this first,
@@ -231,54 +237,45 @@ export class KmeansCluster extends DcNode {
     kmDf.print()
     // add to datastore ...
 
-    const traces = [];
+    const series = [];
     // clusters
     for (const i in clusters) {
       const X = clusters[i].map((item: any) => item.x);
       const Y = clusters[i].map((item: any) => item.y);
-      const trace = {
-        x: X,
-        y: Y,
-        mode: "markers",
+      const s = {
         name: "Cluster" + String(i),
-        marker: {
-          //color: assignedPoints.column("centroid").values,
-          size: 10,
-          opacity: 0.8,
-        },
+        type: tileConfig.series.type,
+        symbol: tileConfig.series.symbol,
+        symbolSize: tileConfig.series.symbolSize,
+        opacity: 0.8,
+        data: X.map((x: any, j: number) => [x, Y[j]]),
       };
-      traces.push(trace);
+      series.push(s);
     }
 
-    // centroids
-    const ctrace = {
-      x: centroids.map((centroid) => centroid.x),
-      y: centroids.map((centroid) => centroid.y),
-      mode: "markers",
+    // centroids (black diamonds, like the former cross markers)
+    series.push({
       name: "Centroids",
-      marker: {
-        color: "black",
-        size: 15,
-        symbol: "cross",
-      },
-    };
-    traces.push(ctrace);
+      type: tileConfig.series.type,
+      symbol: "diamond",
+      symbolSize: 15,
+      itemStyle: { color: "black" },
+      data: centroids.map((centroid: any) => [centroid.x, centroid.y]),
+    });
 
-    const layout = {
-      title: "K-Means Clustering",
-      xaxis: {
-        title: xName,
-      },
-      yaxis: {
-        title: yName,
-      },
+    const option = {
+      title: { text: "K-Means Clustering", left: "center" },
+      tooltip: { trigger: tileConfig.tooltip },
+      legend: { bottom: 0, type: "scroll" },
+      grid: { left: "10%", right: "5%", top: "15%", bottom: "15%", containLabel: true },
+      xAxis: { type: "value", name: xName },
+      yAxis: { type: "value", name: yName },
+      series,
     };
 
-    this.plot = await DcNode.Plotly.newPlot(
-      divId,
-      traces as any,
-      layout as any
-    );
+    this.plot = chart(document.getElementById(divId)!);
+    this.plot.setOption(option);
+    this.plot.resize();
 
     await this.messaging.emit(DcNode.signals.NODEANIMATE, this.id);
     //await super.messaging.emit(divId) // div used for signalling ..
@@ -353,30 +350,7 @@ export class KmeansCluster extends DcNode {
       DcNode.print("Empty plot");
       return "";
     }
-    const png = await DcNode.Plotly.toImage(this.plot, {
-      format: "png",
-      width: 1280,
-      height: 720 * 1,
-    });
-    return png;
+    return this.plot.getDataURL({ type: "png", pixelRatio: 2 });
   }
 }
 
-/*
-refresh maybe like so
-setTimeout(() => {
-  // Update layout
-  const newLayout = {
-    title: 'Updated Plot'
-  };
-
-  // Update plot layout
-  Plotly.update('plot', {}, newLayout);
-}, 5000);
-
-or // Update plot with new data and layout
-  Plotly.react('plot', newData, newLayout);
-}, 5000);
-
-
-*/

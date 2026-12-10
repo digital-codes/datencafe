@@ -97,5 +97,37 @@
     "submit": "Submit",
     "good": "You are logged in",
     "bad": "Login failed"
+  },
+  "charts": {
+    "common": {
+      "values": "Values",
+      "axis": "Axis"
+    },
+    "axis": {
+      "x": "X-Axis",
+      "xValue": "Value"
+    },
+    "line": {
+      "title": "Line Chart"
+    },
+    "bar": {
+      "title": "Bar Chart",
+      "stacked": "Stacked"
+    },
+    "scatter": {
+      "title": "Scatter Plot"
+    },
+    "histogram": {
+      "title": "Histogram",
+      "frequency": "Frequency"
+    },
+    "table": {
+      "title": "Table",
+      "empty": "No data available"
+    },
+    "map": {
+      "title": "Map",
+      "empty": "No GeoJSON data available"
+    }
   }
 }

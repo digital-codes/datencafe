@@ -4,13 +4,19 @@ import { DcNode } from "./DcNode";
 import { SigPort } from "./DcNode";
 import { DataSpecs } from "./DcNode";
 import { NodeSpec } from "@/services/GlobalDefs";
+// echarts adapter + tile config (scatter + trend line via config)
+import { chart, ChartHandle, ChartTileConfig } from "@/services/echarts";
+import i18n from "@/i18n";
+import scatterTile from "@/assets/charts/scatter.json";
+
+const tileConfig = scatterTile as unknown as ChartTileConfig;
 
 export class LinRegress extends DcNode {
   // properties
   private updCnt = 0;
   static _display = true;
   static _type = NodeSpec.CHART; //"chart"
-  private plot: any = null;
+  private plot: ChartHandle | null = null;
   // constructor
   constructor(id: string, typeInfo: any) {
     // although we need to call this first,
@@ -157,69 +163,43 @@ export class LinRegress extends DcNode {
     const equation = `y = ${slope.toFixed(2)}x + ${intercept.toFixed(2)}`;
 
     const prediction = X.mul(slope).add(intercept)
-    const residuals = Y.sub(prediction)
 
-    const trace1 = {
-      x: X.values,
-      y: Y.values,
-      mode: 'markers',
-      name: yCol,
-      error_y: {
-        type: "data",
-        array: residuals.values,
-        visible: true,
+    // scatter of the sample points + trend line; the regression equation
+    // goes into the title subtext (was a plotly annotation)
+    const series = [
+      {
+        name: yCol,
+        type: tileConfig.series.type,
+        symbol: tileConfig.series.symbol,
+        symbolSize: tileConfig.series.symbolSize,
+        data: X.values.map((x: any, i: number) => [x, Y.values[i]]),
       },
-      showlegend: false
-    }
-
-    const trace2 = {
-      x: X.values,
-      y: prediction.values,
-      mode: 'lines',
-      name: 'Trend',
-      text: equation,
-      hoverinfo: "text",
-      showlegend: false
-    }
-
-    const layout = {
-      title: 'Univariate Linear Regression',
-      xaxis: {
-        title: xCol
+      {
+        name: "Trend",
+        type: "line",
+        showSymbol: false,
+        lineStyle: { width: tileConfig.series.lineWidth ?? 2 },
+        data: X.values.map((x: any, i: number) => [x, prediction.values[i]]),
       },
-      yaxis: {
-        title: yCol
+    ];
+
+    const option = {
+      title: {
+        text: i18n.global.t("charts.scatter.title"),
+        subtext: equation,
+        left: "center",
       },
-      annotations: [
-        {
-          x: X.min() + 0.5, // x-coordinate of the text
-          y: 1.1, // Y.max() * 1.1, // Y.mean(), // y-coordinate of the text
-          xref: 'x',
-          yref: 'paper',
-          layer: "above",
-          text: equation,
-          showarrow: false,
-          font: {
-            family: 'Courier, sans-serif',
-            size: 14,
-            color: '#000000',
-          },
-          bgcolor: '#FFFFFF', // background color of the text
-          bordercolor: '#000000', // border color of the text background
-          borderwidth: 1, // border width of the text background
-          borderpad: 4 // padding between the text and the border          
-        }
-      ],
-      showlegend: false
-    }
+      tooltip: { trigger: tileConfig.tooltip },
+      legend: { bottom: 0, type: "scroll" },
+      grid: { left: "10%", right: "5%", top: "20%", bottom: "15%", containLabel: true },
+      xAxis: { type: "value", name: xCol },
+      yAxis: { type: "value", name: yCol },
+      series,
+    };
 
-    // ----------------------
-
-    this.plot = await DcNode.Plotly.newPlot(
-      divId,
-      [trace1, trace2] as any,
-      layout as any
-    );
+    this.plot = chart(document.getElementById(divId)!);
+    this.plot.setOption(option);
+    this.plot.resize();
 
     await this.messaging.emit(DcNode.signals.NODEANIMATE, this.id);
     //await super.messaging.emit(divId) // div used for signalling ..
@@ -257,31 +237,8 @@ export class LinRegress extends DcNode {
       DcNode.print("Empty plot");
       return "";
     }
-    const png = await DcNode.Plotly.toImage(this.plot, {
-      format: "png",
-      width: 1280,
-      height: 720 * 1,
-    });
-    return png;
+    return this.plot.getDataURL({ type: "png", pixelRatio: 2 });
   }
 }
 
 
-/*
-refresh maybe like so
-setTimeout(() => {
-  // Update layout
-  const newLayout = {
-    title: 'Updated Plot'
-  };
-
-  // Update plot layout
-  Plotly.update('plot', {}, newLayout);
-}, 5000);
-
-or // Update plot with new data and layout
-  Plotly.react('plot', newData, newLayout);
-}, 5000);
-
-
-*/

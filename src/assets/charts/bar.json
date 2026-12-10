@@ -1,0 +1,11 @@
+{
+  "id": "bar",
+  "titleKey": "charts.bar.title",
+  "xlabelKey": "charts.axis.x",
+  "ylabelKey": "charts.common.values",
+  "series": {
+    "type": "bar",
+    "stackable": true
+  },
+  "tooltip": "axis"
+}

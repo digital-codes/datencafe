@@ -4,13 +4,19 @@ import { DcNode } from "./DcNode";
 import { SigPort } from "./DcNode";
 import { DataSpecs } from "./DcNode";
 import { NodeSpec } from "@/services/GlobalDefs";
+// echarts adapter + tile config
+import { chart, ChartHandle, ChartTileConfig } from "@/services/echarts";
+import i18n from "@/i18n";
+import lineTile from "@/assets/charts/line.json";
+
+const tileConfig = lineTile as unknown as ChartTileConfig;
 
 export class LinePlot extends DcNode {
   // properties
   private updCnt = 0;
   static _display = true;
   static _type = NodeSpec.CHART; //"chart"
-  private plot: any = null;
+  private plot: ChartHandle | null = null;
   // constructor
   constructor(id: string, typeInfo: any) {
     // although we need to call this first,
@@ -98,12 +104,10 @@ export class LinePlot extends DcNode {
     const dt = DcNode.providers.getDataById(src);
     const df = new DcNode.dfd.DataFrame(dt);
     const divId = DcNode.pre.PLOTPREFIX + this.id;
-    const target = await document.getElementById(divId);
+    const target = document.getElementById(divId);
     if (target === undefined || target == null) {
       throw new Error("Invalid ID: " + String(divId));
     }
-    // new plot
-    // Define layout and trace
     // check if we have the xaxis configured
     const xConfig = this.config.options.find(
       (option: any) => option.id == "xaxis"
@@ -113,56 +117,40 @@ export class LinePlot extends DcNode {
     // define a formatting function
     const formatFloat = (value:number) => { return typeof(value) == "number" ?  value.toFixed(2) : value }
 
-    
-
-
     let xCol = cols[cols.length - 1]; // will become variable
     if (xConfig !== undefined && xConfig.current != "") {
       xCol = xConfig.current;
     }
     const xIdx = cols.findIndex((name: string) => name == xCol);
     const X = df.column(cols[xIdx]).values;
-    const traces = [];
+    const series = [];
     for (let i = 0; i < cols.length; i++) {
       if (i == xIdx) continue;
-      console.log(i,cols[i],df.column(cols[i]),DcNode.dfd.ctypes(df)[i])
-      const trace = {
-        x: X,
-        y: DcNode.dfd.ctypes(df)[i] == "float32" ? df.column(cols[i]).apply(formatFloat).values : df.column(cols[i]).values, //df[cols[i]].values,
-        mode: "lines",
-        line: {
-          //color: 'rgb(55, 128, 191)',
-          width: 3,
-        },
+      const values = DcNode.dfd.ctypes(df)[i] == "float32" ? df.column(cols[i]).apply(formatFloat).values : df.column(cols[i]).values;
+      series.push({
         name: cols[i],
-      };
-      traces.push(trace);
+        type: tileConfig.series.type,
+        lineStyle: { width: tileConfig.series.lineWidth ?? 2 },
+        showSymbol: tileConfig.series.showSymbol ?? false,
+        data: values,
+      });
     }
 
-    const layout = {
-      title: "Line Chart",
-      xaxis: { title: cols[xIdx] },
-      yaxis: { 
-        title: "Y axis"
-       },
-      /*
-      height: 400,
-      width: 800,
-      */
+    const option = {
+      title: { text: i18n.global.t(tileConfig.titleKey), left: "center" },
+      tooltip: { trigger: tileConfig.tooltip },
+      legend: { bottom: 0, type: "scroll" },
+      grid: { left: "10%", right: "5%", top: "15%", bottom: "15%", containLabel: true },
+      xAxis: { type: "category", name: cols[xIdx], data: X },
+      yAxis: { type: "value", name: i18n.global.t(tileConfig.ylabelKey) },
+      series,
     };
 
-    this.plot = await DcNode.Plotly.newPlot(
-      divId,
-      traces as any,
-      layout as any
-    );
+    this.plot = chart(target);
+    this.plot.setOption(option);
+    this.plot.resize();
 
     await this.messaging.emit(DcNode.signals.NODEANIMATE, this.id);
-    //await super.messaging.emit(divId) // div used for signalling ..
-    /*
-    df.describe().print()
-    df.print()
-    */
   }
   msgOn(x: string, y: string) {
     // set event listener for signal
@@ -193,31 +181,6 @@ export class LinePlot extends DcNode {
       DcNode.print("Empty plot");
       return "";
     }
-    const png = await DcNode.Plotly.toImage(this.plot, {
-      format: "png",
-      width: 1280,
-      height: 720*1,
-    });
-    return png;
+    return this.plot.getDataURL({ type: "png", pixelRatio: 2 });
   }
 }
-
-
-/*
-refresh maybe like so
-setTimeout(() => {
-  // Update layout
-  const newLayout = {
-    title: 'Updated Plot'
-  };
-
-  // Update plot layout
-  Plotly.update('plot', {}, newLayout);
-}, 5000);
-
-or // Update plot with new data and layout
-  Plotly.react('plot', newData, newLayout);
-}, 5000);
-
-
-*/

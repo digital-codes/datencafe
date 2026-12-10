@@ -1,0 +1,13 @@
+{
+  "id": "histogram",
+  "titleKey": "charts.histogram.title",
+  "xlabelKey": "charts.axis.x",
+  "ylabelKey": "charts.histogram.frequency",
+  "series": {
+    "type": "bar",
+    "binned": true,
+    "binMethod": "freedmanDiaconis",
+    "maxBins": 50
+  },
+  "tooltip": "item"
+}

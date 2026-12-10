@@ -97,5 +97,37 @@
     "submit": "Absenden",
     "good": "Sie sind angemeldet",
     "bad": "Anmeldung fehlgeschlagen"
+  },
+  "charts": {
+    "common": {
+      "values": "Werte",
+      "axis": "Achse"
+    },
+    "axis": {
+      "x": "X-Achse",
+      "xValue": "Wert"
+    },
+    "line": {
+      "title": "Liniendiagramm"
+    },
+    "bar": {
+      "title": "Balkendiagramm",
+      "stacked": "Gestapelt"
+    },
+    "scatter": {
+      "title": "Punktdiagramm"
+    },
+    "histogram": {
+      "title": "Histogramm",
+      "frequency": "Häufigkeit"
+    },
+    "table": {
+      "title": "Tabelle",
+      "empty": "Keine Daten vorhanden"
+    },
+    "map": {
+      "title": "Karte",
+      "empty": "Keine GeoJSON-Daten vorhanden"
+    }
   }
 }

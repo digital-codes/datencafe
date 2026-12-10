@@ -4,13 +4,19 @@ import { DcNode } from "./DcNode";
 import { SigPort } from "./DcNode";
 import { DataSpecs } from "./DcNode";
 import { NodeSpec } from "@/services/GlobalDefs";
+// echarts adapter + tile config
+import { chart, ChartHandle, ChartTileConfig } from "@/services/echarts";
+import i18n from "@/i18n";
+import barTile from "@/assets/charts/bar.json";
+
+const tileConfig = barTile as unknown as ChartTileConfig;
 
 export class BarPlot extends DcNode {
   // properties
   static _display = true;
   static _type = NodeSpec.CHART;
   private updCnt = 0;
-  private plot: any = null;
+  private plot: ChartHandle | null = null;
   // constructor
   constructor(id: string, typeInfo: any) {
     // although we need to call this first,
@@ -106,12 +112,10 @@ export class BarPlot extends DcNode {
     const dt = DcNode.providers.getDataById(src);
     const df = new DcNode.dfd.DataFrame(dt);
     const divId = DcNode.pre.PLOTPREFIX + this.id;
-    const target = await document.getElementById(divId);
+    const target = document.getElementById(divId);
     if (target === undefined || target == null) {
       throw new Error("Invalid ID: " + String(divId));
     }
-    // new plot
-    // Define layout and trace
     // check if we have the xaxis configured
     const xConfig = this.config.options.find(
       (option: any) => option.id == "xaxis"
@@ -126,42 +130,34 @@ export class BarPlot extends DcNode {
     }
     const xIdx = cols.findIndex((name: string) => name == xCol);
     const X = df.column(cols[xIdx]).values;
-    const traces = [];
-    const mode = modeConfig.current != 0 ? "stack" : ""; // "stack" //"stack" // relative, group, empty
+    // stacked option parity: 0 = grouped, 1 = stacked
+    const stacked = modeConfig !== undefined && modeConfig.current != 0;
+    const series = [];
     for (let i = 0; i < cols.length; i++) {
       if (i == xIdx) continue;
-      const trace = {
-        x: X,
-        y: df.column(cols[i]).values,
-        type: "bar",
+      series.push({
         name: cols[i],
-      };
-      traces.push(trace);
+        type: tileConfig.series.type,
+        stack: stacked ? "total" : undefined,
+        data: df.column(cols[i]).values,
+      });
     }
 
-    const layout = {
-      title: "Bar Chart",
-      barmode: mode,
-      xaxis: { title: cols[xIdx] },
-      yaxis: { title: "Y axis" },
-      /*
-      height: 400,
-      width: 800,
-      */
+    const option = {
+      title: { text: i18n.global.t(tileConfig.titleKey), left: "center" },
+      tooltip: { trigger: tileConfig.tooltip },
+      legend: { bottom: 0, type: "scroll" },
+      grid: { left: "10%", right: "5%", top: "15%", bottom: "15%", containLabel: true },
+      xAxis: { type: "category", name: cols[xIdx], data: X },
+      yAxis: { type: "value", name: i18n.global.t(tileConfig.ylabelKey) },
+      series,
     };
 
-    this.plot = await DcNode.Plotly.newPlot(
-      divId,
-      traces as any,
-      layout as any
-    );
+    this.plot = chart(target);
+    this.plot.setOption(option);
+    this.plot.resize();
 
     await this.messaging.emit(DcNode.signals.NODEANIMATE, this.id);
-    //await super.messaging.emit(divId) // div used for signalling ..
-    /*
-    df.describe().print()
-    df.print()
-    */
   }
   msgOn(x: string, y: string) {
     // set event listener for signal
@@ -189,13 +185,9 @@ export class BarPlot extends DcNode {
   }
   async getImage() {
     if (this.plot == null) {
+      DcNode.print("Empty plot");
       return "";
     }
-    const png = await DcNode.Plotly.toImage(this.plot, {
-      format: "png",
-      width: 1280,
-      height: 720 * 1,
-    });
-    return png;
+    return this.plot.getDataURL({ type: "png", pixelRatio: 2 });
   }
 }

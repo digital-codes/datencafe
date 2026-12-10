@@ -1,0 +1,136 @@
+{
+  "light": {
+    "color": [
+      "#3880ff",
+      "#3dc2ff",
+      "#2dd36f",
+      "#ffc409",
+      "#eb445a",
+      "#92949c",
+      "#8459ff",
+      "#00c7be"
+    ],
+    "backgroundColor": "transparent",
+    "textStyle": {
+      "color": "#222428",
+      "fontFamily": "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
+    },
+    "title": {
+      "textStyle": {
+        "color": "#222428",
+        "fontSize": 15
+      }
+    },
+    "legend": {
+      "textStyle": {
+        "color": "#222428"
+      },
+      "inactiveColor": "#d7d8da"
+    },
+    "xAxis": {
+      "axisLine": {
+        "lineStyle": {
+          "color": "#d7d8da"
+        }
+      },
+      "axisTick": {
+        "lineStyle": {
+          "color": "#d7d8da"
+        }
+      },
+      "axisLabel": {
+        "color": "#222428"
+      },
+      "splitLine": {
+        "show": false
+      }
+    },
+    "yAxis": {
+      "axisLine": {
+        "show": false
+      },
+      "axisLabel": {
+        "color": "#222428"
+      },
+      "splitLine": {
+        "lineStyle": {
+          "color": "#d7d8da"
+        }
+      }
+    },
+    "tooltip": {
+      "backgroundColor": "#ffffff",
+      "borderColor": "#d7d8da",
+      "textStyle": {
+        "color": "#222428"
+      }
+    }
+  },
+  "dark": {
+    "color": [
+      "#428cff",
+      "#50c8ff",
+      "#2fdf75",
+      "#ffd534",
+      "#ff4961",
+      "#989aa2",
+      "#a97fff",
+      "#00d3cc"
+    ],
+    "backgroundColor": "transparent",
+    "textStyle": {
+      "color": "#f4f5f8",
+      "fontFamily": "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
+    },
+    "title": {
+      "textStyle": {
+        "color": "#f4f5f8",
+        "fontSize": 15
+      }
+    },
+    "legend": {
+      "textStyle": {
+        "color": "#f4f5f8"
+      },
+      "inactiveColor": "#2a2a2c"
+    },
+    "xAxis": {
+      "axisLine": {
+        "lineStyle": {
+          "color": "#2a2a2c"
+        }
+      },
+      "axisTick": {
+        "lineStyle": {
+          "color": "#2a2a2c"
+        }
+      },
+      "axisLabel": {
+        "color": "#f4f5f8"
+      },
+      "splitLine": {
+        "show": false
+      }
+    },
+    "yAxis": {
+      "axisLine": {
+        "show": false
+      },
+      "axisLabel": {
+        "color": "#f4f5f8"
+      },
+      "splitLine": {
+        "lineStyle": {
+          "color": "#2a2a2c"
+        }
+      }
+    },
+    "tooltip": {
+      "backgroundColor": "#1e1e1e",
+      "borderColor": "#2a2a2c",
+      "textStyle": {
+        "color": "#f4f5f8"
+      }
+    }
+  }
+}

@@ -4,13 +4,19 @@ import { DcNode } from "./DcNode";
 import { SigPort } from "./DcNode";
 import { DataSpecs } from "./DcNode";
 import { NodeSpec } from "@/services/GlobalDefs";
+// echarts adapter + tile config
+import { chart, ChartHandle, ChartTileConfig, histogramBins, histogramBinLabel, buildHistogramSeries } from "@/services/echarts";
+import i18n from "@/i18n";
+import histoTile from "@/assets/charts/histogram.json";
+
+const tileConfig = histoTile as unknown as ChartTileConfig;
 
 export class HistoPlot extends DcNode {
   // properties
   private updCnt = 0;
   static _display = true;
   static _type = NodeSpec.CHART; //"chart"
-  private plot: any = null;
+  private plot: ChartHandle | null = null;
   // constructor
   constructor(id: string, typeInfo: any) {
     // although we need to call this first,
@@ -98,12 +104,10 @@ export class HistoPlot extends DcNode {
     const dt = DcNode.providers.getDataById(src);
     const df = new DcNode.dfd.DataFrame(dt);
     const divId = DcNode.pre.PLOTPREFIX + this.id;
-    const target = await document.getElementById(divId);
+    const target = document.getElementById(divId);
     if (target === undefined || target == null) {
       throw new Error("Invalid ID: " + String(divId));
     }
-    // new plot
-    // Define layout and trace
     // check if we have the xaxis configured
     const xConfig = this.config.options.find(
       (option: any) => option.id == "xaxis"
@@ -115,36 +119,27 @@ export class HistoPlot extends DcNode {
     }
     const xIdx = cols.findIndex((name: string) => name == xCol);
     const X = df.column(cols[xIdx]).values;
-    const traces = [
-      {
-        x: X,
-        type: "histogram",
-        name: cols[xIdx],
-      }
-    ]
+    // histogram = binned bar series (adapter binning: Freedman-Diaconis,
+    // Sturges fallback; empty input -> empty chart, single value -> 1 bin)
+    const numeric = X.filter((v: any) => typeof v === "number" && !isNaN(v));
+    const bins = histogramBins(numeric);
+    const series = [buildHistogramSeries(cols[xIdx], bins)];
 
-    const layout = {
-      title: "Histogram",
-      xaxis: { title: cols[xIdx] },
-      yaxis: { title: "Frequency" },
-      /*
-      height: 400,
-      width: 800,
-      */
+    const option = {
+      title: { text: i18n.global.t(tileConfig.titleKey), left: "center" },
+      tooltip: { trigger: tileConfig.tooltip },
+      legend: { bottom: 0, type: "scroll" },
+      grid: { left: "10%", right: "5%", top: "15%", bottom: "15%", containLabel: true },
+      xAxis: { type: "category", name: cols[xIdx], data: bins.map(histogramBinLabel) },
+      yAxis: { type: "value", name: i18n.global.t(tileConfig.ylabelKey) },
+      series,
     };
 
-    this.plot = await DcNode.Plotly.newPlot(
-      divId,
-      traces as any,
-      layout as any
-    );
+    this.plot = chart(target);
+    this.plot.setOption(option);
+    this.plot.resize();
 
     await this.messaging.emit(DcNode.signals.NODEANIMATE, this.id);
-    //await super.messaging.emit(divId) // div used for signalling ..
-    /*
-    df.describe().print()
-    df.print()
-    */
   }
   msgOn(x: string, y: string) {
     // set event listener for signal
@@ -175,31 +170,6 @@ export class HistoPlot extends DcNode {
       DcNode.print("Empty plot");
       return "";
     }
-    const png = await DcNode.Plotly.toImage(this.plot, {
-      format: "png",
-      width: 1280,
-      height: 720,
-    });
-    return png;
+    return this.plot.getDataURL({ type: "png", pixelRatio: 2 });
   }
 }
-
-
-/*
-refresh maybe like so
-setTimeout(() => {
-  // Update layout
-  const newLayout = {
-    title: 'Updated Plot'
-  };
-
-  // Update plot layout
-  Plotly.update('plot', {}, newLayout);
-}, 5000);
-
-or // Update plot with new data and layout
-  Plotly.react('plot', newData, newLayout);
-}, 5000);
-
-
-*/

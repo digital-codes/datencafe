@@ -1,17 +1,28 @@
 // csv node class, extends DcNode
+// plain HTML table view (no chart library), with an empty state
 
-import { format } from "path";
 import { DcNode } from "./DcNode"
 import { SigPort } from "./DcNode"
+import { DataSpecs } from "./DcNode"
 import { NodeSpec } from '@/services/GlobalDefs';
+import i18n from "@/i18n";
 
+// escape user data before it goes into the table markup
+function escapeHtml(value: any): string {
+  const s = value === null || value === undefined ? "" : String(value);
+  return s
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
 
 export class TablePlot extends DcNode {
   // properties
   static _display = true
   static _type = NodeSpec.TABLE
   private updCnt = 0
-  private plot: any = null
   // constructor
   constructor(id: string, typeInfo: any) {
     // although we need to call this first,
@@ -38,48 +49,43 @@ export class TablePlot extends DcNode {
     if ((target === undefined) || (target == null)) {
       throw (new Error("Invalid ID: " + String(divId)))
     }
-    // new plot
+
     const cols = df.columnNames()
-    const ctypes = DcNode.dfd.ctypes(df)
-    const header = []
-    const values = []
-    const fmt = []
-    for (const c in cols) { // "in" returns index, "of" returns value
-      header.push(new Array(cols[c]))
-      values.push(df.column(cols[c]).values)
-      if (ctypes[c] == "string") {
-        fmt.push([])
+    if (cols.length == 0) {
+      // explicit empty state for nodes without data
+      target.innerHTML =
+        "<p class='dfEmpty'>" + String(i18n.global.t("charts.table.empty")) + "</p>"
+      await this.messaging.emit(DcNode.signals.NODEANIMATE, this.id)
+      return
+    }
+
+    // plain HTML table via dflib toArray(true) (header row included)
+    const rows = df.toArray(true)
+
+    let html = "<table class='dcDataTable'>"
+    for (let r = 0; r < rows.length; r++) {
+      if (r == 0) {
+        // header row from toArray(true)
+        html += "<thead><tr>"
+        for (const c of rows[r]) {
+          html += "<th>" + escapeHtml(c) + "</th>"
+        }
+        html += "</tr></thead>"
       } else {
-        fmt.push(['.3f'])
+        html += "<tr>"
+        for (let c = 0; c < rows[r].length; c++) {
+          const cell = rows[r][c]
+          // numeric formatting parity with the former plotly table ('.3f')
+          const text = typeof cell === "number"
+            ? cell.toFixed(3)
+            : escapeHtml(cell)
+          html += "<td>" + text + "</td>"
+        }
+        html += "</tr>"
       }
     }
-
-
-    const data = [{
-      type: 'table',
-      header: {
-        values: header, // [df.columns],
-        align: ["left", "center"],
-        line: { width: 2, color: '#444' },
-        // fill: {color: '#119DFF'},
-        font: { family: "Arial", size: 14, weight: "bold", color: "#000" }
-      },
-      cells: {
-        values: values, // df.values,
-        align: ["left", "center"],
-        line: { color: "#444", width: 1 },
-        // fill: {color: ['#25FEFD', 'white']},
-        font: { family: "Arial", size: 11, color: ["#000"] },
-        format: fmt
-      }
-    }]
-
-    const layout = {
-      title: "Table chart"
-    }
-
-
-    this.plot = await DcNode.Plotly.newPlot(divId, data as any, layout as any)
+    html += "</table>"
+    target.innerHTML = html
 
     await this.messaging.emit(DcNode.signals.NODEANIMATE, this.id)
   }
@@ -106,18 +112,8 @@ export class TablePlot extends DcNode {
     DcNode.print("Signals now: " + JSON.stringify(this.signals))
   }
   async getImage() {
-    if (this.plot == null) {
-      return ""
-    }
-    const png = await DcNode.Plotly.toImage(this.plot, {
-      format: "png",
-      width: 1280,
-      height: 720 * 1,
-    });
-    return png
+    // plain HTML table: no canvas to export (whole-page export covers it)
+    DcNode.print("Table view has no image export")
+    return ""
   }
-
 }
-
-
-

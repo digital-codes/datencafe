@@ -1,0 +1,12 @@
+{
+  "id": "scatter",
+  "titleKey": "charts.scatter.title",
+  "xlabelKey": "charts.axis.x",
+  "ylabelKey": "charts.common.values",
+  "series": {
+    "type": "scatter",
+    "symbol": "circle",
+    "symbolSize": 8
+  },
+  "tooltip": "item"
+}

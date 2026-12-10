@@ -134,35 +134,8 @@ export class GrpItems extends DcNode {
     DcNode.print("Signals now: " + JSON.stringify(this.signals));
   }
   async getImage() {
-    if (this.plot == null) {
-      DcNode.print("Empty plot");
-      return "";
-    }
-    const png = await DcNode.Plotly.toImage(this.plot, {
-      format: "png",
-      width: 1280,
-      height: 720 * 1,
-    });
-    return png;
+    // grouping node holds no chart (plain data), nothing to export
+    DcNode.print("Empty plot");
+    return "";
   }
 }
-
-
-/*
-refresh maybe like so
-setTimeout(() => {
-  // Update layout
-  const newLayout = {
-    title: 'Updated Plot'
-  };
-
-  // Update plot layout
-  Plotly.update('plot', {}, newLayout);
-}, 5000);
-
-or // Update plot with new data and layout
-  Plotly.react('plot', newData, newLayout);
-}, 5000);
-
-
-*/

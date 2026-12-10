@@ -1,0 +1,13 @@
+{
+  "id": "line",
+  "titleKey": "charts.line.title",
+  "xlabelKey": "charts.axis.x",
+  "ylabelKey": "charts.common.values",
+  "series": {
+    "type": "line",
+    "lineWidth": 3,
+    "showSymbol": false,
+    "formatY": "toFixed2"
+  },
+  "tooltip": "axis"
+}

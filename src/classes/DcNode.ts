@@ -10,8 +10,6 @@ import { PubStore } from "@/services/PubStore";
 import testFetch from "@/services/TestFetch";
 import { UserStore } from "@/services/UserStore";
 const userStore = UserStore();
-// plotly
-import Plotly from "plotly.js-dist-min"; // v2.8
 
 
 // dataframe
@@ -96,7 +94,6 @@ export class DcNode {
   static readonly providers = PubStore();
   static readonly signals = Signals;
   static readonly pre = PreFixes;
-  static readonly Plotly = Plotly
   static readonly dfd = {
     DataFrame: DataFrame,
     Series: Series,
