@@ -22,7 +22,7 @@ Visit the prototye to get more information on idea and current implementation st
 
 ## Framework and Libraries
 
-Framework is [Ionic](https://ionicframework.com/docs) version 6 with [Vue](https://vuejs.org/) version 3. Upgrade to Ionic v7 requires Typescript migration on several files. Initial tests promising but not complete yet,
+Framework is [Vue](https://vuejs.org/) version 3 built with [Vite](https://vite.dev/), UI kit is [Vuestic UI](https://ui.vuestic.dev/). The former Ionic 6 shell was replaced in the modernization phase 01 (Vite toolchain, Vuestic layout/theme, vue-router, vitest). Documents (text content) are in German, code and specs in English.
 
 Flow editor is [cytoscape](https://js.cytoscape.org/). Potential lightweight alternative  [vue-flow](https://vueflow.dev/). Custom/simple solution should be possible, we don't need much magic here.
 
@@ -130,9 +130,26 @@ Note: remove the slash in front of \$ ...
  1. Download repo
  2. Install
  > npm i
- 3. Run dev server
- > npm run serve
- 4. Open Browser at http://localhost:8080/ 
+ 3. Run dev server (hot module replacement)
+ > npm run dev
+ 4. Open Browser at http://localhost:5173/ 
 
+### Quality gates
+
+- type-check (strict TS over app and tests, including .vue)
+ > npm run typecheck
+- unit tests (vitest)
+ > npm test
+- production build to static assets in `dist/`
+ > npm run build
+
+`tsconfig.base.json` holds the shared strict TypeScript base; companion
+libraries (dfLib, dfConverters, xlsxReader, dataPipes) extend it.
+
+### Mobile (Capacitor 8)
+
+- build web assets and sync them into the native projects
+ > npm run build && npx cap sync
+- open the native IDE projects in `android/` and `ios/`
 
 
