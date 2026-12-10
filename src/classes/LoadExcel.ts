@@ -9,8 +9,7 @@ import testFetch from "@/services/TestFetch";
 import { UserStore } from "@/services/UserStore";
 const userStore = UserStore();
 
-import { read, utils } from "xlsx";
-import { threadId } from "worker_threads";
+import { getWorksheetNames, readWorksheetByName } from "xlsxreader";
 
 export class LoadExcel extends DcNode {
   // properties
@@ -147,12 +146,11 @@ export class LoadExcel extends DcNode {
     await this.loadXls(fileData);
   }
   async loadXls(file: any) {
-    const sheet = this.config.options[1].value;
+    const wantedSheet = this.config.options[1].value;
     try {
-      const workbook = await read(file, { type: "buffer" });
-      let sheetNames = workbook.SheetNames;
-      if (sheet != "") {
-        sheetNames = sheetNames.filter((s) => s == sheet);
+      let sheetNames = await getWorksheetNames(file);
+      if (wantedSheet != "") {
+        sheetNames = sheetNames.filter((s) => s == wantedSheet);
         if (sheetNames.length == 0) {
           alert("Invalid sheet name. CHeck Config")
           return
@@ -167,12 +165,13 @@ export class LoadExcel extends DcNode {
           sheetNames = sheetNames.slice(0, 1);
         }
       }
-      // Parse each sheet into a JSON object
-      const worksheet = await workbook.Sheets[sheetNames[0]];
-      // for header see https://docs.sheetjs.com/docs/api/utilities
-      // header:1 results in array of array. later replace
-      // header with row 0
-      const data = (await utils.sheet_to_json(worksheet, { header: 1 })) as any;
+      // xlsxreader parses the sheet into an array of arrays;
+      // row 0 holds the headers (replace a missing first header with "Index")
+      const data = (await readWorksheetByName(file, sheetNames[0])) as any;
+      if (data.length < 2) {
+        alert("Sheet without data rows");
+        return;
+      }
       if (data[0][0] === undefined) {
         data[0][0] = "Index";
       }
@@ -181,6 +180,16 @@ export class LoadExcel extends DcNode {
         while (data[i].length < data[0].length) data[i].push(NaN);
         if (data[i].length > data[0].length) {
           data[i] = data[i].slice(0, data[0].length);
+        }
+      }
+      // the XML parser delivers text for every cell, coerce number-looking
+      // values so DataFrame dtypes match the former SheetJS behaviour
+      for (let i = 1; i < data.length; i++) {
+        for (let j = 0; j < data[i].length; j++) {
+          const val = data[i][j];
+          if (typeof val === "string" && val.trim() !== "" && Number.isFinite(Number(val))) {
+            data[i][j] = Number(val);
+          }
         }
       }
       this.df = await new DcNode.dfd.DataFrame(data, { columns: data[0] }); // , {columns: data[0]});

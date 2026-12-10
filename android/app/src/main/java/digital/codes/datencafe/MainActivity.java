@@ -1,4 +1,4 @@
-package io.ionic.starter;
+package digital.codes.datencafe;
 
 import com.getcapacitor.BridgeActivity;
 

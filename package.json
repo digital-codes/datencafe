@@ -42,7 +42,7 @@
     "vue-i18n": "^11.4.25",
     "vue-router": "^4.0.12",
     "vuestic-ui": "1.10.3",
-    "xlsx": "file:vendor/xlsx-0.19.3.tgz"
+    "xlsxreader": "file:vendor/xlsxreader-0.1.0.tgz"
   },
   "overrides": {
     "xlsx": "file:vendor/xlsx-0.19.3.tgz"
