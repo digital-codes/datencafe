@@ -1,79 +1,74 @@
 <template>
-
-<div class="popcontent">
-  <va-accordion>
-    <va-collapse :header='$t("flow.select.grpsource")'>
-      <ul class="list">
-      <li class="item" v-for="(option,idx) in options" :key="option.type">
-        <div class="row" v-if="(option.implemented && (!option.expert || expertMode)) && (option.group == 'source')">
-          <span class="thumb">
-            <img :alt='option.type' :src="option.thumb" />
-          </span>
-          <va-checkbox
-          :disabled="(option.consent && !consentOk)"
-          v-model="chk[idx]" @update:model-value="clk(idx, $event)"></va-checkbox>
-          <span class="label hide-sm-down">
-            {{ nodeItem(option.type,"label") }}
-          </span>
-          <span class="dc-note tooltip hide-sm-down">
-            {{ nodeItem(option.type,"info") }}
-          </span>
-        </div>
-      </li>
-      </ul>
-    </va-collapse>
-    <va-collapse :header='$t("flow.select.grpprocessing")'>
-      <ul class="list">
-      <li class="item" v-for="(option,idx) in options" :key="option.type">
-        <div class="row" v-if="(option.implemented && (!option.expert || expertMode)) && (option.group == 'processing')">
-          <span class="thumb">
-            <img :alt='option.type' :src="option.thumb" />
-          </span>
-          <va-checkbox
-          :disabled="(option.consent && !consentOk)"
-          v-model="chk[idx]" @update:model-value="clk(idx, $event)"></va-checkbox>
-          <span class="label hide-sm-down">
-            {{ nodeItem(option.type,"label") }}
-          </span>
-          <span class="dc-note tooltip hide-sm-down">
-            {{ nodeItem(option.type,"info") }}
-          </span>
-        </div>
-      </li>
-      </ul>
-    </va-collapse>
-    <va-collapse :header='$t("flow.select.grpdisplay")'>
-      <ul class="list">
-      <li class="item" v-for="(option,idx) in options" :key="option.type">
-        <div class="row" v-if="(option.implemented && (!option.expert || expertMode)) && (option.group == 'display')">
-          <span class="thumb">
-            <img :alt='option.type' :src="option.thumb" />
-          </span>
-          <va-checkbox
-          :disabled="(option.consent && !consentOk)"
-          v-model="chk[idx]" @update:model-value="clk(idx, $event)"></va-checkbox>
-          <span class="label hide-sm-down">
-            {{ nodeItem(option.type,"label") }}
-          </span>
-          <span class="dc-note tooltip hide-sm-down">
-            {{ nodeItem(option.type,"info") }}
-          </span>
-        </div>
-      </li>
-      </ul>
-    </va-collapse>
-  </va-accordion>
-</div>
-
-
-
+  <div class="popcontent">
+    <va-accordion>
+      <va-collapse :header='$t("flow.select.grpsource")'>
+        <ul class="list">
+          <li class="item" v-for="p in optionsFor('source')" :key="p.o.type">
+            <div class="row" v-if="visible(p.o)">
+              <span class="thumb">
+                <img :alt='p.o.type' :src="p.o.thumb" />
+              </span>
+              <va-checkbox
+                :disabled="(p.o.consent && !consentOk)"
+                v-model="chk[p.i]" @update:model-value="clk(p.i, $event)"></va-checkbox>
+              <span class="label hide-sm-down">
+                {{ nodeItem(p.o.type,"label") }}
+              </span>
+              <span class="dc-note tooltip hide-sm-down">
+                {{ nodeItem(p.o.type,"info") }}
+              </span>
+            </div>
+          </li>
+        </ul>
+      </va-collapse>
+      <va-collapse :header='$t("flow.select.grpprocessing")'>
+        <ul class="list">
+          <li class="item" v-for="p in optionsFor('processing')" :key="p.o.type">
+            <div class="row" v-if="visible(p.o)">
+              <span class="thumb">
+                <img :alt='p.o.type' :src="p.o.thumb" />
+              </span>
+              <va-checkbox
+                :disabled="(p.o.consent && !consentOk)"
+                v-model="chk[p.i]" @update:model-value="clk(p.i, $event)"></va-checkbox>
+              <span class="label hide-sm-down">
+                {{ nodeItem(p.o.type,"label") }}
+              </span>
+              <span class="dc-note tooltip hide-sm-down">
+                {{ nodeItem(p.o.type,"info") }}
+              </span>
+            </div>
+          </li>
+        </ul>
+      </va-collapse>
+      <va-collapse :header='$t("flow.select.grpdisplay")'>
+        <ul class="list">
+          <li class="item" v-for="p in optionsFor('display')" :key="p.o.type">
+            <div class="row" v-if="visible(p.o)">
+              <span class="thumb">
+                <img :alt='p.o.type' :src="p.o.thumb" />
+              </span>
+              <va-checkbox
+                :disabled="(p.o.consent && !consentOk)"
+                v-model="chk[p.i]" @update:model-value="clk(p.i, $event)"></va-checkbox>
+              <span class="label hide-sm-down">
+                {{ nodeItem(p.o.type,"label") }}
+              </span>
+              <span class="dc-note tooltip hide-sm-down">
+                {{ nodeItem(p.o.type,"info") }}
+              </span>
+            </div>
+          </li>
+        </ul>
+      </va-collapse>
+    </va-accordion>
+  </div>
 </template>
 
 <script lang="ts" setup>
 import { ref, onMounted } from "vue"
 import { UserStore, UserInfo } from '@/services/UserStore'
 const userStore = UserStore();
-
 
 import eventBus from '@/services/eventBus';
 
@@ -118,8 +113,19 @@ const nodeItem = (type: string, id: string): string => {
 }
 
 const options = ref<NodeOption[]>([])
-
 const chk = ref<boolean[]>([])
+
+const visible = (o: NodeOption): boolean => {
+  return Boolean(o.implemented && (!o.expert || expertMode.value))
+}
+
+type OptionIndex = { o: NodeOption; i: number }
+const optionsFor = (group: string): OptionIndex[] => {
+  return options.value
+    .map((o: NodeOption, i: number) => ({ o, i }))
+    .filter((p: OptionIndex) => p.o.group === group && visible(p.o))
+}
+
 const clk = async (n: number, v?: boolean) => {
   console.log("clicked:",n)
   console.log(v ?? chk.value[n],options.value[n].type)
@@ -155,7 +161,6 @@ onMounted(async () => {
 .popcontent {
   width: fit-content;
 }
-
 
 .item {
   position: relative;
@@ -230,8 +235,4 @@ body.dark .tooltip {
   padding:0;
   list-style:none;
 }
-
-
-
-
 </style>

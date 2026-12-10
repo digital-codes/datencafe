@@ -2098,7 +2098,7 @@ const openSettings = () => {
         </va-button>
       </div>
       <div class="tb-actions end">
-        <va-button preset="secondary" aria-label="new node" @click="newNode">
+        <va-button id="newRef" preset="secondary" aria-label="new node" @click="newNode">
           <font-awesome-icon
             :icon="['fas', 'wand-magic-sparkles']"
             size="2x"
@@ -2229,7 +2229,7 @@ const openSettings = () => {
         </va-button>
       </div>
       <div class="tb-actions end">
-        <va-button preset="secondary" aria-label="new node" @click="newNode">
+        <va-button id="newRef" preset="secondary" aria-label="new node" @click="newNode">
           <font-awesome-icon
             :icon="['fas', 'wand-magic-sparkles']"
             size="xs"
