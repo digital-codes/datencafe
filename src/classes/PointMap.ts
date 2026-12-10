@@ -1,4 +1,11 @@
-// csv node class, extends DcNode
+// map node class, extends DcNode — Leaflet rewrite
+// raster tile base from the tile template config (mapTiles.ts), GeoJSON
+// points/lines/polygons overlay, chroma-js colour scales preserved; the
+// EPSG:25832 -> 4326 pre-projection lives in LoadGeo (kept there).
+// Map image export composites base tiles + overlay via the helper.
+
+import * as L from "leaflet";
+import "leaflet/dist/leaflet.css";
 
 import { DcNode } from "./DcNode";
 import { SigPort } from "./DcNode";
@@ -8,107 +15,25 @@ import { NodeSpec } from "@/services/GlobalDefs";
 import { UserStore } from "@/services/UserStore";
 const userStore = UserStore();
 
-import chroma from "chroma-js"
+import chroma from "chroma-js";
 
-const tileSource = [
-  {
-    "name":"osm",
-    "url":"https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-    "attr":"© OpenStreetMap contributors"},
-  {
-    "name":"stadiaOsm",
-    "url":"https://tiles.stadiamaps.com/tiles/osm_bright/{z}/{x}/{y}@2x.png",
-    "attr":'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>'
-  },
-  {
-    "name" : "BaseMapDE",
-  "url": "https://sgx.geodatenzentrum.de/wmts_basemapde/tile/1.0.0/de_basemapde_web_raster_farbe/default/GLOBAL_WEBMERCATOR/{z}/{y}/{x}.png",
-  "attr":'\
-&copy; <a href="https://www.bkg.bund.de" target="_blank">GeoBasis-DE/BKG (' + new Date().getFullYear() +')</a>|\
-<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank">CC BY 4.0</a>\
-'
-  }
-]
+// tile template config + compositing export helper
+import { tileLayerConfig, exportMapImage } from "@/services/mapTiles";
 
-const tileIdx = 2 // which tiles to use
+const tileIdx = 2 // which tiles to use (BKG basemapde)
 
-const osmStyleDefault = {
-  id: "osm",
-  version: 8,
-  sources: {
-    "simple-tiles": {
-      type: "raster",
-      tiles: [tileSource[tileIdx].url],
-      tileSize: 256,
-      attribution: tileSource[tileIdx].attr,
-      minzoom: 0,
-      maxzoom: 18,
-    },
-  },
-  layers: [
-    {
-      id: "simple-tiles",
-      type: "raster",
-      source: "simple-tiles",
-      minzoom: 0,
-      maxzoom: 22,
-    },
-  ],
-};
-
-const mapLayoutDefault = {
-  title: "My Map",
-  mapbox: {
-    center: { lat: 49.0, lon: 8.4 }, // center,
-    zoom: 12, // zoomLevel,
-    style: osmStyleDefault, //"open-street-map",
-    bearing: 0,
-    pitch: 0,
-    layers: [
-      {
-        sourcetype: "raster",
-        type: "raster",
-        opacity: 0.7,
-      },
-    ],
-  },
-  /*
-  height: 400,
-  width: 800,
-  */
-  // Add padding and border to map
-  paper_bgcolor: "#f8f8f8",
-  plot_bgcolor: "#f8f8f8",
-  margin: {
-    l: 10,
-    r: 10,
-    b: 10,
-    t: 30,
-  },
-  bordercolor: "black",
-  borderwidth: 1,
-  //
-  hovermode: 'closest',
-  hoverlabel: {
-    bgcolor: 'white',
-    bordercolor: 'black',
-    font: {
-      color: 'black'
-    }
-  },
-  //renderer: 'canvas'
-}
+// feature-truncation guard: 1000 features max (parity with LoadGeo)
+const MAX_FEATURES = 1000;
 
 export class PointMap extends DcNode {
   // properties
   static _display = true;
   static _type = NodeSpec.MAP;
   private updCnt = 0;
-  private map: any = null;
-  private layer: any = null;
+  private map: L.Map | null = null;
+  private tileLayer: L.TileLayer | null = null;
+  private layer: L.GeoJSON | null = null;
   private geoData: any = {};
-  private plot: any = null;
-  private features: any[] = [];
   // constructor
   constructor(id: string, typeInfo: any) {
     // although we need to call this first,
@@ -128,207 +53,149 @@ export class PointMap extends DcNode {
     return PointMap._display;
   }
   // methods
+  // --------------------------------------------------
+  // create or re-attach the leaflet map on the display div
+  private ensureMap(divId: string): L.Map {
+    if (this.map !== null && this.map.getContainer().isConnected) {
+      // login state can flip the tile source between public and proxy
+      void this.refreshTiles(this.map);
+      return this.map;
+    }
+    const target = document.getElementById(divId);
+    if (target === undefined || target == null) {
+      throw new Error("Invalid ID: " + String(divId));
+    }
+    // init (same center/zoom as the former mapbox layout)
+    const map = L.map(target, {
+      center: [49.0, 8.4],
+      zoom: 12,
+      attributionControl: true,
+    });
+    this.map = map;
+    void this.refreshTiles(map);
+    return map;
+  }
+
+  // tile base from the template config: public tiles, or the same-origin
+  // tile proxy path when logged in (proxy hardening stays phase 05)
+  private async refreshTiles(map: L.Map): Promise<void> {
+    let proxy: { token: string } | undefined = undefined;
+    if (userStore.exists()) {
+      const token = await userStore.getToken();
+      if (token !== "") {
+        proxy = { token };
+      }
+    }
+    const cfg = tileLayerConfig(tileIdx, proxy);
+    if (this.tileLayer !== null) {
+      map.removeLayer(this.tileLayer);
+    }
+    this.tileLayer = L.tileLayer(cfg.url, {
+      attribution: cfg.attribution,
+      maxZoom: cfg.maxZoom,
+      crossOrigin: cfg.crossOrigin as any, // keep canvas export untainted
+    });
+    this.tileLayer.addTo(map);
+    this.tileLayer.bringToBack();
+  }
+
   async updated(msg: string, y?: any) {
     this.updCnt++;
     const src = msg.split("-")[1];
     DcNode.print(src + " updated " + super.id + ": " + String(this.updCnt));
     const dt = DcNode.providers.getDataById(src);
     const divId = DcNode.pre.PLOTPREFIX + super.id;
-    const target = document.getElementById(divId);
-    if (target === undefined || target == null) {
-      throw new Error("Invalid ID: " + String(divId));
-    }
-    // processing here
-    /* code to destroy ...
-    if (this.map) {
-      await this.layer.remove()
-      await this.map.remove()
-    }
-    */
+    const map = this.ensureMap(divId);
 
-    // init
-    // check if should use the cors proxy ...
-    const style = osmStyleDefault;
-    const layout = mapLayoutDefault;
-    if (userStore.exists()) {
-      const token = await userStore.getToken();
-      const parms = "?token=" + token + "&z={z}&x={x}&y={y}";
-      let url;
-      if (window.location.hostname.includes("localhost")) {
-        url = "http://localhost:9000/php/tileProxy.php" + parms;
-      } else {
-        url = "/php/tileProxy.php" + parms;
-      }
-      style.sources["simple-tiles"].tiles = [url];
-    }
-
-    // clear if required
-    if (this.geoData.type && this.geoData.type == "FeatureCollection") {
-      this.features = [];
-    }
     // copy data
     this.geoData = dt;
-    // check data for points
-    let hasPoints = false;
-    const numFeatures = this.geoData.features.length;
-    const cs = chroma.scale(['#ff0000', '#0000ff']).domain([0, numFeatures]);
-    /*
-    const colorscale = [
-      [0, "rgba(255,0,0,.01)"],
-      [0.5, "rgba(0,255,0,.01)"],
-      [1, "rgba(0,0,255,.01)"],
-    ];
-    */
-    for (let idx = 0; idx < this.geoData.features.length; idx++) {
-      const element = await this.geoData.features[idx];
-      if (element.geometry.type.toLowerCase() == "point") {
-        hasPoints = true;
-        const point = {
-          type: "scattermapbox",
-          lat: [element.geometry.coordinates[1]],
-          lon: [element.geometry.coordinates[0]],
-          mode: "markers",
-          marker: {
-            size: 20,
-            color: "red",
-          },
-          text: "Marker",
-          name: "Marker",
-          hoverinfo: "text",
-          showlegend: false,
-          id: "",
-        };
-        // we can add the popupcontent here ...
-        if (element.properties.popupContent) {
-          point.text = String(element.properties.popupContent);
-          point.name = String(element.properties.popupContent);
-        } else {
-          if (element.properties.NAME) {
-            point.text = String(element.properties.NAME);
-            point.name = String(element.properties.NAME);
-          }
-        }
-        // add an id
-        if (element.properties.id) {
-          point.id = String(element.properties.id);
-        } else {
-          point.id = String(idx);
-        }
-        this.features.push(point);
+    // clear previous overlay
+    if (this.layer !== null) {
+      map.removeLayer(this.layer);
+      this.layer = null;
+    }
+    if (!this.geoData || this.geoData.type !== "FeatureCollection") {
+      // empty state for nodes without GeoJSON
+      console.warn("PointMap: no FeatureCollection on", this.id);
+      await this.messaging.emit(DcNode.signals.NODEANIMATE, this.id);
+      return;
+    }
+
+    // feature-truncation guard: 1000 features max
+    let features: any[] = this.geoData.features ?? [];
+    if (features.length > MAX_FEATURES) {
+      features = features.slice(0, MAX_FEATURES);
+      alert(`Only first ${MAX_FEATURES} features are drawn.`);
+    }
+
+    // chroma colour scale over the feature indices (preserved from the
+    // plotly version: red -> blue domain, 0.1 alpha fills)
+    const numFeatures = features.length;
+    const cs = chroma.scale(["#ff0000", "#0000ff"]).domain([0, numFeatures]);
+
+    for (let idx = 0; idx < features.length; idx++) {
+      const element = features[idx];
+      if (element.properties === undefined) {
+        element.properties = {};
       }
-      if (element.geometry.type.toLowerCase() == "polygon") {
-        // Define the first polygon
+      element.properties.__dcIdx = idx;
+
+      // polygon parity: multipolygon data only uses the first set
+      if (element.geometry?.type?.toLowerCase() == "polygon") {
         if (element.geometry.coordinates.length > 1) {
           alert("Multiploygon. Read only first set");
+          element.geometry.coordinates = [element.geometry.coordinates[0]];
         }
-        const lats: number[] = [];
-        const lons: number[] = [];
-        element.geometry.coordinates[0].forEach((c: number[]) => {
-          lats.push(c[1]);
-          lons.push(c[0]);
-        });
-        let id = "0";
-        if (element.properties.id !== undefined) {
-          id = String(element.properties.id);
-        } else {
-          id = String(idx);
-        }
-        let name = "Polygon";
-        if (element.properties.name !== undefined) {
-          name = element.properties.name;
-        }
-        const fillColor = cs(idx).alpha(.1)
-        const polygon = {
-          type: "scattermapbox",
-          lat: lats,
-          lon: lons,
-          mode: "lines",
-          line: {
-            color: fillColor, // 'rgb(255,255,255)',
-            width: 2
-          },
-          fill: "toself",
-          fillcolor: fillColor, //  / numFeatures, // fillColor, // "rgba(255, 0, 0, 0.5)",
-          //colorscale: colorscale,
-          //fillColor: "rgb(255,255,0)",
-          opacity: 1, // important to make fillcolor alfa channel work
-          name: name,
-          text: name,
-          hoverinfo: 'text',
-          // hover at vertices by default.
-          // costom settings not working
-          // hovering not working prperly ...
-          //hoverinfo: 'text+name',
-          //customdata: [['My Polygon', 'This is my polygon'], ['My Polygon', 'It has some text']],
-          //hovertemplate: '%{customdata[0]}<br>%{customdata[1]}', // display name and text on hover
-          //hovertemplate: '%{name}<br>%{text}',
-          showlegend: false,
-          id: id,
-        };
-        //polygon
-        this.features.push(polygon); //element.geometry.coordinates);
-        //const pl = L.geoJSON(element);
-        //pl.addTo(this.map);
-      }
-      if (element.geometry.type.toLowerCase() == "linestring") {
-        const lats: number[] = [];
-        const lons: number[] = [];
-        element.geometry.coordinates.forEach((c: number[]) => {
-          lats.push(c[1]);
-          lons.push(c[0]);
-        });
-        let id = "0";
-        if (element.properties.id !== undefined) {
-          id = String(element.properties.id);
-        } else {
-          id = String(idx);
-        }
-        let name = "Line";
-        if (element.properties.name !== undefined) {
-          name = element.properties.name;
-        }
-        //polyline
-        const fillColor = cs(idx).alpha(.1)
-        const line = {
-          type: "scattermapbox",
-          lat: lats,
-          lon: lons,
-          mode: "lines",
-          line: {
-            color: fillColor, // 'rgb(255,255,255)',
-            width: 2
-          },
-          fill: "toself",
-          fillcolor: fillColor, //  / numFeatures, // fillColor, // "rgba(255, 0, 0, 0.5)",
-          //colorscale: colorscale,
-          //fillColor: "rgb(255,255,0)",
-          opacity: 1, // important to make fillcolor alfa channel work
-          name: name,
-          text: name,
-          hoverinfo: 'text',
-          // hover at vertices by default.
-          // costom settings not working
-          // hovering not working prperly ...
-          //hoverinfo: 'text+name',
-          //customdata: [['My Polygon', 'This is my polygon'], ['My Polygon', 'It has some text']],
-          //hovertemplate: '%{customdata[0]}<br>%{customdata[1]}', // display name and text on hover
-          //hovertemplate: '%{name}<br>%{text}',
-          showlegend: false,
-          id: id,
-        }
-        this.features.push(line); //element.geometry.coordinates);
-        //const pl = L.geoJSON(element);
-        //pl.addTo(this.map);
       }
     }
-    // Create the map
-    const mapData: any = this.features; // [marker1] // marker1, marker2, polygon1, polygon2];
-    //const mapData: any = [marker1] // marker1, marker2, polygon1, polygon2];
-    this.plot = await DcNode.Plotly.newPlot(
-      divId,
-      mapData as any,
-      layout as any
+
+    const style = (feature?: any): L.PathOptions => {
+      const idx: number = feature?.properties?.__dcIdx ?? 0;
+      const color = cs(idx).alpha(0.1).css();
+      return {
+        color,
+        weight: 2,
+        fillColor: color,
+        fillOpacity: 1, // important to make fill color alpha work
+      };
+    };
+
+    // points: red markers with popup content from properties
+    const pointToLayer = (feature: any, latlng: L.LatLng): L.Layer => {
+      const marker = L.circleMarker(latlng, {
+        radius: 10, // former plotly marker size 20 = radius 10
+        color: "red",
+        fill: true,
+        fillOpacity: 1,
+      });
+      const text =
+        feature.properties?.popupContent ??
+        feature.properties?.NAME ??
+        "Marker";
+      marker.bindPopup(String(text));
+      return marker;
+    };
+
+    const onEachFeature = (feature: any, layer: L.Layer): void => {
+      if (feature.geometry?.type?.toLowerCase() !== "point") {
+        const text = feature.properties?.name ?? "";
+        if (text !== "") {
+          (layer as L.Path).bindPopup(String(text));
+        }
+      }
+    };
+
+    // geoJSON overlay takes the projected (WGS84) FeatureCollection
+    this.layer = L.geoJSON(
+      { type: "FeatureCollection", features } as any,
+      {
+        style: style as any,
+        pointToLayer,
+        onEachFeature,
+      }
     );
+    this.layer.addTo(map);
+
     await this.messaging.emit(DcNode.signals.NODEANIMATE, this.id);
   }
 
@@ -362,15 +229,13 @@ export class PointMap extends DcNode {
     return true;
   }
   async getImage() {
-    if (this.plot == null) {
+    const divId = DcNode.pre.PLOTPREFIX + this.id;
+    const container = document.getElementById(divId);
+    if (container === null || this.map === null) {
+      DcNode.print("Empty map");
       return "";
     }
-    const png = await DcNode.Plotly.toImage(this.plot, {
-      format: "png",
-      width: 1280,
-      height: 720 * 1,
-    });
-    return png;
+    // composite base tiles + overlay into one raster image
+    return exportMapImage(container);
   }
 }
-

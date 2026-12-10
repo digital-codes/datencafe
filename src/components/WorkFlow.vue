@@ -33,7 +33,6 @@ const userStore = UserStore();
 import { DelayTimer } from "@/services/DelayTimer";
 
 // popovers
-import Popover from "@/components/popovers/PopOver.vue"; // test
 import ImportPopover from "@/components/popovers/ImportPopover.vue";
 import InputselPopover from "@/components/popovers/InputselPopover.vue";
 import NodesPopover from "@/components/popovers/NodesPopover.vue";

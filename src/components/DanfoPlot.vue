@@ -44,6 +44,8 @@ import { Signals } from "../services/GlobalDefs"
 import eventBus from '../services/eventBus';
 
 import { NodeSpec } from "@/services/GlobalDefs";
+// chart handle disposal for removed display divs
+import { disposeChart } from "@/services/echarts";
 
 type VizItem = {
   id: string;
@@ -93,9 +95,11 @@ const chartClass = (idx: number): Record<string, boolean> => {
       return {}
     }
     console.log("Index",idx,items.value)
+    const itemType = items.value[idx].type
     return {
-      dftable: items.value[idx].type == NodeSpec.TABLE,
-      dfchart: items.value[idx].type != NodeSpec.TABLE,
+      dftable: itemType == NodeSpec.TABLE,
+      dfmap: itemType == NodeSpec.MAP || itemType == NodeSpec.LEAFLET,
+      dfchart: itemType != NodeSpec.TABLE && itemType != NodeSpec.MAP && itemType != NodeSpec.LEAFLET,
       chartFocus: locked.value[idx]
     }
   }
@@ -103,16 +107,16 @@ const chartClass = (idx: number): Record<string, boolean> => {
 watchEffect(() => {
   if (loaded.value && props.propItems) {
     console.log("Danfo data update:", props.propItems)
-    items.value = JSON.parse(JSON.stringify(props.propItems)) as VizItem[]
-    locked.value = []
-    props.propItems.forEach(() => locked.value.push(false))
-    /*
-    items.value = [] // props.propItems
-    props.propItems.forEach(e => {
-      e.key = 1 // init key
-      items.value.unshift(e) // unshift(e)
-    });
-    */
+    const newItems = JSON.parse(JSON.stringify(props.propItems)) as VizItem[]
+    // dispose chart handles bound to removed display divs
+    const newIds = new Set(newItems.map((i) => i.id))
+    for (const item of items.value) {
+      if (!newIds.has(item.id)) {
+        disposeChart(document.getElementById(prefix + item.id))
+      }
+    }
+    items.value = newItems
+    locked.value = newItems.map(() => false)
   }
 });
 
@@ -251,28 +255,34 @@ h3 {
     width: calc(38vw);
   }
 
+  /* dynamically inserted table markup + empty state (no scoped data attrs) */
+  .dftable {
+    overflow: auto;
+  }
 
-  table {
+  :deep(.dcDataTable) {
     border-collapse: collapse;
     width: 100%;
   }
 
-  th,
-  td {
+  :deep(.dcDataTable th),
+  :deep(.dcDataTable td) {
     border: 1px solid black;
     padding: 8px;
     text-align: left;
   }
 
-  th:first-child,
-  td:first-child {
+  :deep(.dcDataTable th),
+  :deep(.dcDataTable tr td:first-child) {
     color:#000;
     background-color: #f0f0f0;
     font-weight: bold;
   }
 
-  select {
-    margin-left: 10px;
+  :deep(.dfEmpty) {
+    color: var(--dc-text-soft, #92949c);
+    font-style: italic;
+    padding: 12px;
   }
 
   @media only screen and (max-width: 996px) {
