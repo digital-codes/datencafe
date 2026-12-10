@@ -13,7 +13,8 @@ Thumbs.db
 UserInterfaceState.xcuserstate
 $RECYCLE.BIN/
 
-vendor
+vendor/*
+!vendor/xlsx-0.19.3.tgz
 node_modules
 __pycache__
 
