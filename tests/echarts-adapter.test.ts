@@ -1,7 +1,7 @@
 // unit tests for the ECharts adapter (option building, histogram binning,
 // theme presets) — pure functions only, no chart instance needed
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 import {
   applyTheme,
   chartTheme,
@@ -240,5 +240,48 @@ describe('mapTiles config', () => {
     expect(cfg.url).toBe(TILE_SOURCES[DEFAULT_TILE_INDEX].url);
     expect(cfg.attribution).toBe(TILE_SOURCES[DEFAULT_TILE_INDEX].attribution);
     expect(cfg.crossOrigin).toBe('anonymous');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// numeric column pick (advanced charts) — DcNode spins up pinia stores at
+// module load, so import it after an active pinia exists
+
+import { createPinia, setActivePinia } from 'pinia';
+
+describe('pickNumericCol (advanced chart column fallback)', () => {
+  let pickNumericCol: typeof import('@/classes/DcNode')['pickNumericCol'];
+
+  beforeEach(async () => {
+    setActivePinia(createPinia());
+    ({ pickNumericCol } = await import('@/classes/DcNode'));
+  });
+  const ctypes = ['float32', 'float32', 'string']; // randomgen: COL1, COL2, TCOL1
+
+  it('keeps a numeric selection', () => {
+    expect(pickNumericCol(ctypes, 0)).toBe(0);
+    expect(pickNumericCol(ctypes, 1)).toBe(1);
+  });
+
+  it('falls back from a text column to the first numeric one', () => {
+    expect(pickNumericCol(ctypes, 2)).toBe(0);
+  });
+
+  it('keeps x and y on different columns', () => {
+    expect(pickNumericCol(ctypes, 0, 0)).toBe(1); // x taken -> y falls to next numeric
+  });
+
+  it('handles stale selections (-1) without throwing', () => {
+    expect(pickNumericCol(ctypes, -1)).toBe(0);
+    expect(pickNumericCol(ctypes, -1, 0)).toBe(1);
+  });
+
+  it('handles out-of-range selections', () => {
+    expect(pickNumericCol(ctypes, 99)).toBe(0);
+  });
+
+  it('text-only frame keeps the clamped selection (caller guards empties)', () => {
+    expect(pickNumericCol(['string', 'string'], 1)).toBe(1);
+    expect(pickNumericCol(['string', 'string'], -1)).toBe(0);
   });
 });

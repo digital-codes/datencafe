@@ -2,7 +2,7 @@
 
 import { DcNode } from "./DcNode";
 import { SigPort } from "./DcNode";
-import { DataSpecs } from "./DcNode";
+import { DataSpecs, pickNumericCol } from "./DcNode";
 import { NodeSpec } from "@/services/GlobalDefs";
 // echarts adapter + tile config (cluster scatter via config)
 import { chart, ChartHandle, ChartTileConfig } from "@/services/echarts";
@@ -69,6 +69,11 @@ export class KmeansCluster extends DcNode {
     const df = new DcNode.dfd.DataFrame(dt);
     // pick first column as x
     const cols = df.columnNames();
+    if (cols.length < 2) {
+      // clustering needs an x and a y column
+      DcNode.print("Not enough columns on " + this.id + ", skipping draw");
+      return;
+    }
     // -------
     const oldSpecs = this.specs;
     const specs: DataSpecs[] = [
@@ -118,6 +123,12 @@ export class KmeansCluster extends DcNode {
   // ------- do the drawing
   private async draw(src: string) {
     const dt = DcNode.providers.getDataById(src);
+    // draw guard: no data yet (edge wired before the source ran) or an
+    // empty frame — leave the current chart as-is instead of throwing
+    if (!dt) {
+      DcNode.print("No data on " + this.id + ", skipping draw");
+      return;
+    }
     const df = new DcNode.dfd.DataFrame(dt);
     const divId = DcNode.pre.PLOTPREFIX + this.id;
     const target = await document.getElementById(divId);
@@ -151,8 +162,11 @@ export class KmeansCluster extends DcNode {
       nClusters = cConfig.current;
     }
 
-    const xIdx = cols.findIndex((name: string) => name == xCol);
-    const yIdx = cols.findIndex((name: string) => name == yCol);
+    // clustering needs numbers on both axes: fall back from text columns,
+    // keeping x and y on different columns
+    const ctypes = DcNode.dfd.ctypes(df);
+    const xIdx = pickNumericCol(ctypes, cols.findIndex((name: string) => name == xCol));
+    const yIdx = pickNumericCol(ctypes, cols.findIndex((name: string) => name == yCol), xIdx);
     const xName = cols[xIdx]
     const yName = cols[yIdx]
     const XY = df.selectCols([cols[xIdx], cols[yIdx]]);

@@ -55,6 +55,32 @@ export function toCsvDownload(
   URL.revokeObjectURL(url);
 }
 
+// Column pick for numeric-only charts (histogram, regression, clustering):
+// keep the selection when it is numeric, else fall back to the first numeric
+// column. Without this, defaults that land on a text column (e.g. randomgen
+// "2 numeric + 1 text" flow) silently render empty charts. An invalid
+// selection (stale config: -1 or out-of-range) is treated like a text pick.
+export function pickNumericCol(
+  ctypes: string[],
+  preferred: number,
+  exclude?: number
+): number {
+  const valid =
+    preferred >= 0 &&
+    preferred < ctypes.length &&
+    ctypes[preferred] !== "string" &&
+    preferred !== exclude;
+  if (valid) {
+    return preferred;
+  }
+  for (let i = 0; i < ctypes.length; i++) {
+    if (ctypes[i] !== "string" && i !== exclude) {
+      return i;
+    }
+  }
+  return Math.max(preferred, 0);
+}
+
 // nodeTypes
 //const typeFile = "../assets/nodes/nodeTypes.json"
 

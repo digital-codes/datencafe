@@ -2,7 +2,7 @@
 
 import { DcNode } from "./DcNode";
 import { SigPort } from "./DcNode";
-import { DataSpecs } from "./DcNode";
+import { DataSpecs, pickNumericCol } from "./DcNode";
 import { NodeSpec } from "@/services/GlobalDefs";
 // echarts adapter + tile config
 import { chart, ChartHandle, ChartTileConfig, histogramBins, histogramBinLabel, buildHistogramSeries } from "@/services/echarts";
@@ -102,6 +102,12 @@ export class HistoPlot extends DcNode {
   // ------- do the drawing
   private async draw(src: string) {
     const dt = DcNode.providers.getDataById(src);
+    // draw guard: no data yet (edge wired before the source ran) or an
+    // empty frame — leave the current chart as-is instead of throwing
+    if (!dt) {
+      DcNode.print("No data on " + this.id + ", skipping draw");
+      return;
+    }
     const df = new DcNode.dfd.DataFrame(dt);
     const divId = DcNode.pre.PLOTPREFIX + this.id;
     const target = document.getElementById(divId);
@@ -117,7 +123,9 @@ export class HistoPlot extends DcNode {
     if (xConfig !== undefined && xConfig.current != "") {
       xCol = xConfig.current;
     }
-    const xIdx = cols.findIndex((name: string) => name == xCol);
+    let xIdx = cols.findIndex((name: string) => name == xCol);
+    // histogram needs numbers: fall back from a text selection
+    xIdx = pickNumericCol(DcNode.dfd.ctypes(df), xIdx);
     const X = df.column(cols[xIdx]).values;
     // histogram = binned bar series (adapter binning: Freedman-Diaconis,
     // Sturges fallback; empty input -> empty chart, single value -> 1 bin)

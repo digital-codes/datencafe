@@ -150,23 +150,31 @@ export class PointMap extends DcNode {
     }
 
     const style = (feature?: any): L.PathOptions => {
+      const geometry = feature?.geometry?.type?.toLowerCase();
+      if (geometry === "point") {
+        // points carry their own (higher-contrast) styling from pointToLayer
+        return {};
+      }
       const idx: number = feature?.properties?.__dcIdx ?? 0;
-      const color = cs(idx).alpha(0.1).css();
+      // strokes fully opaque for contrast on raster tiles, fills light
+      const stroke = cs(idx).css();
+      const fill = cs(idx).alpha(0.15).css();
       return {
-        color,
-        weight: 2,
-        fillColor: color,
-        fillOpacity: 1, // important to make fill color alpha work
+        color: stroke,
+        weight: 2.5,
+        fillColor: fill,
+        fillOpacity: 1, // alpha carried by the fill color itself
       };
     };
 
-    // points: red markers with popup content from properties
+    // points: red core + white ring stays visible over dark tile art
     const pointToLayer = (feature: any, latlng: L.LatLng): L.Layer => {
       const marker = L.circleMarker(latlng, {
         radius: 10, // former plotly marker size 20 = radius 10
-        color: "red",
-        fill: true,
-        fillOpacity: 1,
+        color: "#ffffff",
+        weight: 2,
+        fillColor: "#ff0000",
+        fillOpacity: 0.9,
       });
       const text =
         feature.properties?.popupContent ??

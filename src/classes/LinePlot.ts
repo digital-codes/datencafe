@@ -102,6 +102,12 @@ export class LinePlot extends DcNode {
   // ------- do the drawing
   private async draw(src: string) {
     const dt = DcNode.providers.getDataById(src);
+    // draw guard: no data yet (edge wired before the source ran) or an
+    // empty frame — leave the current chart as-is instead of throwing
+    if (!dt) {
+      DcNode.print("No data on " + this.id + ", skipping draw");
+      return;
+    }
     const df = new DcNode.dfd.DataFrame(dt);
     const divId = DcNode.pre.PLOTPREFIX + this.id;
     const target = document.getElementById(divId);
@@ -121,7 +127,8 @@ export class LinePlot extends DcNode {
     if (xConfig !== undefined && xConfig.current != "") {
       xCol = xConfig.current;
     }
-    const xIdx = cols.findIndex((name: string) => name == xCol);
+    let xIdx = cols.findIndex((name: string) => name == xCol);
+    if (xIdx === -1) xIdx = cols.length - 1; // stale selection
     const X = df.column(cols[xIdx]).values;
     const series = [];
     for (let i = 0; i < cols.length; i++) {
