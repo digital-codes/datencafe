@@ -3,26 +3,13 @@ import { createApp } from 'vue'
 import App from './App.vue'
 import router from './router';
 
-import { IonicVue } from '@ionic/vue';
+import 'vuestic-ui/css';
+import { createVuestic } from 'vuestic-ui';
 
-/* Core CSS required for Ionic components to work properly */
-import '@ionic/vue/css/core.css';
-
-/* Basic CSS for apps built with Ionic */
-import '@ionic/vue/css/normalize.css';
-import '@ionic/vue/css/structure.css';
-import '@ionic/vue/css/typography.css';
-
-/* Optional CSS utils that can be commented out */
-import '@ionic/vue/css/padding.css';
-import '@ionic/vue/css/float-elements.css';
-import '@ionic/vue/css/text-alignment.css';
-import '@ionic/vue/css/text-transformation.css';
-import '@ionic/vue/css/flex-utils.css';
-import '@ionic/vue/css/display.css';
-
-/* Theme variables */
-import '@/theme/variables.css';
+/* Theme tokens + layout primitives + legacy ion variable aliases */
+import './theme/theme.css';
+import './theme/legacy-ion.css';
+import './theme/layout.css';
 
 /* import the fontawesome core */
 import { library } from '@fortawesome/fontawesome-svg-core'
@@ -38,10 +25,10 @@ import { faCoffee } from '@fortawesome/free-solid-svg-icons/faCoffee'
 import { faCaretRight } from '@fortawesome/free-solid-svg-icons'
 import { faArrowRight } from '@fortawesome/free-solid-svg-icons/faArrowRight'
 import { faArrowLeft } from '@fortawesome/free-solid-svg-icons/faArrowLeft'
-import { faArrowUp } from '@fortawesome/free-solid-svg-icons/faArrowUp'
-import { faArrowDown } from '@fortawesome/free-solid-svg-icons/faArrowDown'
-import { faAngleUp } from '@fortawesome/free-solid-svg-icons/faAngleUp'
-import { faAngleDown } from '@fortawesome/free-solid-svg-icons/faAngleDown'
+import { faArrowUp } from '@fortawesome/free-solid-svg-icons'
+import { faArrowDown } from '@fortawesome/free-solid-svg-icons'
+import { faAngleUp } from '@fortawesome/free-solid-svg-icons'
+import { faAngleDown } from '@fortawesome/free-solid-svg-icons'
 import { faGlobe } from '@fortawesome/free-solid-svg-icons/faGlobe'
 import { faLanguage } from '@fortawesome/free-solid-svg-icons/faLanguage'
 import { faGraduationCap } from '@fortawesome/free-solid-svg-icons/faGraduationCap'
@@ -93,11 +80,12 @@ import { faLock } from '@fortawesome/free-solid-svg-icons'
 import { faLockOpen } from '@fortawesome/free-solid-svg-icons'
 import { faVideo } from '@fortawesome/free-solid-svg-icons'
 import { faPencil } from '@fortawesome/free-solid-svg-icons'
-
-
+import { faBars } from '@fortawesome/free-solid-svg-icons/faBars'
+import { faXmark } from '@fortawesome/free-solid-svg-icons/faXmark'
 
 /* add icons to the library */
 library.add(faUserSecret, faTwitter, faMugHot, faCoffee,faCaretRight)
+library.add(faBars, faXmark)
 library.add(faArrowUp,faArrowDown,faArrowLeft,faArrowRight,faAngleUp,faAngleDown)
 library.add(faGlobe, faLanguage, faGraduationCap, faBookOpen, faBookAtlas)
 library.add(faBook, faUser, faUserSlash, faHatWizard, faWandMagicSparkles)
@@ -109,72 +97,66 @@ library.add(faPenToSquare, faInfo, faMessage,faComment,faFilePdf)
 library.add(faRecycle,faPeopleRoof,faCloudSunRain,faMicroscope,faBookMedical,faLeaf)
 library.add(faGear, faLock, faLockOpen,faVideo,faPencil)
 
-
-// ----------------
 // pinia
 import { createPinia  } from 'pinia'
 const pinia = createPinia()
 
-/*
-import { UserStore, UserInfo } from '@/services/UserStore'
-const userStore = UserStore();
-*/
-
-// ----------------
-// axios
-import UserService from '@/services/axios';
-const userService = new UserService();
-
-
-
-// ----------------
 // localisation
 import i18n from "./i18n"
-/*
-import { createI18n } from 'vue-i18n';
-
-const i18n = createI18n({
-  locale: 'en',
-  fallbackLocale: 'en',
-  messages: {
-    en: require('./locales/en.json'),
-    de: require('./locales/de.json')
-  }
-});
-*/
-
-// ----------------
 
 const app = createApp(App)
 
-// Use Pinia store in the app
 app.use(pinia)
-//app.use(pinia as PiniaPlugin)
 
 app.component('font-awesome-icon', FontAwesomeIcon)
 
-// use localization
 app.use(i18n)
 
-// 
-app.use(IonicVue)
+app.use(createVuestic({
+  config: {
+    colors: {
+      currentPresetName: 'light',
+      presets: {
+        light: {
+          primary: '#3880ff',
+          secondary: '#3dc2ff',
+          info: '#3dc2ff',
+          success: '#2dd36f',
+          warning: '#ffc409',
+          danger: '#eb445a',
+          backgroundPrimary: '#ffffff',
+          backgroundSecondary: '#f4f5f8',
+          backgroundElement: '#f4f5f8',
+          backgroundBorder: '#d7d8da',
+          textPrimary: '#222428',
+          textInverted: '#ffffff',
+          shadow: 'rgba(0,0,0,0.12)',
+          focus: '#3880ff',
+          transparent: '#ffffff00',
+        },
+        dark: {
+          primary: '#428cff',
+          secondary: '#50c8ff',
+          info: '#50c8ff',
+          success: '#2fdf75',
+          warning: '#ffd534',
+          danger: '#ff4961',
+          backgroundPrimary: '#121212',
+          backgroundSecondary: '#1e2023',
+          backgroundElement: '#1e2023',
+          backgroundBorder: '#2a2a2c',
+          textPrimary: '#f4f5f8',
+          textInverted: '#121212',
+          shadow: 'rgba(0,0,0,0.4)',
+          focus: '#428cff',
+          transparent: '#ffffff00',
+        },
+      },
+    },
+  },
+}))
+
 app.use(router);
-
-
-//app.use(providers)
-
-// axios
-//app.use(userService)
-
-/*
-router.beforeEach((to) => {
-  // ✅ This will work because the router starts its navigation after
-  // the router is installed and pinia will be installed too
-  // user store
-  const userStore = UserStore(pinia)
-  console.log("Token:", userStore.exists(),userStore.token())
-})
-*/
 
 router.isReady().then(() => {
   app.mount('#app');

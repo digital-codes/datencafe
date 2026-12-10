@@ -5,7 +5,7 @@ import * as jose from 'jose'
 import { PreFixes } from "@/services/GlobalDefs";
 
 // -------- language
-enum Langs {
+export enum Langs {
   DE = "de",
   EN = "en",
 }

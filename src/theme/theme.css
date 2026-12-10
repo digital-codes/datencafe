@@ -1,0 +1,55 @@
+:root {
+  --dc-primary: #3880ff;
+  --dc-secondary: #3dc2ff;
+  --dc-success: #2dd36f;
+  --dc-warning: #ffc409;
+  --dc-danger: #eb445a;
+  --dc-bg: #ffffff;
+  --dc-bg-alt: #f4f5f8;
+  --dc-surface: #ffffff;
+  --dc-text: #222428;
+  --dc-text-soft: #92949c;
+  --dc-border: #d7d8da;
+
+  --dc-logo-red: red;
+}
+
+body.dark {
+  --dc-primary: #428cff;
+  --dc-secondary: #50c8ff;
+  --dc-success: #2fdf75;
+  --dc-warning: #ffd534;
+  --dc-danger: #ff4961;
+  --dc-bg: #121212;
+  --dc-bg-alt: #1e2023;
+  --dc-surface: #1e1e1e;
+  --dc-text: #f4f5f8;
+  --dc-text-soft: #989aa2;
+  --dc-border: #2a2a2c;
+}
+
+html,
+body {
+  height: 100%;
+  background-color: var(--dc-bg);
+  color: var(--dc-text);
+}
+
+#app {
+  min-height: 100vh;
+}
+
+.prerelease {
+  font-size: 90%;
+  font-weight: bold;
+  color: var(--dc-danger);
+  border: solid 1px var(--dc-primary);
+  padding: 0.3rem;
+}
+
+@media screen and (max-width: 600px) {
+  .prerelease {
+    font-size: 70%;
+    padding: 0.2rem;
+  }
+}

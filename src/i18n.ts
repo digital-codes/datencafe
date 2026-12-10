@@ -1,17 +1,16 @@
 import { createI18n } from 'vue-i18n';
 
+import en from './locales/en.json';
+import de from './locales/de.json';
+
 const i18n = createI18n({
   legacy: false,
-  //allowComposition: true,
-  //globalInjection: true,
-  //useScope: 'global',
-  locale: 'de', // set the default locale
-  fallbackLocale: 'en', // set the fallback locale
+  locale: 'de',
+  fallbackLocale: 'en',
   messages: {
-    en: require('@/locales/en.json'),
-    de: require('@/locales/de.json')
+    en,
+    de
   }
 });
 
 export default i18n
-
