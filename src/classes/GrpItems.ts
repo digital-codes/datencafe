@@ -64,13 +64,13 @@ export class GrpItems extends DcNode {
     const src = msg.split("-")[1];
     const dt = await DcNode.providers.getDataById(src);
     const df = await new DcNode.dfd.DataFrame(dt);
-    const cols = df.columns;
+    const cols = df.columnNames();
     const oldSpecs = this.specs;
     const specs: DataSpecs[] = [
       {
         port: "A",
         columns: cols,
-        types: df.ctypes.values as string[],
+        types: DcNode.dfd.ctypes(df) as string[],
       },
     ];
     if (oldSpecs.length == 0 || this.specsChanged(specs)) {
@@ -97,10 +97,8 @@ export class GrpItems extends DcNode {
 
     // get grouping column
     const groupBy = this.config.options[0].current
-    const gp = df.groupby([groupBy])
-    const groups = []
-    for (const g of Object.keys(gp.groups)) groups.push([g])
-    const newDf = new DcNode.dfd.DataFrame(groups,{columns:[groupBy]})
+    const keys = df.unique(groupBy)
+    const newDf = new DcNode.dfd.DataFrame(keys.map(k => [k]), [groupBy])
     // put data into store then send message
     const meta = await DcNode.providers.getMeta(this.id)
     meta.storagetype = StorageTypes.DATAFRAME

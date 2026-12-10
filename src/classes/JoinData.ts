@@ -85,21 +85,21 @@ export class JoinData extends DcNode {
     // retrieve data
     const dtA = await DcNode.providers.getDataById(sigA.signal.split("-")[1])
     const dfA = await new DcNode.dfd.DataFrame(dtA)
-    const colsA = dfA.columns
+    const colsA = dfA.columnNames()
     const dtB = await DcNode.providers.getDataById(sigB.signal.split("-")[1])
     const dfB = await new DcNode.dfd.DataFrame(dtB)
-    const colsB = dfB.columns
+    const colsB = dfB.columnNames()
     const oldSpecs = this.specs;
     const specs: DataSpecs[] = [
       {
         port: "A",
         columns: colsA,
-        types: dfA.ctypes.values as string[],
+        types: DcNode.dfd.ctypes(dfA),
       },
       {
         port: "B",
         columns: colsB,
-        types: dfB.ctypes.values as string[],
+        types: DcNode.dfd.ctypes(dfB),
       },
     ];
     if (oldSpecs.length == 0 || this.specsChanged(specs)) {
@@ -159,7 +159,7 @@ export class JoinData extends DcNode {
         left: dfA, right: dfB,
         on: joinCols, how: this.config.options[0].current
       })
-      joinedDf.head(5).print()
+      joinedDf.print(5)
 
     // put data into store then send message
     const meta = await DcNode.providers.getMeta(this.id)

@@ -17,7 +17,7 @@
 
       </thead>
       <tbody class="popbody">
-        <tr v-for="(row, rindex) in ((preview?.values ?? []) as unknown[][])" :key="rindex">
+        <tr v-for="(row, rindex) in ((preview?.toArray(false) ?? []) as unknown[][])" :key="rindex">
           <td v-for="(col, cindex) in row" :key="cindex"  :class="isActive(cindex)">
             {{ col }}
           </td>
@@ -32,7 +32,7 @@
 
 <script lang="ts" setup>
 import { ref, onMounted } from "vue"
-import  { DataFrame } from 'danfojs/dist/danfojs-browser/src';
+import { DataFrame } from "dflib";
 
 import eventBus from '@/services/eventBus';
 
@@ -72,9 +72,9 @@ const chg = async () => {
 
 onMounted(() => {
   preview.value = props.dt
-  cols.value = props.dt.columns as unknown as string[] // copy cols
-  newCols.value = JSON.parse(JSON.stringify(props.dt.columns)) // copy to new as well
-  props.dt.columns.forEach((i: unknown ,idx: number) => {colsCheck.value[idx] = true}) 
+  cols.value = props.dt.columnNames() // copy cols
+  newCols.value = JSON.parse(JSON.stringify(props.dt.columnNames())) // copy to new as well
+  props.dt.columnNames().forEach((i: unknown, idx: number) => {colsCheck.value[idx] = true})
   console.log("Cols:",cols.value,colsCheck.value)
   showPreview.value = true
 })

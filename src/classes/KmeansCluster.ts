@@ -62,14 +62,14 @@ export class KmeansCluster extends DcNode {
     const dt = DcNode.providers.getDataById(src);
     const df = new DcNode.dfd.DataFrame(dt);
     // pick first column as x
-    const cols = df.columns;
+    const cols = df.columnNames();
     // -------
     const oldSpecs = this.specs;
     const specs: DataSpecs[] = [
       {
         port: "A",
         columns: cols,
-        types: df.ctypes.values as string[],
+        types: DcNode.dfd.ctypes(df) as string[],
       },
     ];
     if (oldSpecs.length == 0 || this.specsChanged(specs)) {
@@ -131,7 +131,7 @@ export class KmeansCluster extends DcNode {
       (option: any) => option.id == "clusters"
     );
 
-    const cols = df.columns;
+    const cols = df.columnNames();
     let xCol = cols[cols.length - 1]; // will become variable
     if (xConfig !== undefined && xConfig.current != "") {
       xCol = xConfig.current;
@@ -149,9 +149,9 @@ export class KmeansCluster extends DcNode {
     const yIdx = cols.findIndex((name: string) => name == yCol);
     const xName = cols[xIdx]
     const yName = cols[yIdx]
-    const XY = df.loc({ columns: [cols[xIdx], cols[yIdx]] });
+    const XY = df.selectCols([cols[xIdx], cols[yIdx]]);
 
-    const data: any = XY.values.map((r: any) => {
+    const data: any = XY.toArray(false).map((r: any) => {
       return { x: r[0], y: r[1] };
     });
 

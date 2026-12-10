@@ -7,6 +7,7 @@ import { NodeSpec } from '@/services/GlobalDefs';
 import { DataSpecs } from "./DcNode";
 import { DelayTimer } from "@/services/DelayTimer"
 import { StorageTypes } from "@/services/GlobalDefs";
+import type { Row } from "dflib";
 
 export class SelRows extends DcNode {
   // properties
@@ -84,10 +85,10 @@ export class SelRows extends DcNode {
     // retrieve data
     const dtA = await DcNode.providers.getDataById(sigA.signal.split("-")[1])
     const dfA = await new DcNode.dfd.DataFrame(dtA)
-    const colsA = dfA.columns
+    const colsA = dfA.columnNames()
     const dtB = await DcNode.providers.getDataById(sigB.signal.split("-")[1])
     const dfB = await new DcNode.dfd.DataFrame(dtB)
-    const colsB = dfB.columns
+    const colsB = dfB.columnNames()
     if (colsB.length != 1) {
       alert("Invalid data on port B. Expect exactly 1 column")
       DcNode.print("Invalid data on port B. Expect exactly 1 column")
@@ -98,12 +99,12 @@ export class SelRows extends DcNode {
       {
         port: "A",
         columns: colsA,
-        types: dfA.ctypes.values as string[],
+        types: DcNode.dfd.ctypes(dfA),
       },
       {
         port: "B",
         columns: colsB,
-        types: dfB.ctypes.values as string[],
+        types: DcNode.dfd.ctypes(dfB),
       },
     ];
     if (oldSpecs.length == 0 || this.specsChanged(specs)) {
@@ -140,7 +141,7 @@ export class SelRows extends DcNode {
           type: "string",
           label: "Filter",
           select: true,
-          value: dfB[dfB.columns[0]].values,
+          value: dfB.column(dfB.columnNames()[0]).values,
           current: colsA[0],
         }
       )
@@ -157,7 +158,7 @@ export class SelRows extends DcNode {
     const mode = this.config.options.find((o: any) => o.id == "mode").current
     // find index in columns
     const colIdx = colsA.findIndex((c: string) => c == filterCol)
-    const filterType = dfA.ctypes.values[colIdx]
+    const filterType = DcNode.dfd.ctypes(dfA)[colIdx]
     switch (filterType) {
       case "int32":
         if (typeof(filterVal) == "string")
@@ -175,28 +176,46 @@ export class SelRows extends DcNode {
         break;
     }
 
-    let newDf
+    let newDf = dfA
     switch (mode) {
       case "equal":
-        newDf = dfA.query(dfA[filterCol].eq(filterVal))
+        {
+          const mask = dfA.column(filterCol).eq(filterVal).values as boolean[]
+          newDf = new DcNode.dfd.DataFrame((dfA.toJSON(true) as Row[]).filter((_, i) => mask[i]), dfA.columnNames())
+        }
         break;
       case "not equal":
-        newDf = dfA.query(dfA[filterCol].ne(filterVal))
+        {
+          const mask = dfA.column(filterCol).ne(filterVal).values as boolean[]
+          newDf = new DcNode.dfd.DataFrame((dfA.toJSON(true) as Row[]).filter((_, i) => mask[i]), dfA.columnNames())
+        }
         break;
       case "less":
-        newDf = dfA.query(dfA[filterCol].lt(filterVal))
+        {
+          const mask = dfA.column(filterCol).lt(filterVal).values as boolean[]
+          newDf = new DcNode.dfd.DataFrame((dfA.toJSON(true) as Row[]).filter((_, i) => mask[i]), dfA.columnNames())
+        }
         break;
       case "less or equal":
-        newDf = dfA.query(dfA[filterCol].le(filterVal))
+        {
+          const mask = dfA.column(filterCol).le(filterVal).values as boolean[]
+          newDf = new DcNode.dfd.DataFrame((dfA.toJSON(true) as Row[]).filter((_, i) => mask[i]), dfA.columnNames())
+        }
         break;
       case "greater":
-        newDf = dfA.query(dfA[filterCol].gt(filterVal))
+        {
+          const mask = dfA.column(filterCol).gt(filterVal).values as boolean[]
+          newDf = new DcNode.dfd.DataFrame((dfA.toJSON(true) as Row[]).filter((_, i) => mask[i]), dfA.columnNames())
+        }
         break;
       case "greater or equal":
-        newDf = dfA.query(dfA[filterCol].ge(filterVal))
+        {
+          const mask = dfA.column(filterCol).ge(filterVal).values as boolean[]
+          newDf = new DcNode.dfd.DataFrame((dfA.toJSON(true) as Row[]).filter((_, i) => mask[i]), dfA.columnNames())
+        }
         break;
       default:
-        newDf = dfA[filterCol]
+        newDf = dfA
         break;
     }
     newDf.print()

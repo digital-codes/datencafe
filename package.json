@@ -43,8 +43,9 @@
     "vuestic-ui": "1.10.3",
     "xlsxreader": "file:vendor/xlsxreader-0.1.0.tgz",
     "dflib": "file:vendor/dflib-0.2.0.tgz",
-    "dfconverters": "file:vendor/dfconverters-0.2.0.tgz",
-    "@tensorflow/tfjs": "4.22.0"
+    "dfconverters": "file:vendor/dfconverters-0.2.3.tgz",
+    "@tensorflow/tfjs": "4.22.0",
+    "plotly.js-dist-min": "2.35.2"
   },
   "devDependencies": {
     "@capacitor/android": "8.6.3",

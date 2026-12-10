@@ -1,7 +1,6 @@
 // csv node class, extends DcNode
 
 import { DcNode } from "./DcNode";
-import { DataFrame, toJSON } from "danfojs/dist/danfojs-browser/src";
 import { NodeSpec } from "@/services/GlobalDefs";
 import { StorageTypes } from "@/services/GlobalDefs";
 
@@ -15,7 +14,7 @@ export class LoadExcel extends DcNode {
   // properties
   static _display = false;
   static _type = NodeSpec.INPUT;
-  private df = new DataFrame();
+  private df = new DcNode.dfd.DataFrame();
   // constructor
   constructor(id: string, typeInfo: any) {
     // although we need to call this first,
@@ -192,16 +191,14 @@ export class LoadExcel extends DcNode {
           }
         }
       }
-      this.df = await new DcNode.dfd.DataFrame(data, { columns: data[0] }); // , {columns: data[0]});
-      await this.df.drop({ index: [0], inplace: true });
-      await this.df.resetIndex({ inplace: true });
+      this.df = new DcNode.dfd.DataFrame(data.slice(1), data[0]);
     } catch (e) {
       await DcNode.print("xlsx failed:" + String(e));
       alert("xlsx failed:" + String(e));
       return;
     }
     this.df.print();
-    this.df.ctypes.print();
+    DcNode.print(JSON.stringify(DcNode.dfd.ctypes(this.df)));
 
     const exists = await DcNode.providers.exists(this.id)
     if (!exists) {

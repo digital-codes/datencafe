@@ -58,14 +58,14 @@ export class RenameCols extends DcNode {
 
     const src = msg.split("-")[1];
     const dt = await DcNode.providers.getDataById(src);
-    const df = await new DcNode.dfd.DataFrame(dt);
-    const cols = df.columns;
+    let df = await new DcNode.dfd.DataFrame(dt);
+    const cols = df.columnNames();
     const oldSpecs = this.specs;
     const specs: DataSpecs[] = [
       {
         port: "A",
         columns: cols,
-        types: df.ctypes.values as string[],
+        types: DcNode.dfd.ctypes(df),
       },
     ];
     if (oldSpecs.length == 0 || this.specsChanged(specs)) {
@@ -107,9 +107,9 @@ export class RenameCols extends DcNode {
         }
       }
     }
-    await df.rename(colMap, { axis: 1, inplace: true });
+    df.renameColumns(colMap);
     if (drops.length > 0) {
-      await df.drop({ columns: drops, inplace: true })
+      df = df.dropCols(drops)
     }
     // await df.print()
 

@@ -7,6 +7,7 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
+      'plotly.js-dist-min': fileURLToPath(new URL('./tests/stub-plotly.ts', import.meta.url)),
     },
   },
   test: {

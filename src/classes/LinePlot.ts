@@ -62,13 +62,13 @@ export class LinePlot extends DcNode {
     const dt = DcNode.providers.getDataById(src);
     const df = new DcNode.dfd.DataFrame(dt);
     // pick first column as x
-    const cols = df.columns;
+    const cols = df.columnNames();
     const oldSpecs = this.specs;
     const specs: DataSpecs[] = [
       {
         port: "A",
         columns: cols,
-        types: df.ctypes.values as string[],
+        types: DcNode.dfd.ctypes(df),
       },
     ];
     if (oldSpecs.length == 0 || this.specsChanged(specs)) {
@@ -108,7 +108,7 @@ export class LinePlot extends DcNode {
     const xConfig = this.config.options.find(
       (option: any) => option.id == "xaxis"
     );
-    const cols = df.columns;
+    const cols = df.columnNames();
 
     // define a formatting function
     const formatFloat = (value:number) => { return typeof(value) == "number" ?  value.toFixed(2) : value }
@@ -121,14 +121,14 @@ export class LinePlot extends DcNode {
       xCol = xConfig.current;
     }
     const xIdx = cols.findIndex((name: string) => name == xCol);
-    const X = df[cols[xIdx]].values;
+    const X = df.column(cols[xIdx]).values;
     const traces = [];
     for (let i = 0; i < cols.length; i++) {
       if (i == xIdx) continue;
-      console.log(i,cols[i],df[cols[i]],df.ctypes.values[i])
+      console.log(i,cols[i],df.column(cols[i]),DcNode.dfd.ctypes(df)[i])
       const trace = {
         x: X,
-        y: df.ctypes.values[i] == "float32" ? await df[cols[i]].apply(formatFloat).values : df[cols[i]].values, //df[cols[i]].values,
+        y: DcNode.dfd.ctypes(df)[i] == "float32" ? df.column(cols[i]).apply(formatFloat).values : df.column(cols[i]).values, //df[cols[i]].values,
         mode: "lines",
         line: {
           //color: 'rgb(55, 128, 191)',

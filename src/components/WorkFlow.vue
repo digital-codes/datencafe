@@ -14,7 +14,7 @@ import type { ElementDefinition } from "cytoscape";
 import type { Core, EventObject } from "cytoscape";
 import type { NodeSingular, EdgeSingular } from "cytoscape";
 
-import { DataFrame, toJSON } from "danfojs/dist/danfojs-browser/src";
+import { DataFrame } from "dflib";
 
 // globals
 import { Signals, Version, FlowSpec } from "@/services/GlobalDefs";
@@ -1265,7 +1265,7 @@ const openNodeSel = async () => {
 
 const openPopover = async (ev: Event) => {
   // create dummy dataframe for test
-  const df = await new DataFrame({
+  const df = new DataFrame({
     x1: [1, 2, 3, 4, 5, 1, 2, 3, 4, 5, 1, 2, 3, 4, 5],
     y1: [1, 2, 3, 4, 5, 1, 2, 3, 4, 5, 1, 2, 3, 4, 5],
     z1: [
@@ -1306,9 +1306,9 @@ const openPopover = async (ev: Event) => {
     ],
   });
   // test json to/ftom
-  const dfj = await toJSON(df);
+  const dfj = df.toJSON(true);
   console.log("JSON:", dfj);
-  const df2 = await new DataFrame(dfj);
+  const df2 = new DataFrame(dfj);
   df2.print();
 
   importDt.value = df;
@@ -1874,11 +1874,11 @@ async function downloadData(instance: DcNode) {
   let contentType, dData, blob
   switch (meta.storagetype) {
     case StorageTypes.DATAFRAME:
-      df = await new DcNode.dfd.DataFrame(dt);
+      df = new DcNode.dfd.DataFrame(dt);
       // we can send csv or json
       try {
         // use selected node for filename
-        await DcNode.dfd.toCSV(df, {
+        DcNode.dfd.toCSV(df, {
           fileName: "datencafe-" + String(instance.id) + ".csv",
           download: true,
         });

@@ -6,6 +6,11 @@ import { SigPort } from "./DcNode"
 import { NodeSpec } from '@/services/GlobalDefs';
 import { DelayTimer } from "@/services/DelayTimer"
 import { StorageTypes } from "@/services/GlobalDefs";
+import type { Row } from "dflib";
+
+function numOrNaN(v: any): number {
+  return typeof v === "number" ? v : NaN
+}
 
 export class AddCols extends DcNode {
   // properties
@@ -96,41 +101,41 @@ export class AddCols extends DcNode {
     const dfA = await new DcNode.dfd.DataFrame(dtA)
     const dtB = await DcNode.providers.getDataById(sigB.signal.split("-")[1])
     const dfB = await new DcNode.dfd.DataFrame(dtB)
-    const idxA = dfA.index
-    const idxB = dfB.index
     // assume we need same index on both dataframes
-    if (idxA.length != idxB.length) {
+    if (dfA.count() != dfB.count()) {
       DcNode.print("Indices not same length")
       this.config.options = []
       return
     }
     // we have 2 ports, save type of columns, update config
     // get A and B columns
-    const colsA = dfA.columns
-    const colsB = dfB.columns
-    const colsAB = await colsA.filter((item: string) => colsB.includes(item)).sort()
-    const colsAOnly = await colsA.filter((item: string) => !colsB.includes(item)).sort()
-    const colsBOnly = await colsB.filter((item: string) => !colsA.includes(item)).sort()
+    const colsA = dfA.columnNames()
+    const colsB = dfB.columnNames()
+    const colsAB = colsA.filter((item: string) => colsB.includes(item)).sort()
+    const colsAOnly = colsA.filter((item: string) => !colsB.includes(item)).sort()
+    const colsBOnly = colsB.filter((item: string) => !colsA.includes(item)).sort()
     // rename colsA and B, in Dtaaframe and list!
     const colMapA: any = {}
     for (const idx in colsAOnly) {
       colMapA[colsAOnly[idx]] = colsAOnly[idx] + "_A"
       colsAOnly[idx] = colsAOnly[idx] + "_A"
     }
-    await dfA.rename(colMapA, { axis: 1, inplace: true });
+    const dfARenamed = new DcNode.dfd.DataFrame(dfA.toJSON(true) as Row[], dfA.columnNames())
+    dfARenamed.renameColumns(colMapA)
     const colMapB: any = {}
     for (const idx in colsBOnly) {
       colMapB[colsBOnly[idx]] = colsBOnly[idx] + "_B"
       colsBOnly[idx] = colsBOnly[idx] + "_B"
     }
-    await dfB.rename(colMapB, { axis: 1, inplace: true })
+    const dfBRenamed = new DcNode.dfd.DataFrame(dfB.toJSON(true) as Row[], dfB.columnNames())
+    dfBRenamed.renameColumns(colMapB)
 
     const colsAll = [...colsAB, ...colsAOnly, ...colsBOnly].sort()
-    let currentCols = []
+    let currentCols: any[] = []
     if (this.config.options && (this.config.options.length > 0))
       currentCols = this.config.options.map((o: any) => o.label).sort()
 
-    const haveSameElements = await currentCols.every((value: any, index: number) => value === colsAll[index]);
+    const haveSameElements = currentCols.every((value: any, index: number) => value === colsAll[index]);
     if (!haveSameElements || (currentCols.length == 0)) {
       // redo config here ...
       const config:any = {} // this.config;
@@ -138,12 +143,12 @@ export class AddCols extends DcNode {
 
       config.options = []
       // push common cols
-      const typesA = dfA.ctypes.values as string[]
-      const typesB = dfB.ctypes.values as string[]
+      const typesA = DcNode.dfd.ctypes(dfA)
+      const typesB = DcNode.dfd.ctypes(dfB)
       for (const c of colsAB) {
         // check datatype for numerics
-        const idxA = await colsA.findIndex((n: string) => n == c)
-        const idxB = await colsB.findIndex((n: string) => n == c)
+        const idxA = colsA.findIndex((n: string) => n == c)
+        const idxB = colsB.findIndex((n: string) => n == c)
         const numerics = ["int32", "float32"]
         let valueList = ["Ignore", "Only-A", "Only-B", "Append"]
         if (numerics.includes(typesA[idxA]) && numerics.includes(typesB[idxB])) {
@@ -185,93 +190,76 @@ export class AddCols extends DcNode {
     loop over all columns and check mode
     */
     //         value: ["Ignore", "Only-A", "Only-B", "Append", "Add", "Sub", "Mul", "Div"],
-    let df
-    let dfEmpty = true
+    const outCols: string[] = []
+    const outVals: any[][] = []
+    let seriesCounter = 0
+    const pushSeries = (name: string, values: any[]) => {
+      seriesCounter++
+      let colName = name
+      if (outCols.includes(colName)) {
+        colName = `${colName}_${seriesCounter}`
+      }
+      outCols.push(colName)
+      outVals.push(values)
+    }
     const dataCols = this.config.options
     for (const c of dataCols) {
       switch (c.current) {
         case "Only-A":
           DcNode.print("A only")
-          if (dfEmpty) {
-            dfEmpty = false
-            if (!c.shared && c.label.endsWith("_A")) df = dfA[c.label]
-            if (c.shared) {
-              df = dfA[c.label]
-            }
-          } else {
-            if (!c.shared && c.label.endsWith("_A")) df = dfA[c.label]
-            if (c.shared) {
-              df = DcNode.dfd.concat({ dfList: [df, dfA[c.label]], axis: 1 })
-            }
+          if (c.shared || c.label.endsWith("_A")) {
+            pushSeries(c.label, dfARenamed.column(c.label).values)
           }
           break
         case "Only-B":
           DcNode.print("B only")
-          if (dfEmpty) {
-            dfEmpty = false
-            if (!c.shared && c.label.endsWith("_B")) df = dfB[c.label]
-            if (c.shared) {
-              df = dfB[c.label]
-            }
-          } else {
-            if (!c.shared && c.label.endsWith("_B")) df = dfB[c.label]
-            if (c.shared) {
-              df = DcNode.dfd.concat({ dfList: [df, dfB[c.label]], axis: 1 })
-            }
+          if (c.shared || c.label.endsWith("_B")) {
+            pushSeries(c.label, dfBRenamed.column(c.label).values)
           }
           break
         case "Append":
           DcNode.print("Append")
-          if (dfEmpty) {
-            dfEmpty = false
-            if (!c.shared && c.label.endsWith("_A")) df = dfA[c.label]
-            if (!c.shared && c.label.endsWith("_B")) df = dfB[c.label]
-            if (c.shared) {
-              df = dfA[c.label]
-              df = DcNode.dfd.concat({ dfList: [df, dfB[c.label]], axis: 1 })
-            }
-          } else {
-            if (!c.shared && c.label.endsWith("_A")) df = DcNode.dfd.concat({ dfList: [df, dfA[c.label]], axis: 1 })
-            if (!c.shared && c.label.endsWith("_B")) df = DcNode.dfd.concat({ dfList: [df, dfB[c.label]], axis: 1 })
-            if (c.shared) {
-              df = DcNode.dfd.concat({ dfList: [df, dfA[c.label], dfB[c.label]], axis: 1 })
-            }
+          if (!c.shared && c.label.endsWith("_A")) {
+            pushSeries(c.label, dfARenamed.column(c.label).values)
+          }
+          if (!c.shared && c.label.endsWith("_B")) {
+            pushSeries(c.label, dfBRenamed.column(c.label).values)
+          }
+          if (c.shared) {
+            pushSeries(c.label, dfARenamed.column(c.label).values)
+            pushSeries(c.label, dfBRenamed.column(c.label).values)
           }
           break
         case "Add":
           DcNode.print("Add")
-          if (dfEmpty) {
-            dfEmpty = false
-            df = dfA[c.label].add(dfB[c.label])
-          } else {
-            df = DcNode.dfd.concat({ dfList: [df, dfA[c.label].add(dfB[c.label])], axis: 1 })
+          {
+            const av = dfARenamed.column(c.label).values
+            const bv = dfBRenamed.column(c.label).values
+            pushSeries(c.label, av.map((a: any, i: number) => numOrNaN(a) + numOrNaN(bv[i])))
           }
           break
         case "Sub":
           DcNode.print("Sub")
-          if (dfEmpty) {
-            dfEmpty = false
-            df = dfA[c.label].sub(dfB[c.label])
-          } else {
-            df = DcNode.dfd.concat({ dfList: [df, dfA[c.label].sub(dfB[c.label])], axis: 1 })
+          {
+            const av = dfARenamed.column(c.label).values
+            const bv = dfBRenamed.column(c.label).values
+            pushSeries(c.label, av.map((a: any, i: number) => numOrNaN(a) - numOrNaN(bv[i])))
           }
           break
         case "Mul":
           DcNode.print("Mul")
-          if (dfEmpty) {
-            dfEmpty = false
-            df = dfA[c.label].mul(dfB[c.label])
-          } else {
-            df = DcNode.dfd.concat({ dfList: [df, dfA[c.label].mul(dfB[c.label])], axis: 1 })
+          {
+            const av = dfARenamed.column(c.label).values
+            const bv = dfBRenamed.column(c.label).values
+            pushSeries(c.label, av.map((a: any, i: number) => numOrNaN(a) * numOrNaN(bv[i])))
           }
           break
         case "Div":
           DcNode.print("Div")
-          if (dfEmpty) {
-            dfEmpty = false
-            df = dfA[c.label].div(dfB[c.label])
-          } else {
-            df = DcNode.dfd.concat({ dfList: [df, dfA[c.label].div(dfB[c.label])], axis: 1 })
+          {
+            const av = dfARenamed.column(c.label).values
+            const bv = dfBRenamed.column(c.label).values
+            pushSeries(c.label, av.map((a: any, i: number) => numOrNaN(a) / numOrNaN(bv[i])))
           }
           break
         default:
@@ -279,10 +267,19 @@ export class AddCols extends DcNode {
           break
       }
     }
-    if (dfEmpty) {
+    if (outCols.length == 0) {
       DcNode.print("Nothing selected")
       return
     }
+    const rowList: Row[] = []
+    for (let i = 0; i < dfA.count(); i++) {
+      const row: Row = {}
+      for (let j = 0; j < outCols.length; j++) {
+        row[outCols[j]] = outVals[j][i]
+      }
+      rowList.push(row)
+    }
+    const df = new DcNode.dfd.DataFrame(rowList, outCols)
     /* old ...
       // finally add string columns
       df = DcNode.dfd.concat({ dfList: [dfA.selectDtypes(['string']), df], axis: 1 })

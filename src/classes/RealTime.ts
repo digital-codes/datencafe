@@ -19,11 +19,9 @@
 
 
 import { DcNode } from "./DcNode";
-//import { DataFrame, toJSON } from 'danfojs/dist/danfojs-browser/src';
 import { NodeSpec } from "@/services/GlobalDefs";
 import { StorageTypes } from "@/services/GlobalDefs";
 
-//import { CsvInputOptionsBrowser } from "danfojs/dist/danfojs-base/shared/types";
 //import testFetch from "@/services/TestFetch"
 import { UserStore } from "@/services/UserStore";
 const userStore = UserStore();
@@ -65,6 +63,8 @@ export class RealTime extends DcNode {
   // properties
   static _display = false;
   static _type = NodeSpec.GEN;
+  private static rows: Record<string, any>[] = []
+  private static keys: string[] = []
   private socket: any | undefined;
   private startTime = 0
   // constructor
@@ -240,6 +240,8 @@ export class RealTime extends DcNode {
       this.socket.removeEventListener('message');
       this.socket.removeEventListener('close');
       */
+      RealTime.rows = []
+      RealTime.keys = []
   
       //DcNode.providers.remove(super.id)
       if (!DcNode.providers.exists(this.id)) return;
@@ -259,14 +261,12 @@ export class RealTime extends DcNode {
    * @throws Will alert the user if the provided `data` cannot be parsed as JSON.
    *
    * The method performs the following steps:
-   * 1. Parses the input `data` and transforms it into a structured format.
-   * 2. Calculates the timestamp for the new data based on the `startTime`.
-   * 3. Checks if data already exists for the given `id`:
-   *    - If data exists, appends the new data to the existing data.
-   *    - If no data exists, creates a new data frame with the new data.
-   * 4. Drops any rows with `NaN` values from the data frame.
-   * 5. Updates the data provider with the modified data.
-   * 6. Emits events to notify listeners about the update and trigger animations.
+   * 1. Parses the input `data` and transforms it into a row object, enriched
+   *    with a timestamp computed from the given start time.
+   * 2. Appends the row to the streaming buffer and trims the tracked key set
+   *    down to the keys shared by all messages received so far.
+   * 3. Rebuilds the data frame from the buffer and updates the data provider.
+   * 4. Emits events to notify listeners about the update and trigger animations.
    */
   static async update(id: string, startTime: number, data: any) {
     DcNode.print("Update on " + String(id));
@@ -277,32 +277,22 @@ export class RealTime extends DcNode {
       alert("Bad response" + e)
       return
     }
-    const message = {} as any
+    const row: Record<string, any> = {}
     for (const k of Object.keys(msg)) {
-      message[k] = [msg[k]]
+      row[k] = msg[k]
     }
     const date = (Date.now() - startTime ) / 1000 // date is in ms
-    message.timestamp = [date]
-    console.log("Msg:",message)
-
-    // check data existing
-    let df 
-    if (await this.providers.hasData(id)) {
-      const dt = await DcNode.providers.getDataById(id)
-      df = await new DcNode.dfd.DataFrame(dt)
-      //const df2 = await new DcNode.dfd.DataFrame({"date":[date],"message":[message]});
-      const df2 = await new DcNode.dfd.DataFrame(message);
-      //await df.append(row,idx,{inplace:true});
-      df = await DcNode.dfd.concat({ dfList: [df, df2], axis: 0 });
+    row.timestamp = date
+    console.log("Msg:",row)
+    if (RealTime.keys.length === 0) {
+      RealTime.keys = Object.keys(row)
     } else {
-      // df = await new DcNode.dfd.DataFrame({"date":[date],"message":[message]});
-      df = await new DcNode.dfd.DataFrame(message);
+      RealTime.keys = RealTime.keys.filter((k) => Object.keys(row).includes(k))
     }
-    // drop rows with NaN
-    df.dropNa({ axis: 1, inplace: true })
-
-    //const dt = await new Date().toISOString();
-    await DcNode.providers.update(id, DcNode.dfd.toJSON(df));
+    RealTime.rows.push(row)
+    const df = new DcNode.dfd.DataFrame(RealTime.rows, RealTime.keys)
+    const meta = await DcNode.providers.getMeta(id)
+    await DcNode.providers.update(id, DcNode.dfd.toJSON(df), meta)
     await eventBus.emit(DcNode.signals.NODEANIMATE, id);
     await eventBus.emit((DcNode.signals.UPDPREFIX as string) + id);
   }

@@ -97,13 +97,13 @@ export class RandomGen extends DcNode {
     this.genCnt++
     DcNode.print("Generate " + String(this.genCnt)) 
     const options = this.config.options
-    const dt:any = {} // [[]] as number[][] 
+    const dt: Record<string, any[]> = {}
     const rows = options[options.findIndex((o:any) => o.id == "rows")].value
     const cols = options[options.findIndex((o:any) => o.id == "cols")].value
     const txtCols = options[options.findIndex((o:any) => o.id == "text")].value
     const period = options[options.findIndex((o:any) => o.id == "period")].value
     for (let c=0;c<cols;c++) {
-      const cl = [] as any[] // number[]
+      const cl: number[] = []
       for (let r=0;r<rows;r++) {
         cl.push(Math.random()*100)
       }
@@ -111,7 +111,7 @@ export class RandomGen extends DcNode {
       dt[key] = cl
     }
     for (let c=0;c<txtCols;c++) {
-      const cl = [] as any[] // number[]
+      const cl: string[] = []
       for (let r=0;r<rows;r++) {
         let s = ""
         for (let i=0;i<5;i++) {
@@ -122,9 +122,8 @@ export class RandomGen extends DcNode {
       const key = "TCOL" + String(c+1)
       dt[key] = cl
     }
-    this.df = await new DcNode.dfd.DataFrame(dt)
+    this.df = new DcNode.dfd.DataFrame(dt)
     this.df.print()
-    //await DcNode.providers.update(super.id,toJSON(this.df))
     const meta = {
         storagetype: StorageTypes.DATAFRAME,
         generator:"random"

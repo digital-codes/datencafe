@@ -1,12 +1,9 @@
 // csv node class, extends DcNode
 
 import { DcNode } from "./DcNode";
-import { DataFrame, toJSON } from "danfojs/dist/danfojs-browser/src";
 import { NodeSpec } from "@/services/GlobalDefs";
 import { StorageTypes } from "@/services/GlobalDefs";
 
-import { readJSONBrowser } from "danfojs/dist/danfojs-base/io/browser";
-import { JsonInputOptionsBrowser } from "danfojs/dist/danfojs-base/shared/types";
 import testFetch from "@/services/TestFetch";
 
 import proj4 from 'proj4'
@@ -24,7 +21,6 @@ export class LoadGeo extends DcNode {
   // properties
   static _display = false;
   static _type = NodeSpec.INPUT;
-  private df = new DataFrame();
   // constructor
   constructor(id: string, typeInfo: any) {
     // although we need to call this first,

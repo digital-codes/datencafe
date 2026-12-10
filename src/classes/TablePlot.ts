@@ -39,14 +39,14 @@ export class TablePlot extends DcNode {
       throw (new Error("Invalid ID: " + String(divId)))
     }
     // new plot
-    const cols = df.columns
-    const ctypes = df.ctypes.values
+    const cols = df.columnNames()
+    const ctypes = DcNode.dfd.ctypes(df)
     const header = []
     const values = []
     const fmt = []
     for (const c in cols) { // "in" returns index, "of" returns value
       header.push(new Array(cols[c]))
-      values.push(df[cols[c]].values)
+      values.push(df.column(cols[c]).values)
       if (ctypes[c] == "string") {
         fmt.push([])
       } else {

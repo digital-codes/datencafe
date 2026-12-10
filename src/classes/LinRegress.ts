@@ -62,14 +62,14 @@ export class LinRegress extends DcNode {
     const dt = DcNode.providers.getDataById(src);
     const df = new DcNode.dfd.DataFrame(dt);
     // pick first column as x
-    const cols = df.columns;
+    const cols = df.columnNames();
     // check dataspecs
     const oldSpecs = this.specs;
     const specs: DataSpecs[] = [
       {
         port: "A",
         columns: cols,
-        types: df.ctypes.values as string[],
+        types: DcNode.dfd.ctypes(df) as string[],
       },
     ];
     if (oldSpecs.length == 0 || this.specsChanged(specs)) {
@@ -123,7 +123,7 @@ export class LinRegress extends DcNode {
       (option: any) => option.id == "yaxis"
     );
 
-    const cols = df.columns;
+    const cols = df.columnNames();
     let xCol = cols[cols.length - 1]; // will become variable
     if (xConfig !== undefined && xConfig.current != "") {
       xCol = xConfig.current;
@@ -135,8 +135,8 @@ export class LinRegress extends DcNode {
 
     const xIdx = cols.findIndex((name: string) => name == xCol);
     const yIdx = cols.findIndex((name: string) => name == yCol);
-    const X = df[cols[xIdx]];
-    const Y = df[cols[yIdx]];
+    const X = df.column(cols[xIdx]);
+    const Y = df.column(cols[yIdx]);
 
     // ---------------------
     let slope = 0

@@ -1,13 +1,10 @@
 // csv node class, extends DcNode
 
 import { DcNode } from "./DcNode"
-//import { DataFrame, toJSON } from 'danfojs/dist/danfojs-browser/src';
+import { parseCsv } from "@/services/csvParse";
 import { NodeSpec } from '@/services/GlobalDefs';
 import { StorageTypes } from "@/services/GlobalDefs";
 
-//import { readCSVBrowser } from "danfojs/dist/danfojs-base/io/browser"
-import { readCSVBrowser } from "danfojs/dist/danfojs-base/io/browser"
-//import { CsvInputOptionsBrowser } from "danfojs/dist/danfojs-base/shared/types";
 //import testFetch from "@/services/TestFetch"
 import { UserStore } from "@/services/UserStore";
 const userStore = UserStore()
@@ -32,16 +29,6 @@ export const meta =  {
 
 
 //
-
-const defaultCsvOptions = {
-  //delimiter: ",",
-  delimitersToGuess: [',', ';'],
-  //escapeChar:"\\",
-  //quoteChar:"\"",
-  header: true, // header row
-  preview: 0, // > 0 is how many lines previews
-  skipEmptyLines: true
-} as any //CsvInputOptionsBrowser
 
 export class LoadCsv extends DcNode {
   // properties
@@ -126,15 +113,10 @@ export class LoadCsv extends DcNode {
       alert("URL cannot be loaded directly. Log in or load locally");
       await super.messaging.emit(DcNode.signals.URLOADPREFIX, url)
     } else {
-      // Create a new Blob object from the CSV string
-      const blob = new Blob([fetchResult.data], { type: 'text/csv' });
-      // Create a new File object from the Blob object
-      const file = new File([blob], url, { type: 'text/csv' });
-      this.df = await readCSVBrowser(file, defaultCsvOptions)
-
-      // this.df = await readCSVBrowser(fetchResult.data, defaultCsvOptions)
+      const text = typeof fetchResult.data === "string" ? fetchResult.data : new TextDecoder().decode(fetchResult.data)
+      this.df = this.csvFrame(text)
       this.df.print()
-      this.df.ctypes.print()
+      DcNode.print(JSON.stringify(DcNode.dfd.ctypes(this.df)))
       if (!await DcNode.providers.exists(this.id)) {
         // create item in pubstore if not exists
         await DcNode.providers.add(this.id, true) // file loaders are root nodes
@@ -159,10 +141,9 @@ export class LoadCsv extends DcNode {
       alert("Not a CVS file?")
       return
     }
-    const csvOptions = defaultCsvOptions
-    this.df = await readCSVBrowser(file[0], csvOptions)
+    this.df = this.csvFrame(await file[0].text())
     this.df.print()
-    this.df.ctypes.print()
+    DcNode.print(JSON.stringify(DcNode.dfd.ctypes(this.df)))
     if (!await DcNode.providers.exists(this.id)) {
       // create item in pubstore if not exists
       await DcNode.providers.add(this.id, true) // file loaders are root nodes
@@ -170,6 +151,21 @@ export class LoadCsv extends DcNode {
     await DcNode.providers.update(this.id, DcNode.dfd.toJSON(this.df))
     await super.messaging.emit(DcNode.signals.UPDPREFIX as string + this.id)
 
+  }
+  private csvFrame(text: string) {
+    const rows: any[][] = parseCsv(text).filter((row: string[]) => row.some((cell: string) => cell.trim() !== ""))
+    if (rows.length === 0) {
+      return new DcNode.dfd.DataFrame()
+    }
+    for (let i = 1; i < rows.length; i++) {
+      for (let j = 0; j < rows[i].length; j++) {
+        const val = rows[i][j]
+        if (typeof val === "string" && val.trim() !== "" && Number.isFinite(Number(val))) {
+          rows[i][j] = Number(val)
+        }
+      }
+    }
+    return new DcNode.dfd.DataFrame(rows.slice(1), rows[0])
   }
   // getters
   get type() { return LoadCsv._type }

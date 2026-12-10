@@ -34,7 +34,7 @@ const userStore = UserStore();
 import { useI18n } from 'vue-i18n'
 const { t, locale } = useI18n({ useScope: 'global' })
 
-import { DataFrame, toJSON } from "danfojs/dist/danfojs-browser/src";
+import { tfConverters } from "dfconverters";
 import * as tf from "@tensorflow/tfjs";
 import type { Tensor3D } from "@tensorflow/tfjs";
 
@@ -137,25 +137,21 @@ const saveImage = async () => {
 
   // Resample the tensor to the desired output size
   // NB: size is height first!
-  const resampled = await tf.image.resizeBilinear(tensor as unknown as Tensor3D, [outputSize[1],outputSize[0]],true);
-  // Normalize the tensor
-  const normalized = await resampled.div(tf.scalar(255));
- 
-  // Convert the tensor to a 2D array and create an image data object
-  const data = await tf.browser.toPixels(normalized as unknown as Tensor3D);
-  const imageData = new ImageData(new Uint8ClampedArray(data), outputSize[0], outputSize[1]);
+  const normalized = tfConverters.resizeNormalized(tensor as unknown as Tensor3D, [
+    outputSize[1],
+    outputSize[0],
+  ]);
+  const imageData = await tfConverters.tensorToImageData(normalized);
 
-  // Display the image data
   const ocanvas = ocv.value
   ocanvas.width = outputSize[0];
   ocanvas.height = outputSize[1];
   const octx = ocanvas.getContext('2d');
-  octx.putImageData(imageData, 0, 0);
- 
+  octx!.putImageData(imageData, 0, 0);
 
   // Dispose of the tensors to free up memory
   tensor.dispose();
-  resampled.dispose();
+  normalized.dispose();
   /*
   normalized.dispose();
   reshaped.dispose();

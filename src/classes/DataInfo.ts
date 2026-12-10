@@ -6,6 +6,15 @@ import { NodeSpec } from '@/services/GlobalDefs';
 import { DelayTimer } from "@/services/DelayTimer"
 import { StorageTypes } from "@/services/GlobalDefs";
 
+function quantile(sorted: number[], q: number): number {
+  if (sorted.length == 0) return NaN
+  const pos = (sorted.length - 1) * q
+  const lo = Math.floor(pos)
+  const hi = Math.ceil(pos)
+  if (lo == hi) return sorted[lo]
+  return sorted[lo] + (pos - lo) * (sorted[hi] - sorted[lo])
+}
+
 export class DataInfo extends DcNode {
   // properties
   static _display = false
@@ -69,16 +78,32 @@ export class DataInfo extends DcNode {
     // check fillna
     if (this.config.options[0].value != "0") {
       // NA values prevent describe!
-      await df.fillNa(0,{inplace:true})
-    } 
+      df.fillNA(0)
+    }
     // simple plot is missing row dlabels
     //df.describe().plot(divId).table()
     try {
-      const ds = await df.describe()
-      // create right column order
-      const ds1 = await new DcNode.dfd.DataFrame({ "Type": ds.index })
-      ds.columns.forEach(async (c: string) => {
-        await ds1.addColumn(c, ds.column(c), { inplace: true });
+      const ctypes = DcNode.dfd.ctypes(df)
+      const numerics = ["int32", "float32"]
+      const statLabels = ["count", "mean", "std", "min", "25%", "50%", "75%", "max"]
+      const ds1 = new DcNode.dfd.DataFrame({ "Type": statLabels })
+      df.columnNames().forEach((c: string, i: number) => {
+        if (numerics.includes(ctypes[i])) {
+          const sorted = df.column(c).values.filter((v: any) => typeof v === "number" && !isNaN(v)) as number[]
+          sorted.sort((a: number, b: number) => a - b)
+          ds1.addColumn(c, [
+            df.valueCount(c),
+            df.mean(c),
+            df.std(c),
+            df.min(c),
+            quantile(sorted, 0.25),
+            quantile(sorted, 0.5),
+            quantile(sorted, 0.75),
+            df.max(c)
+          ])
+        } else {
+          ds1.addColumn(c, statLabels.map(() => NaN))
+        }
       })
       //await DcNode.providers.update(super.id,toJSON(this.df))
       const meta = await DcNode.providers.getMeta(this.id)

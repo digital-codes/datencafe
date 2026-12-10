@@ -1,19 +1,16 @@
 // csv node class, extends DcNode
 
 import { DcNode } from "./DcNode";
-import { DataFrame, toJSON } from "danfojs/dist/danfojs-browser/src";
 import { NodeSpec } from "@/services/GlobalDefs";
 import { StorageTypes } from "@/services/GlobalDefs";
 
-import { readJSONBrowser } from "danfojs/dist/danfojs-base/io/browser";
-import { JsonInputOptionsBrowser } from "danfojs/dist/danfojs-base/shared/types";
 import testFetch from "@/services/TestFetch";
 
 export class LoadJson extends DcNode {
   // properties
   static _display = false;
   static _type = NodeSpec.INPUT;
-  private df = new DataFrame();
+  private df = new DcNode.dfd.DataFrame();
   // constructor
   constructor(id: string, typeInfo: any) {
     // although we need to call this first,
@@ -97,16 +94,7 @@ export class LoadJson extends DcNode {
       alert("Use GeoJson loader");
       return;
     }
-    const blob = new Blob([JSON.stringify(fetchResult.data)], { type: 'application/json' });
-    // Create a new File object from the Blob object
-    const file = new File([blob], url, { type: 'application/json' });
-    const options = {
-      headers: {
-        Accept: "application/json",
-        // Authorization: "Bearer YWRtaW46YWRtaW4="
-      },
-    } as JsonInputOptionsBrowser;
-    this.df = (await readJSONBrowser(file, options)) as DataFrame;
+    this.df = new DcNode.dfd.DataFrame(fetchResult.data)
     this.df.print();
     if (!(await DcNode.providers.exists(super.id))) {
       // create item in pubstore if not exists
@@ -117,7 +105,7 @@ export class LoadJson extends DcNode {
     meta.date = dt
     // set storage type of this class
     meta.storagetype = StorageTypes.DATAFRAME
-    await DcNode.providers.update(this.id, toJSON(this.df),meta);
+    await DcNode.providers.update(this.id, DcNode.dfd.toJSON(this.df),meta);
     await this.messaging.emit(DcNode.signals.NODEANIMATE, this.id)
     await super.messaging.emit((DcNode.signals.UPDPREFIX as string) + super.id);
   }
@@ -131,20 +119,17 @@ export class LoadJson extends DcNode {
       alert("Not a JSON/GeoJSON file?");
       return;
     }
-    const options = {
-      headers: {
-        Accept: "application/json",
-      },
-    } as JsonInputOptionsBrowser;
     try {
-      this.df = (await readJSONBrowser(file[0], options)) as DataFrame;
+      const text = await file[0].text()
+      const parsed = JSON.parse(text)
+      this.df = new DcNode.dfd.DataFrame(parsed)
       this.df.print();
-      this.df.ctypes.print();
+      DcNode.print(JSON.stringify(DcNode.dfd.ctypes(this.df)));
       if (!(await DcNode.providers.exists(this.id))) {
         // create item in pubstore if not exists
         await DcNode.providers.add(this.id, true); // file loaders are root nodes
       }
-      await DcNode.providers.update(this.id, toJSON(this.df));
+      await DcNode.providers.update(this.id, DcNode.dfd.toJSON(this.df));
       await super.messaging.emit((DcNode.signals.UPDPREFIX as string) + this.id);
     } catch {
       alert("Cannot load this. Is it GeoJSON?")
