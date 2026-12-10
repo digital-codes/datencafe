@@ -43,3 +43,6 @@ server
 # websockets
 tools/ws/python/potd.txt
 
+
+# local web dist bundle
+/datencafe-web-dist.zip
