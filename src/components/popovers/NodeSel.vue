@@ -11,7 +11,7 @@
           </span>
           <va-checkbox
           :disabled="(option.consent && !consentOk)"
-          v-model="chk[idx]" @update:model-value="clk(idx)"></va-checkbox>
+          v-model="chk[idx]" @update:model-value="clk(idx, $event)"></va-checkbox>
           <span class="label hide-sm-down">
             {{ nodeItem(option.type,"label") }}
           </span>
@@ -31,7 +31,7 @@
           </span>
           <va-checkbox
           :disabled="(option.consent && !consentOk)"
-          v-model="chk[idx]" @update:model-value="clk(idx)"></va-checkbox>
+          v-model="chk[idx]" @update:model-value="clk(idx, $event)"></va-checkbox>
           <span class="label hide-sm-down">
             {{ nodeItem(option.type,"label") }}
           </span>
@@ -51,7 +51,7 @@
           </span>
           <va-checkbox
           :disabled="(option.consent && !consentOk)"
-          v-model="chk[idx]" @update:model-value="clk(idx)"></va-checkbox>
+          v-model="chk[idx]" @update:model-value="clk(idx, $event)"></va-checkbox>
           <span class="label hide-sm-down">
             {{ nodeItem(option.type,"label") }}
           </span>
@@ -120,10 +120,10 @@ const nodeItem = (type: string, id: string): string => {
 const options = ref<NodeOption[]>([])
 
 const chk = ref<boolean[]>([])
-const clk = async (n:number) => {
+const clk = async (n: number, v?: boolean) => {
   console.log("clicked:",n)
-  console.log(chk.value[n],options.value[n].type)
-  if (chk.value[n]) {
+  console.log(v ?? chk.value[n],options.value[n].type)
+  if (v ?? chk.value[n]) {
     console.log('signal',props.signal)
     await eventBus.emit(props.signal!, options.value[n].type);
   }
@@ -159,7 +159,7 @@ onMounted(async () => {
 
 .item {
   position: relative;
-  overflow: hidden; 
+  overflow: hidden;
 }
 
 .row {
@@ -186,21 +186,31 @@ onMounted(async () => {
 }
 
 .row :deep(.va-checkbox) {
-  background:#fff;
+  background: var(--dc-surface);
 }
 
 .label {
-  position: absolute;
-  top:0;
-  left: 0;
+  flex: 1 1 auto;
+  min-width: 6rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
+
 .tooltip {
-  visibility:hidden;
-  overflow: hidden; 
+  visibility: hidden;
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 90%;
+  height: 100%;
   color: var(--dc-primary);
   background-color: var(--dc-bg-alt);
-  height: 0;
   font-size: 90%;
+  pointer-events: none;
+  z-index: 2;
+  overflow-wrap: break-word;
+  word-break: break-word;
 }
 
 body.dark .tooltip {
@@ -208,15 +218,7 @@ body.dark .tooltip {
 }
 
 .item:hover .tooltip {
-  visibility:visible;
-  position: absolute;
-  left: 0;
-  top: 0;
-  width:90%;
-  height:100%;
-  overflow-wrap: break-word;
-  word-break:break-word;
-  overflow: clip; 
+  visibility: visible;
 }
 
 .list {
