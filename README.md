@@ -24,11 +24,13 @@ Visit the prototye to get more information on idea and current implementation st
 
 Framework is [Vue](https://vuejs.org/) version 3 built with [Vite](https://vite.dev/), UI kit is [Vuestic UI](https://ui.vuestic.dev/). The former Ionic 6 shell was replaced in the modernization phase 01 (Vite toolchain, Vuestic layout/theme, vue-router, vitest). Documents (text content) are in German, code and specs in English.
 
-The data engine runs on the in-house [dfLib](https://github.com/digital-codes/dfLib) DataFrame (vendored tarballs under `vendor/`, pulled in during modernization phase 02; danfojs and TensorFlow.js are gone from the pipeline - tfjs survives only behind the dfConverters conversion boundary until the ML lab phase).
+The data engine runs on the in-house [dfLib](https://github.com/digital-codes/dflib) DataFrame (vendored tarballs under `vendor/`, pulled in during modernization phase 02; danfojs and TensorFlow.js are gone from the pipeline - tfjs survives only behind the dfConverters conversion boundary until the ML lab phase).
 
 Flow editor is [cytoscape](https://js.cytoscape.org/). Potential lightweight alternative  [vue-flow](https://vueflow.dev/). Custom/simple solution should be possible, we don't need much magic here.
 
-Data processing library is [Danfo.js](https://danfo.jsdata.org/) providing "Pandas"-like dataframes. Some Tensor functions available as well, not tested yet.
+Visualizations run on [Apache ECharts](https://echarts.apache.org/en/index.html) (canvas renderer, modular `echarts/core` imports) behind the shared adapter `src/services/echarts.ts` — chart tiles are declarative configs (`src/assets/charts/*.json`) with i18n label keys and light/dark theme presets following the `--dc-*` theme tokens (modernization phase 03; Plotly/danfojs plotting was removed). Data table views are plain HTML.
+
+Maps render with [Leaflet](https://leafletjs.com/): raster tile sources are configured in `src/services/mapTiles.ts` (public OSM/BKG templates or the same-origin tile proxy when logged in), GeoJSON overlays drawn client-side, map image export composites tiles + overlay in the browser (modernization phase 03).
 
 Orange3 [widget symbols](https://orangedatamining.com/widget-catalog/) are used when possible.
 
@@ -99,11 +101,7 @@ Probaly only DataFrames and scalars.
 
 ### Viz
 
-Danfo has built-in plotting for dataframes using {Plotly](https://plotly.com/javascript/)
-
-Maps will probably use [Leaflet](https://leafletjs.com/)
-
-Migration to [Apache Echarts](https://echarts.apache.org/en/index.html) to be considered. Might be more lightweight and flexible 
+Charts render through the in-house ECharts adapter (line/bar/scatter from tile configs, histogram as binned bar series). Per-chart PNG export uses the ECharts canvas (`getDataURL`, pixelRatio 2). Maps run on Leaflet with raster tile configs and in-browser tile+overlay compositing for map export. [Plotly](https://plotly.com/javascript/) is fully removed (modernization phase 03).
 
 
 ### Icons
