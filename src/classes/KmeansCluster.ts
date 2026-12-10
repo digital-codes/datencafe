@@ -145,8 +145,8 @@ export class KmeansCluster extends DcNode {
       nClusters = cConfig.current;
     }
 
-    const xIdx = cols.findIndex((name) => name == xCol);
-    const yIdx = cols.findIndex((name) => name == yCol);
+    const xIdx = cols.findIndex((name: string) => name == xCol);
+    const yIdx = cols.findIndex((name: string) => name == yCol);
     const xName = cols[xIdx]
     const yName = cols[yIdx]
     const XY = df.loc({ columns: [cols[xIdx], cols[yIdx]] });

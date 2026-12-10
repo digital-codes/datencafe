@@ -1,5 +1,5 @@
 <template>
-  <ion-content class="ion-padding ion-popover storyPop">
+  <div class="dc-pad storyPop">
     <p>WebCam</p>
     <div style="padding:10px;" >
       <video ref="cv"></video>      
@@ -7,13 +7,13 @@
     <div>
       <canvas ref="ocv"></canvas>      
     </div>
-    <ion-button @click="start">Start</ion-button>
-    <ion-button @click="capture">Capture</ion-button>
-    <ion-button @click="stop">Stop</ion-button>
-    <ion-button @click="save">Save</ion-button>
-    <ion-button @click="close">{{$t("flow.cfg.close")}}</ion-button>
+    <va-button @click="start">Start</va-button>
+    <va-button @click="capture">Capture</va-button>
+    <va-button @click="stop">Stop</va-button>
+    <va-button @click="save">Save</va-button>
+    <va-button @click="close">{{$t("flow.cfg.close")}}</va-button>
 
-</ion-content>
+</div>
 </template>
 
 <script lang="ts" setup>
@@ -23,10 +23,6 @@
  * teminates on close (no data)
  * 
  */ 
-import { IonContent, IonButton } from '@ionic/vue';
-import { IonLabel, IonItem, IonInput, IonTextarea } from '@ionic/vue';
-import { IonList, IonSelect, IonSelectOption } from '@ionic/vue';
-
 import { ref, onMounted } from "vue"
 
 import eventBus from '@/services/eventBus';
@@ -48,8 +44,11 @@ const cam = ref()
 //const img = ref()
 
 const props = defineProps({
-  signal:String
+  signal: String,
+  open: { type: Boolean, default: true },
 })
+
+const emit = defineEmits<{ (e: "dismiss", payload?: unknown): void }>()
 
 const start = async () => {
   cam.value = await tf.data.webcam(cv.value);
@@ -75,7 +74,7 @@ const capture = async () => {
  
   // Convert the tensor to a 2D array and create an image data object
   const data = await tf.browser.toPixels(normalized);
-  const imageData = new ImageData(data, outputSize[0], outputSize[1]);
+  const imageData = new ImageData(new Uint8ClampedArray(data), outputSize[0], outputSize[1]);
 
   // Display the image data
   const ocanvas = ocv.value
@@ -109,76 +108,35 @@ onMounted(() => {
 
   const close = async () => {
   //console.log('close')
-  await eventBus.emit(props.signal, {"id":"close"});
+  await eventBus.emit(props.signal!, {"id":"close"});
+  emit("dismiss", {"id":"close"});
 }
 
 </script>
 
 
 <style scoped>
+.dc-pad {
+  padding: 1rem;
+}
+
 div {
   display:block;
   text-align:center;
 }
 canvas {
-  border: 2px solid var(--ion-color-primary);
+  border: 2px solid var(--dc-primary);
 }
 img {
-  border: 2px solid var(--ion-color-secondary);
+  border: 2px solid var(--dc-secondary);
 }
-
-ion-buttons {
-  /*
-  overflow:scroll;
-  */
-}
-
-ion-popover.storyPop {
-  margin:5px;
-  --width: auto;
-  --height: auto;
-  /*
-  --width: auto;
-  --height: auto;
-  --min-width: 200px;
-  --min-height: 200px;
-  --max-height: calc(100vh - 100px);
-  --max-width: calc(100vw - 30px);
-  */
-}
-
-ion-popover.storyPop ion-content {
-  height: calc(80vh - 20px);
-  --height: calc(80vh - 20px);
-  /*
-  width: calc(100vw - 20px);
-  --width: calc(100vw - 20px);
-  */
-  width:fit-content;
-  overflow: clip;
-}
-
-ion-content.ion-popover::part(scroll) {
-  overflow:scroll;
-  }
 
 .storyPop {
-  min-width:300px;
-}
-
-textarea {
-  overflow: scroll;
-
-}
-.storyItem {
-  max-height: 100px;
-}
-.story {
-}
-
-.list {
-  width:48%;
+  margin: 5px;
+  min-width: 300px;
+  max-height: calc(80vh - 20px);
+  width: fit-content;
+  overflow-y: auto;
 }
 
 </style>
-

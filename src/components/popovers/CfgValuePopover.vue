@@ -1,53 +1,62 @@
 <template>
-  <ion-content class="ion-padding ion-popover">
+  <div v-if="open" class="pop-content dc-pad">
     <p>{{ $t("flow.cfg.params") }}</p>
     <div>
     <span v-for="(option,idx) in options" :key="option.id">
-      <ion-item>
-        <ion-label>{{ option.label }}: </ion-label>
-        <ion-input :value="option.value" :min="option.min" :max="option.max" :type="option.type" @ionChange="update(option.id,idx)" v-model="vals[idx]"></ion-input>
-      </ion-item>
+      <div class="row">
+        <span>{{ option.label }}: </span>
+        <va-input
+          v-model="vals[idx]"
+          :min="option.min"
+          :max="option.max"
+          :type="option.type"
+          @update:model-value="update(option.id, idx)"
+        ></va-input>
+      </div>
     </span>
-    <ion-button @click="close">{{$t("flow.cfg.close")}}</ion-button>
+    <va-button @click="close">{{ $t("flow.cfg.close") }}</va-button>
     </div>
-</ion-content>
+  </div>
 </template>
 
 <script lang="ts" setup>
 /**
  * handles multiple options
- * returns single item on update  
+ * returns single item on update
  * teminates on close (no data)
- * 
- */ 
-import { IonContent, IonButton } from '@ionic/vue';
-import { IonInput, IonLabel, IonSelect, IonSelectOption, IonCheckbox } from '@ionic/vue';
-
+ *
+ */
 import { ref, onMounted } from "vue"
 
 import eventBus from '@/services/eventBus';
 
 export interface CfgValueParms {
-    id: string // for translation 
+    id: string // for translation
     type: string // ui element type: url, text, number
     label: string // label
-    value?: string | [] // default and return value 
-    min?: string // 
-    max?: string // 
+    value?: string | string[] // default and return value
+    min?: string //
+    max?: string //
 }
 
-const vals = ref([])
+const vals = ref<(string | number | undefined)[]>([])
 
-const props = defineProps({
-  signal:String,
-  options: [] as CfgValueParms[]
-})
+const props = withDefaults(
+  defineProps<{
+    signal: string
+    options: CfgValueParms[]
+    open?: boolean
+  }>(),
+  { open: true }
+)
+
+const emit = defineEmits<{ (e: "dismiss", payload?: unknown): void }>()
 
 onMounted(() => {
-  props.options.forEach(e => vals.value.push(e.value))
+  props.options.forEach(e => vals.value.push(e.value as string | undefined))
 })
 
-const update = async (id,idx) => {
+const update = async (id: string, idx: number) => {
   console.log('ev',id,idx,vals.value)
   //const inp = await getInputElement
   console.log('signal',props.signal)
@@ -62,44 +71,30 @@ const close = async () => {
 </script>
 
 
-<style>
+<style scoped>
 
-ion-buttons {
-  /*
-  overflow:scroll;
-  */
-}
-
-ion-popover {
-  margin:5px;
-  --width: auto;
-  --height: auto;
-  /*
-  --width: auto;
-  --height: auto;
-  --min-width: 200px;
-  --min-height: 200px;
-  --max-height: calc(100vh - 100px);
-  --max-width: calc(100vw - 30px);
-  */
-}
-
-ion-popover ion-content {
+.pop-content {
   max-height: calc(80vh - 100px);
   max-width: calc(100vw - 200px);
   overflow: clip;
 }
 
-ion-content.ion-popover::part(scroll) {
-  overflow:clip;
-  }
+.row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
 
+.row > :last-child {
+  flex: 1;
+}
+
+.dc-pad {
+  padding: 1rem;
+}
 
 .popcheck {
     text-align:center;
   }
-  
-  
 
 </style>
-

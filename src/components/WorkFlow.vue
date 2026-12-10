@@ -3,12 +3,6 @@ import { ref, computed, onMounted, watch, nextTick } from "vue";
 
 import cytoscape from "cytoscape";
 
-/*
-https://github.com/cytoscape/cytoscape.js-edgehandles
-https://github.com/iVis-at-Bilkent/cytoscape.js-context-menus
-alternative:
-https://github.com/cytoscape/cytoscape.js-cxtmenu
-*/
 
 // import extensions
 // no context menu!
@@ -16,14 +10,9 @@ import edgehandles from "cytoscape-edgehandles";
 // register extensions
 cytoscape.use(edgehandles);
 
-import type { ElementDefinition, Stylesheet } from "cytoscape";
+import type { ElementDefinition } from "cytoscape";
 import type { Core, EventObject } from "cytoscape";
 import type { NodeSingular, EdgeSingular } from "cytoscape";
-
-import type { MenuOptions } from "cytoscape-context-menus";
-
-import { IonButton } from "@ionic/vue";
-import { loadingController } from "@ionic/vue";
 
 import { DataFrame, toJSON } from "danfojs/dist/danfojs-browser/src";
 
@@ -44,8 +33,6 @@ const userStore = UserStore();
 import { DelayTimer } from "@/services/DelayTimer";
 
 // popovers
-import { IonContent, IonPopover } from "@ionic/vue";
-import { popoverController } from "@ionic/vue";
 import Popover from "@/components/popovers/PopOver.vue"; // test
 import ImportPopover from "@/components/popovers/ImportPopover.vue";
 import InputselPopover from "@/components/popovers/InputselPopover.vue";
@@ -73,11 +60,11 @@ import CamPop from "@/components/popovers/CamPop.vue";
 // --------------------
 import NodeSel from "@/components/popovers/NodeSel.vue";
 import nodeTypes from "@/assets/nodes/nodeTypes.json";
+type NodeTypeDef = { thumb: string; [key: string]: unknown };
+const nodeTypeDefs = nodeTypes as unknown as Record<string, NodeTypeDef>;
 import { nodeFactory } from "@/services/NodeFactory";
 import { NodeSpec } from "@/services/GlobalDefs";
 import { DcNode } from "@/classes/DcNode"; // base class of nodes
-
-import { IonButtons, IonToolbar } from "@ionic/vue";
 
 // documentation stuff
 // html2canvas while we cannot get the pngs from the plots directly
@@ -122,7 +109,7 @@ onUpdated(() => console.log("updated"));
 watch(
   () => route.name,
   async (name) => {
-    console.log(`WF: route is now : ${name}`);
+    console.log(`WF: route is now : ${String(name ?? "")}`);
     if (name == "Workspace") {
       await nextTick();
       ww.value = window.innerWidth;
@@ -132,9 +119,6 @@ watch(
       smallScreen.value = ww.value <= 996 ? true : false;
       console.log("Small:", smallScreen.value);
       if (!flowWrap.value.style) flowWrap.value.style = {};
-      /*
-      flowWrap.value.style.width = "100%"; //String(ww.value) + "px"
-      */
       const hf = smallScreen.value ? FlowSpec.SHEIGHT : FlowSpec.LHEIGHT;
       console.log("HF:", hf);
       flowWrap.value.style.height = String(wh.value * hf) + "px";
@@ -153,11 +137,6 @@ const startStory = async () => {
     await DelayTimer(100);
     const r = await fetch(story);
     const design = await r.json();
-    /*
-    // copy
-    const designCopy = await JSON.parse(await JSON.stringify(design))
-    console.log("Story:",designCopy)
-    */
     const flow = await initFlow(design);
     if (!flow) {
       console.log("Story load failed");
@@ -191,17 +170,17 @@ const flowWrap = ref();
 const flowLoaded = ref(false);
 
 const ctl = ref();
-const fileInput = ref(null);
-const scrotDown = ref(null);
-const scrotData = ref(null);
+const fileInput = ref<any>(null);
+const scrotDown = ref<any>(null);
+const scrotData = ref<string | null>(null);
 
-const popover = ref({});
+const popover = ref<PopCtl>({ open: false, dismiss: () => {} });
 const inputselPop = ref({});
 
 // next node/edge continuosly increase
 const nextNode = ref(1);
 
-const nodeList = ref([]);
+const nodeList = ref<any[]>([]);
 
 const nextInsertedX = ref(0);
 
@@ -209,43 +188,47 @@ const smallScreen = ref(false);
 
 const animationStyled = ref(false);
 
+type PopResult = { role: string; data?: any };
+type PopCtl = { open: boolean; dismiss: (data: unknown, role?: string) => void };
+
+const sketchOpen = ref(false);
+const camOpen = ref(false);
+const storyOpen = ref(false);
+const settingsOpen = ref(false);
+const cfgValueOpen = ref(false);
+const cfgSelectOpen = ref(false);
+const cfgMixedOpen = ref(false);
+const ctxOpen = ref(false);
+const inputselOpen = ref(false);
+const nodeOpen = ref(false);
+const importOpen = ref(false);
+
+const ctxChoices = ref<string[]>([]);
+const inputselPorts = ref<Record<string, unknown>>({});
+const cfgValueOptions = ref<any[]>([]);
+const cfgSelectOptions = ref<any>({});
+const cfgMixedOptions = ref<any[]>([]);
+const importDt = ref<any>(null);
+
+let ctxDone: ((x: PopResult) => void) | null = null;
+let inputselDone: ((x: PopResult) => void) | null = null;
+let cfgValueDone: ((x: PopResult) => void) | null = null;
+let cfgSelectDone: ((x: PopResult) => void) | null = null;
+let cfgMixedDone: ((x: PopResult) => void) | null = null;
+let nodeDone: ((x: PopResult) => void) | null = null;
+
+const ctxResult = ref<PopResult | null>(null);
+const inputselResult = ref<PopResult | null>(null);
+const cfgValueResult = ref<PopResult | null>(null);
+const cfgSelectResult = ref<PopResult | null>(null);
+const cfgMixedResult = ref<PopResult | null>(null);
+const nodeResult = ref<PopResult | null>(null);
+
 const elements: ElementDefinition[] = [
   // list of graph elements to start with
-  /* 
-  { // node a
-    group: 'nodes', 
-    //data: { id: 'a', name:"a", type:{"name":"t1","shp":"square","bd":"#f00", "img":"url('/img/icons-bordered/cloud-arrow-down.png')"} },  
-    data: { id: 'a', name:"a", "ports":{"A":false}, type:{"name":"t1","shp":"square","bd":"#f00", "img":"url('/img/widgets/CSVFile.png')"} },  
-    position: {x:10, y:10},
-  },
-  { // node b
-    group: 'nodes', 
-    data: { id: 'b', name:"b", "ports":{"A":false}, type:{"name":"t3","shp":"roundrectangle","bd":"#f00", "img":"url('/img/widgets/LinePlot.png')"} }, 
-    position: {x:250, y:100},
-  },
-  { // node c
-    group: 'nodes', 
-    data: { id: 'c', name:"c", "ports":{"A":false, "B":false},  type:{"name":"t2","shp":"roundrectangle","bd":"#0f0", "img":"url('/img/widgets/Save.png')"}  },
-    position: {x:130, y:150},
-  },
-  { // edge ab
-    group: 'edges', 
-    data: { id: 'ab', source: 'a', target: 'b' }
-  },
-  { // edge ac
-    group: 'edges', 
-    data: { id: 'ac', source: 'a', target: 'c', type: "e1" }
-  },
-  { // edge bc
-    group: 'edges', 
-    data: { id: 'bc', source: 'b', target: 'c', type: "e2" }
-  }
-  */
 ];
 
-// see https://stackoverflow.com/questions/58136352/cytoscape-js-position-label-text-on-top-of-edge
-
-const style: Stylesheet[] = [
+const style: Array<{ selector: string; style: Record<string, string> }> = [
   // the stylesheet for the graph
   {
     selector: "node[name]",
@@ -259,7 +242,6 @@ const style: Stylesheet[] = [
       width: "30px",
       height: "30px",
       "border-width": "2px",
-      /*'border-color': '#000'*/
     },
   },
   {
@@ -284,7 +266,7 @@ const style: Stylesheet[] = [
   {
     selector: "edge",
     style: {
-      width: 3,
+      width: "3",
       "line-color": "#ccc",
       "target-arrow-color": "#ccc",
       "target-arrow-shape": "triangle",
@@ -314,7 +296,7 @@ const style: Stylesheet[] = [
   {
     selector: ".eh-preview",
     style: {
-      opacity: 1,
+      opacity: "1",
       "background-color": "red",
       "line-color": "red",
       "target-arrow-color": "blue",
@@ -324,7 +306,7 @@ const style: Stylesheet[] = [
   {
     selector: ".eh-ghost-edge",
     style: {
-      opacity: 0,
+      opacity: "0",
       "background-color": "green",
       "line-color": "green",
       "target-arrow-color": "blue",
@@ -334,24 +316,19 @@ const style: Stylesheet[] = [
   {
     selector: ".eh-source",
     style: {
-      "border-width": 2,
+      "border-width": "2",
       "border-color": "red",
     },
   },
   {
     selector: ".eh-target",
     style: {
-      "border-width": 2,
+      "border-width": "2",
       "border-color": "blue",
     },
   },
 ];
 
-/*
-const layout = {
-  name: 'cose',
-}
-*/
 const layout = {
   name: "preset",
 };
@@ -386,24 +363,6 @@ const ctxOptions = {
       },
       disabled: false,
     },
-    /*
-    {
-      id: 'edge2',
-      content: 'Edge2',
-      tooltipText: 'Start edge 2',
-      selector: 'node',
-      onClickFunction: async (event: EventObject) => {
-        const { target } = event;
-        //console.log("Start edge on:",target, target._private.data.id)
-        cy.value.edgehandles('enable').disableDrawMode();
-        const nd = await cy.value.getElementById(target.data("id"))
-        nd.data("edge","e2") // set a source type
-        //console.log("Node:",nd)
-        cy.value.edgehandles().start(nd)
-      },
-      disabled: false
-    },
-    */
     {
       id: "e-remove",
       content: "Remove",
@@ -427,25 +386,6 @@ const ctxOptions = {
       onClickFunction: async (event: EventObject) => {
         const { target } = event;
         await removeNode(target);
-        /*
-        console.log("Remove node:",target)
-        cy.value.remove(target);
-        const instance = target.data("instance")
-        if (instance.display) {
-          emit("delViz",instance.id)
-        }
-        // remove from nodelist
-        const idx = nodeList.value.findIndex(item => item.id == instance.id)
-        if (idx == -1) {
-          throw (new Error("Invalid instance"))
-        } 
-        if (nodeList.value[idx].type == NodeSpec.GEN) {
-          // stop generators
-          console.log("Stopping generator on ",nodeList.value[idx].id)
-          await nodeList.value[idx].stop()
-        }
-        nodeList.value.splice(idx,1)
-        */
       },
       disabled: false,
     },
@@ -464,7 +404,7 @@ const ctxOptions = {
   //submenuIndicator: { src: '/submenu-indicator-default.svg', width: 12, height: 12 }
   submenuIndicator: {
     src: "/assets/icon/arrow-right.svg",
-    width: 12,
+    width: "12",
     height: 12,
   },
 };
@@ -501,10 +441,6 @@ const extraItem = {
 watch(flowLoaded, async (a) => {
   console.log("loaded:", a);
   if (a) {
-    /* 
-       await nextTick() // not enough
-      flowInit()
-      */
     // setTimeout(flowInit, 100);
     await nextTick(); // not enough
     await DelayTimer(100);
@@ -528,12 +464,6 @@ async function flowInit() {
     minZoom: FlowSpec.MINZOOM,
     maxZoom: FlowSpec.MAXZOOM,
     pan: { x: 0, y: 0 },
-    /*
-    panningEnabled: {
-      // set the panning step to 100 pixels
-      step: 10
-    },
-    */
     wheelSensitivity: 0.2,
   });
   if (!cy.value) {
@@ -564,13 +494,6 @@ async function flowInit() {
       console.log("Node " + node.id() + " was deselected");
     });
 
-    /*
-    cy.value.on('ehhoverover', async function(event: EventObject, sourceNode: NodeSingular, targetNode: NodeSingular) {
-      console.log(`Edge for target ${targetNode.id()}`);
-      // check target type and possibly have input type selected via popover
-      //openInputSel()
-    });
-    */
 
     // When an edge is successfully created, log the event to the console
     cy.value.on(
@@ -602,13 +525,13 @@ async function flowInit() {
           return;
         }
         // check ports, init with first item
-        let port = { data: Object.keys(t.data("ports"))[0] };
+        let port: any = { data: Object.keys(t.data("ports"))[0] };
         let block = false;
         const tp = t.data("ports");
         //
         const portsAvail = Object.keys(tp).filter((key) => !tp[key]);
         console.log("Available ports:", portsAvail);
-        if (portsAvail == 0) {
+        if ((portsAvail as any) == 0) {
           console.log("No free ports");
           block = true;
         } else {
@@ -649,21 +572,9 @@ async function flowInit() {
             await eventBus.emit(Signals.UPDPREFIX + s.id());
           }
           //
-          /*
-        const sourceIdx = nodeList.value.findIndex(item => item.id == s.id()) 
-        // FIXME: start generators. maybe later via config
-        if (nodeList.value[sourceIdx].type == NodeSpec.GEN) {
-          await nodeList.value[sourceIdx].run()
-        }
-        */
         }
 
         // test blocking
-        /* 
-      if (t.id() == "b") {
-        block = true
-      }
-       */
         if (!block) {
           // update node data
           t.data("ports")[port.data] = true;
@@ -678,7 +589,7 @@ async function flowInit() {
               //await addedEdge.remove()
               console.log("removed ...");
             } catch (err) {
-              console.log("remove failed:", err.message);
+              console.log("remove failed:", (err as Error).message);
             }
           }
         }
@@ -686,29 +597,12 @@ async function flowInit() {
     );
 
     // disable edges from endpoints (chart, table, output)
-    /*
-    cy.value.on('cxttap', 'node', function(event?: EventObject) {
-      const node = event.target;
-      console.log('Node ' + node.id() + ' was right clicked');
-      const idx = nodeList.value.findIndex(e => e.id == node.id())
-      if (idx == -1) throw (new Error("Invalid node"))
-      switch (nodeList.value[idx].type) {
-        case NodeSpec.CHART:
-        case NodeSpec.TABLE:
-        case NodeSpec.OUTPUT:
-          ctxMenu.value.hideMenuItem("edge1")
-          break
-        default:
-          ctxMenu.value.showMenuItem("edge1")
-      }
-    });
-    */
 
     // dbltab copy of dblclick
     // try taphold instead of dbltap. latter not working on ios?
     // taphold alos not working
     cy.value.on("taphold", "node", async function (event: EventObject) {
-      const pos = event.position || event.cyPosition;
+      const pos = event.position || (event as EventObject & { cyPosition?: { x: number; y: number } }).cyPosition;
       console.log(
         "Node dbltap or dblclick at ",
         pos,
@@ -796,10 +690,9 @@ async function flowInit() {
     });
 
     cy.value.on("dblclick", "edge", async function (event: EventObject) {
-      const pos = event.position || event.cyPosition;
+      const pos = event.position || (event as EventObject & { cyPosition?: { x: number; y: number } }).cyPosition;
       console.log("Edge dblclick at ", pos, event);
     });
-    /* */
     // remove handlers. remove edge will be triggered on delete node with edges
     cy.value.on("remove", "node", function (event: EventObject) {
       console.log("Remove node event:", event.target.data());
@@ -841,17 +734,12 @@ async function flowInit() {
   userStore.setFlowrdy(true);
 }
 
-const loaderPop = ref(null);
 const fakePrint = false;
 const htmlDocs = async () => {
   console.log("Make PDF via HTML");
   //alert("Preparing PDF. Current flow will be lost (sorry). Click OK then wait a moment ...");
   // fake
-  loaderPop.value = await loadingController.create({
-    message: "Preparing PDF ...",
-    duration: 0,
-  });
-  await loaderPop.value.present();
+  console.log("Preparing PDF ...");
   await nextTick();
   let htm;
   if (fakePrint) htm = html.part;
@@ -942,13 +830,6 @@ const htmlDocs = async () => {
       htm += "<article style='" + html.style.article + "'>\n";
       const divName = instance.id.toUpperCase();
       htm += "<h3 style='" + html.style.h3 + "'>" + divName + "</h3>\n";
-      /*
-      const elem = await document.getElementById("DFPLOT-" + divName);
-      // seems to work but is too slow ...
-      const viz = await html2canvas(elem, { logging: false }); //, options)
-      const dataURL = await viz.toDataURL();
-      htm += "<img  style='" + html.style.docimg + "' src='" + dataURL + "'>\n\n";
-      */
       //console.log("Instance:",instance,instance.getImage)
       const png = await instance.getImage();
       htm += "<img  style='" + html.style.docimg + "' src='" + png + "'>\n\n";
@@ -967,115 +848,102 @@ const htmlDocs = async () => {
   await router.push({
     name: "PrintPage",
   });
-  await loaderPop.value.dismiss();
 };
 
 // FIXME ---------------------------------
 // test: sketch popover popover
+const handleSketchDismiss = (payload?: unknown, role?: string) => {
+  if (!sketchOpen.value) {
+    return;
+  }
+  console.log("Dismiss: ", { role: role ?? "button", data: payload });
+  sketchOpen.value = false;
+  popover.value.open = false;
+};
+
+const sketchClosed = () => {
+  if (popover.value.open) {
+    console.log("Dismiss: ", { role: "backdrop", data: undefined });
+    popover.value.open = false;
+  }
+};
+
 const openSketchPop = async () => {
   console.log("Open Pop");
-  popover.value = await popoverController.create({
-    component: SketchPop,
-    //event: ev,
-    size: "cover",
-    side: "left",
-    cssClass: "storyPop",
-    alignment: "start",
-    showBackdrop: true,
-    backdropDismiss: true,
-    dismissOnSelect: false,
-    reference: "trigger", // event or trigger
-    componentProps: {
-      // Popover props
-      signal: "popUp",
-    },
-  });
-  await popover.value.present();
-  popover.value.open = true;
-  const x = await popover.value.onDidDismiss();
-  console.log("Dismiss: ", x);
-  popover.value.open = false;
+  sketchOpen.value = true;
+  popover.value = { open: true, dismiss: handleSketchDismiss };
 };
 // -------------------------------------------------
 // FIXME ---------------------------------
 // test: webcam popover popover
+const handleCamDismiss = (payload?: unknown, role?: string) => {
+  if (!camOpen.value) {
+    return;
+  }
+  console.log("Dismiss: ", { role: role ?? "button", data: payload });
+  camOpen.value = false;
+  popover.value.open = false;
+};
+
+const camClosed = () => {
+  if (popover.value.open) {
+    console.log("Dismiss: ", { role: "backdrop", data: undefined });
+    popover.value.open = false;
+  }
+};
+
 const openCamPop = async () => {
   console.log("Open Pop");
-  popover.value = await popoverController.create({
-    component: CamPop,
-    //event: ev,
-    size: "cover",
-    side: "left",
-    cssClass: "storyPop",
-    alignment: "start",
-    showBackdrop: true,
-    backdropDismiss: true,
-    dismissOnSelect: false,
-    reference: "trigger", // event or trigger
-    componentProps: {
-      // Popover props
-      signal: "popUp",
-    },
-  });
-  await popover.value.present();
-  popover.value.open = true;
-  const x = await popover.value.onDidDismiss();
-  console.log("Dismiss: ", x);
-  popover.value.open = false;
+  camOpen.value = true;
+  popover.value = { open: true, dismiss: handleCamDismiss };
 };
 // -------------------------------------------------
 
 // story popover
-const openStoryPop = async () => {
-  console.log("Open Pop");
-  console.log("cy,nl:", cy.value.json(), nodeList.value.length);
-  popover.value = await popoverController.create({
-    component: StoryPop,
-    //event: ev,
-    size: "cover",
-    side: "left",
-    cssClass: "storyPop",
-    alignment: "start",
-    showBackdrop: true,
-    backdropDismiss: true,
-    dismissOnSelect: false,
-    reference: "trigger", // event or trigger
-    componentProps: {
-      // Popover props
-      signal: "popUp",
-    },
-  });
-  await popover.value.present();
-  popover.value.open = true;
-  const x = await popover.value.onDidDismiss();
-  console.log("Dismiss: ", x);
+const handleStoryDismiss = (payload?: unknown, role?: string) => {
+  if (!storyOpen.value) {
+    return;
+  }
+  console.log("Dismiss: ", { role: role ?? "button", data: payload });
+  storyOpen.value = false;
   popover.value.open = false;
 };
 
+const storyClosed = () => {
+  if (popover.value.open) {
+    console.log("Dismiss: ", { role: "backdrop", data: undefined });
+    popover.value.open = false;
+  }
+};
+
+const openStoryPop = async () => {
+  console.log("Open Pop");
+  console.log("cy,nl:", cy.value.json(), nodeList.value.length);
+  storyOpen.value = true;
+  popover.value = { open: true, dismiss: handleStoryDismiss };
+};
+
 // setings popover
+const handleSettingsDismiss = (payload?: unknown, role?: string) => {
+  if (!settingsOpen.value) {
+    return;
+  }
+  console.log("Dismiss: ", { role: role ?? "button", data: payload });
+  settingsOpen.value = false;
+  popover.value.open = false;
+};
+
+const settingsClosed = () => {
+  if (popover.value.open) {
+    console.log("Dismiss: ", { role: "backdrop", data: undefined });
+    popover.value.open = false;
+  }
+};
+
 const openSettingsPop = async () => {
   console.log("Open Pop");
-  popover.value = await popoverController.create({
-    component: SettingsPopover,
-    //event: ev,
-    size: "cover",
-    side: "left",
-    cssClass: "settingsPop",
-    alignment: "start",
-    showBackdrop: true,
-    backdropDismiss: true,
-    dismissOnSelect: false,
-    reference: "trigger", // event or trigger
-    componentProps: {
-      // Popover props
-      signal: "popUp",
-    },
-  });
-  await popover.value.present();
-  popover.value.open = true;
-  const x = await popover.value.onDidDismiss();
-  console.log("Dismiss: ", x);
-  popover.value.open = false;
+  settingsOpen.value = true;
+  popover.value = { open: true, dismiss: handleSettingsDismiss };
 };
 
 onMounted(async () => {
@@ -1086,9 +954,6 @@ onMounted(async () => {
   // set variable so we can toggle toolbar etc
   smallScreen.value = ww.value <= 996 ? true : false;
   if (!flowWrap.value.style) flowWrap.value.style = {};
-  /*
-  flowWrap.value.style.width = "100%"; //String(ww.value) + "px"
-  */
   const hf = smallScreen.value ? FlowSpec.SHEIGHT : FlowSpec.LHEIGHT;
   console.log("HF:", hf);
   flowWrap.value.style.height = String(wh.value * hf) + "px";
@@ -1105,7 +970,7 @@ onMounted(async () => {
   });
 
   // subscribe on iframe loading signal
-  eventBus.on(Signals.URLOADPREFIX, async (data) => {
+  eventBus.on(Signals.URLOADPREFIX, async (data: string) => {
     console.log("on iframe:", data);
     await openIframe(data);
     setTimeout(closeIframe, 1000);
@@ -1119,7 +984,7 @@ onMounted(async () => {
   });
 
   // subscribe to nodeanimate
-  eventBus.on(Signals.NODEANIMATE, async (id) => {
+  eventBus.on(Signals.NODEANIMATE, async (id: string) => {
     console.log("animate", id);
     try {
       const node = await cy.value.getElementById(id);
@@ -1128,115 +993,47 @@ onMounted(async () => {
       node.style("shape", "star");
 
       await DelayTimer(100);
-      setTimeout(resetShp(id, oldShp), 1000);
+      setTimeout(() => { void resetShp(id, oldShp); }, 1000);
       console.log("Animated");
     } catch (e) {
       console.log("Node not there ...", id);
     }
   });
-  const resetShp = (id, shp) => {
+  const resetShp = (id: string, shp: string) => {
     const node = cy.value.getElementById(id);
     node.style("shape", shp);
   };
 
   //flowWrap.value.addEventListener("sel",()=>{console.log("sel")})
   //addEventListener("sel",flowWrap.value,(e)=>{console.log("sel",e)})
-  /*
-  eventBus.on('selected', (data) => {
-    console.log("on selected:",data)
-    // test if we can do something else while popover is active ..
-    const clrs = ["#f00","#f0f","#ff0","#00f"]
-    ctl.value.style.background = clrs[Math.floor(Math.random()*clrs.length)];
-    // works. background changes
-    // allow to close on specific return value. only if open
-    if (popover.value.open) {
-      if (data == "default")
-        popover.value.dismiss(data,"123")
-    }
-  });
-  */
-  /*
-  eventBus.on('popUp', (data) => {
-    console.log("on PopUp:",data)
-    // test if we can do something else while popover is active ..
-    // allow to close on specific return value. only if open
-    if (popover.value.open) {
-      popover.value.dismiss(data,"button")
-    }
-  });
-  */
   eventBus.on("popUp", (data) => defaultPopupHandler(data));
 
-  /*
-  eventBus.on('importSelection', (data) => {
-    console.log("on importSelection:",data)
-    // test if we can do something else while popover is active ..
-    const clrs = ["#f00","#f0f","#ff0","#00f"]
-    ctl.value.style.background = clrs[Math.floor(Math.random()*clrs.length)];
-    // works. background changes
-    // allow to close on specific return value. only if open
-    if (popover.value.open) {
-      if (data.close == true)
-        popover.value.dismiss(data,"button")
-    }
-  });
-  eventBus.on('inputSelection', (data) => {
-    console.log("on inputSelection:",data)
-    // test if we can do something else while popover is active ..
-    // allow to close on specific return value. only if open
-    if (popover.value.open) {
-      popover.value.dismiss(data,"button")
-    }
-  });
-  eventBus.on('ctxSelection', (data) => {
-    console.log("on ctxSelection:",data)
-    // test if we can do something else while popover is active ..
-    // allow to close on specific return value. only if open
-    if (popover.value.open) {
-      popover.value.dismiss(data,"button")
-    }
-  });
-  eventBus.on('nodeSelection', (data) => {
-    console.log("on nodeSelection:",data)
-    // test if we can do something else while popover is active ..
-    // allow to close on specific return value. only if open
-    if (popover.value.open) {
-      popover.value.dismiss(data,"button")
-    }
-  });
-  */
 });
 
-/*
-const ctlClick = async () => {
-  console.log("clk")
-  const j = await cy.value.json()
-  console.log("JSON:",JSON.stringify(j))
-  createEvent()
-}
-*/
+
+const cfgValueFinish = (data: unknown, role?: string) => {
+  cfgValueResult.value = { role: role ?? "button", data: data as any };
+  cfgValueOpen.value = false;
+  popover.value.open = false;
+};
+
+const cfgValueClosed = () => {
+  if (cfgValueDone) {
+    const done = cfgValueDone;
+    cfgValueDone = null;
+    done(cfgValueResult.value ?? { role: "backdrop", data: undefined });
+    cfgValueResult.value = null;
+  }
+  popover.value.open = false;
+};
 
 const openCfgValuePopover = async (options: any) => {
-  popover.value = await popoverController.create({
-    component: CfgValuePop,
-    size: "auto",
-    side: "right",
-    alignment: "start",
-    showBackdrop: true,
-    backdropDismiss: true,
-    dismissOnSelect: false,
-    reference: "trigger", // event or trigger
-    componentProps: {
-      // Popover props
-      signal: "popUp",
-      options: options,
-    },
-  });
   // set popup handler
   eventBus.off("popUp");
-  eventBus.on("popUp", (data) => {
+  eventBus.on("popUp", (data: unknown) => {
     console.log("Pop default signal:", data);
-    switch (data.id) {
+    const msg = data as { id: string; value?: string };
+    switch (msg.id) {
       case "close":
         popover.value.dismiss(data, "button");
         break;
@@ -1247,38 +1044,43 @@ const openCfgValuePopover = async (options: any) => {
         console.log("Handle data here:", data);
     }
   });
-  await popover.value.present();
-  popover.value.open = true;
-  const x = await popover.value.onDidDismiss();
-  console.log("Dismiss: ", x);
-  popover.value.open = false;
+  cfgValueResult.value = null;
+  cfgValueOptions.value = options;
+  cfgValueOpen.value = true;
+  popover.value = { open: true, dismiss: cfgValueFinish };
+  const x = await new Promise<PopResult>((resolve) => {
+    cfgValueDone = resolve;
+  });
+  cfgValueOpen.value = false;
   eventBus.off("popUp");
   // restore default handler
-  eventBus.on("popUp", (data) => defaultPopupHandler(data));
+  eventBus.on("popUp", (data: unknown) => defaultPopupHandler(data));
   return x;
+};
+
+const cfgSelectFinish = (data: unknown, role?: string) => {
+  cfgSelectResult.value = { role: role ?? "button", data: data as any };
+  cfgSelectOpen.value = false;
+  popover.value.open = false;
+};
+
+const cfgSelectClosed = () => {
+  if (cfgSelectDone) {
+    const done = cfgSelectDone;
+    cfgSelectDone = null;
+    done(cfgSelectResult.value ?? { role: "backdrop", data: undefined });
+    cfgSelectResult.value = null;
+  }
+  popover.value.open = false;
 };
 
 const openCfgSelectPopover = async (options: any) => {
-  popover.value = await popoverController.create({
-    component: CfgSelectPop,
-    size: "auto",
-    side: "right",
-    alignment: "start",
-    showBackdrop: true,
-    backdropDismiss: true,
-    dismissOnSelect: false,
-    reference: "trigger", // event or trigger
-    componentProps: {
-      // Popover props
-      signal: "popUp",
-      options: options,
-    },
-  });
   // set popup handler
   eventBus.off("popUp");
-  eventBus.on("popUp", (data) => {
+  eventBus.on("popUp", (data: unknown) => {
     console.log("Pop default signal:", data);
-    switch (data.id) {
+    const msg = data as { id: string; value?: string };
+    switch (msg.id) {
       case "close":
         popover.value.dismiss(data, "button");
         break;
@@ -1289,38 +1091,43 @@ const openCfgSelectPopover = async (options: any) => {
         console.log("Handle data here:", data);
     }
   });
-  await popover.value.present();
-  popover.value.open = true;
-  const x = await popover.value.onDidDismiss();
-  console.log("Dismiss: ", x);
-  popover.value.open = false;
+  cfgSelectResult.value = null;
+  cfgSelectOptions.value = options;
+  cfgSelectOpen.value = true;
+  popover.value = { open: true, dismiss: cfgSelectFinish };
+  const x = await new Promise<PopResult>((resolve) => {
+    cfgSelectDone = resolve;
+  });
+  cfgSelectOpen.value = false;
   eventBus.off("popUp");
   // restore default handler
-  eventBus.on("popUp", (data) => defaultPopupHandler(data));
+  eventBus.on("popUp", (data: unknown) => defaultPopupHandler(data));
   return x;
+};
+
+const cfgMixedFinish = (data: unknown, role?: string) => {
+  cfgMixedResult.value = { role: role ?? "button", data: data as any };
+  cfgMixedOpen.value = false;
+  popover.value.open = false;
+};
+
+const cfgMixedClosed = () => {
+  if (cfgMixedDone) {
+    const done = cfgMixedDone;
+    cfgMixedDone = null;
+    done(cfgMixedResult.value ?? { role: "backdrop", data: undefined });
+    cfgMixedResult.value = null;
+  }
+  popover.value.open = false;
 };
 
 const openCfgMixedPopover = async (options: any) => {
-  popover.value = await popoverController.create({
-    component: CfgMixedPop,
-    size: "auto",
-    side: "right",
-    alignment: "start",
-    showBackdrop: true,
-    backdropDismiss: true,
-    dismissOnSelect: false,
-    reference: "trigger", // event or trigger
-    componentProps: {
-      // Popover props
-      signal: "popUp",
-      options: options,
-    },
-  });
   // set popup handler
   eventBus.off("popUp");
-  eventBus.on("popUp", (data) => {
+  eventBus.on("popUp", (data: unknown) => {
     console.log("Pop default signal:", data);
-    switch (data.id) {
+    const msg = data as { id: string; value?: string };
+    switch (msg.id) {
       case "close":
         popover.value.dismiss(data, "button");
         break;
@@ -1331,95 +1138,123 @@ const openCfgMixedPopover = async (options: any) => {
         console.log("Handle data here:", data);
     }
   });
-  await popover.value.present();
-  popover.value.open = true;
-  const x = await popover.value.onDidDismiss();
-  console.log("Dismiss: ", x);
-  popover.value.open = false;
+  cfgMixedResult.value = null;
+  cfgMixedOptions.value = options;
+  cfgMixedOpen.value = true;
+  popover.value = { open: true, dismiss: cfgMixedFinish };
+  const x = await new Promise<PopResult>((resolve) => {
+    cfgMixedDone = resolve;
+  });
+  cfgMixedOpen.value = false;
   eventBus.off("popUp");
   // restore default handler
-  eventBus.on("popUp", (data) => defaultPopupHandler(data));
+  eventBus.on("popUp", (data: unknown) => defaultPopupHandler(data));
   return x;
 };
 
-const openCtxPopover = async (options: any) => {
-  popover.value = await popoverController.create({
-    component: CtxPopover,
-    //event: ev,
-    cssClass: " popCtx",
-    size: "auto",
-    side: "left",
-    alignment: "start",
-    showBackdrop: true,
-    backdropDismiss: true,
-    dismissOnSelect: false,
-    reference: "trigger", // event or trigger
-    componentProps: {
-      // Popover props
-      signal: "popUp",
-      options: options,
-    },
-  });
-  await popover.value.present();
-  popover.value.open = true;
-  const x = await popover.value.onDidDismiss();
-  console.log("Dismiss: ", x);
+const ctxFinish = (data: unknown, role?: string) => {
+  ctxResult.value = { role: role ?? "button", data: data as any };
+  ctxOpen.value = false;
   popover.value.open = false;
+};
+
+const ctxClosed = () => {
+  if (ctxDone) {
+    const done = ctxDone;
+    ctxDone = null;
+    done(ctxResult.value ?? { role: "backdrop", data: undefined });
+    ctxResult.value = null;
+  }
+  popover.value.open = false;
+};
+
+const openCtxPopover = async (options: any) => {
+  ctxResult.value = null;
+  ctxChoices.value = options;
+  ctxOpen.value = true;
+  popover.value = { open: true, dismiss: ctxFinish };
+  const x = await new Promise<PopResult>((resolve) => {
+    ctxDone = resolve;
+  });
+  ctxOpen.value = false;
   return x;
 };
 
 //const openInputSel = async (ev: Event) => {
-const openInputSel = async (ports) => {
-  popover.value = await popoverController.create({
-    component: InputselPopover,
-    //event: ev,
-    size: "auto",
-    side: "right",
-    alignment: "start",
-    showBackdrop: true,
-    backdropDismiss: true, // error when enabling dismiss
-    dismissOnSelect: true,
-    reference: "trigger", // event or trigger
-    componentProps: {
-      // Popover props
-      msg: "Select Input",
-      signal: "popUp",
-      ports: ports,
-    },
-  });
-  await popover.value.present();
-  popover.value.open = true;
-  const x = await popover.value.onDidDismiss();
-  console.log("Dismiss: ", x);
+const inputselFinish = (data: unknown, role?: string) => {
+  inputselResult.value = { role: role ?? "button", data: data as any };
+  inputselOpen.value = false;
   popover.value.open = false;
+};
+
+const inputselClosed = () => {
+  if (inputselDone) {
+    const done = inputselDone;
+    inputselDone = null;
+    done(inputselResult.value ?? { role: "backdrop", data: undefined });
+    inputselResult.value = null;
+  }
+  popover.value.open = false;
+};
+
+const openInputSel = async (ports: Record<string, unknown>) => {
+  inputselResult.value = null;
+  inputselPorts.value = ports;
+  inputselOpen.value = true;
+  popover.value = { open: true, dismiss: inputselFinish };
+  const x = await new Promise<PopResult>((resolve) => {
+    inputselDone = resolve;
+  });
+  inputselOpen.value = false;
   return x;
 };
 
+const nodeFinish = (data: unknown, role?: string) => {
+  nodeResult.value = { role: role ?? "button", data: data as any };
+  nodeOpen.value = false;
+  popover.value.open = false;
+};
+
+const nodeClosed = () => {
+  if (nodeDone) {
+    const done = nodeDone;
+    nodeDone = null;
+    done(nodeResult.value ?? { role: "backdrop", data: undefined });
+    nodeResult.value = null;
+  }
+  popover.value.open = false;
+};
+
+const handleNodeDismiss = (payload?: unknown) => {
+  nodeFinish(payload, "button");
+};
+
+const handleImportDismiss = (payload?: unknown, role?: string) => {
+  if (!importOpen.value) {
+    return;
+  }
+  importOpen.value = false;
+  popover.value.open = false;
+};
+
+const importClosed = () => {
+  if (popover.value.open) {
+    popover.value.open = false;
+  }
+};
+
 const openNodeSel = async () => {
-  popover.value = await popoverController.create({
-    component: NodesPopover,
-    //event: ev,
-    size: "auto",
-    side: "right",
-    alignment: "start",
-    showBackdrop: true,
-    backdropDismiss: true,
-    dismissOnSelect: false,
-    reference: "trigger", // event or trigger
-    componentProps: {
-      // Popover props
-      msg: "Select Input",
-      signal: "popUp",
-    },
+  nodeResult.value = null;
+  nodeOpen.value = true;
+  popover.value = { open: true, dismiss: nodeFinish };
+  const x = await new Promise<PopResult>((resolve) => {
+    nodeDone = resolve;
   });
-  popover.value.open = true;
-  await popover.value.present();
-  const x = await popover.value.onDidDismiss();
+  nodeOpen.value = false;
   console.log(x);
   console.log("Dismiss: ", x);
-  popover.value.open = false;
   if (x.role == "button") {
-    const nt = x.data;
+    const nt = x.data as string;
     console.log("Type from popup:", nt);
     // find node
     return nt;
@@ -1470,185 +1305,22 @@ const openPopover = async (ev: Event) => {
       "",
     ],
   });
-  /* ************************************* */
   // test json to/ftom
   const dfj = await toJSON(df);
   console.log("JSON:", dfj);
   const df2 = await new DataFrame(dfj);
-  df2.print(5);
-  /* ************************************* */
+  df2.print();
 
-  /* */
-  popover.value = await popoverController.create({
-    component: ImportPopover,
-    event: ev,
-    size: "auto",
-    side: "right",
-    alignment: "start",
-    showBackdrop: false,
-    backdropDismiss: false,
-    dismissOnSelect: false,
-    reference: "trigger", // event or trigger
-    componentProps: {
-      // Popover props
-      msg: "Select Option",
-      dt: df,
-    },
-  });
-  /* */
-  /* 
-popover.value = await popoverController.create({
-    component: Popover,
-    event: ev,
-    size: "auto",
-    side:"right",
-    alignment:"start",
-    showBackdrop: false,
-    backdropDismiss: true,
-    dismissOnSelect: false,
-    reference: "trigger", // event or trigger
-    componentProps: { // Popover props
-        msg:"Select Option",
-        dt: ["default","one","two","three"],
-      }
-  });
-   */
-  await popover.value.present();
-  popover.value.open = true;
-  await popover.value.onDidDismiss();
-  popover.value.open = false;
+  importDt.value = df;
+  importOpen.value = true;
+  popover.value = { open: true, dismiss: handleImportDismiss };
 };
 
 const createEvent = async () => {
   console.log("Create event");
-  /* we can create an event with position, which will be used
-   ** when reference = event
-   */
-  /*
-  const event = new MouseEvent("click", {
-    clientX: 500,
-    clientY: 500
-  });
-  openPopover(event)
-  */
   await openNodeSel();
 };
 
-/*
- cy.zoom()        
-
-Get or set the zoom level of the graph.
-cy.zoom()
-
-Get the zoom level.
-
-cy.zoom( level )
-
-Set the zoom level.
-
-    level
-
-    The zoom level to set.
-
-cy.zoom( options )
-
-Set the zoom level.
-
-    options
-
-    The options for zooming.
-        level
-
-        The zoom level to set.
-        position
-
-        The position about which to zoom.
-        renderedPosition
-
-        The rendered position about which to zoom.
-
-Details
-
-The zoom level must be a positive number. Zoom levels that are not numbers are ignored; zoom levels that are numbers but outside of the range of valid zoom levels are considered to be the closest, valid zoom level.
-
-When zooming about a point via cy.zoom( options ), the options are defined as follows.
-
-For zooming about a rendered position (i.e. a position on-screen):
-
-cy.zoom({
-  level: 2.0, // the zoom level
-  renderedPosition: { x: 100, y: 100 }
-});
-
---------
-
- cy.pan()      
-
-Get or set the panning position of the graph.
-cy.pan()
-
-Get the current panning position.
-
-cy.pan( renderedPosition )
-
-Set the current panning position.
-
-    renderedPosition
-
-    The rendered position to pan the graph to.
-
-Details
-
-This function pans the graph viewport origin to the specified rendered pixel position.
-Examples
-
-Pan the graph to (100, 100) rendered pixels.
-
-cy.pan({
-  x: 100,
-  y: 100 
-});
-
-console.log( cy.pan() ); // prints { x: 100, y: 100 }
------------------
-cy.panBy()    
-
-Relatively pan the graph by a specified rendered position vector.
-cy.panBy( renderedPosition )
-
-    renderedPosition
-
-    The rendered position vector to pan the graph by.
-
-Details
-
-This function shifts the viewport relatively by the specified position in rendered pixels. That is, specifying a shift of 100 to the right means a translation of 100 on-screen pixels to the right.
-Examples
-
-Pan the graph 100 pixels to the right.
-
-
-cy.panBy({
-  x: 100,
-  y: 0 
-});
-
-----------
-
-cy.width()  
-
-Get the on-screen width of the viewport in pixels.
-cy.height()  
-
-Get the on-screen height of the viewport in pixels.
-cy.extent()  
-
-Get the extent of the viewport, a bounding box in model co-ordinates that lets you know what model positions are visible in the viewport.
-Details
-
-This function returns a plain object bounding box with format { x1, y1, x2, y2, w, h }.
-
-*/
 
 // pan dims are 2000x1000. also size at zoom=1
 // larger zoom size becomes smaller
@@ -1710,7 +1382,7 @@ function extent() {
   return x;
 }
 
-async function removeNode(target) {
+async function removeNode(target: NodeSingular) {
   console.log("Remove node:", target);
   cy.value.remove(target);
   const instance = target.data("instance");
@@ -1730,14 +1402,14 @@ async function removeNode(target) {
   nodeList.value.splice(idx, 1);
 }
 
-async function configNode(instance) {
+async function configNode(instance: any) {
   console.log("Node config:", instance.id);
   console.log("Config:", instance.config);
   if (instance.config.pop === undefined) {
     console.log("No config");
     return;
   }
-  let config = {};
+  let config: any = {};
   switch (instance.config.pop) {
     case "value":
       config = await openCfgValuePopover(instance.config.options);
@@ -1778,9 +1450,9 @@ async function newNode() {
   console.log("NodeType from add node", nodeType);
   if (nodeType != "") {
     console.log("Type selected:", nodeType);
-    console.log("Type:", nodeTypes[nodeType]);
+    console.log("Type:", nodeTypeDefs[nodeType]);
     // properties
-    const nodeIcon = nodeTypes[nodeType].thumb;
+    const nodeIcon = nodeTypeDefs[nodeType].thumb;
     const newId = "N" + String(nextNode.value++);
     const data = {
       //group: 'nodes',
@@ -1803,23 +1475,17 @@ async function newNode() {
     });
     // create class instance
     try {
-      const instance = await nodeFactory(newId, nodeTypes[nodeType]);
+      const instance: any = await nodeFactory(newId, nodeTypeDefs[nodeType]);
       // check consent here
-      /*
-      console.log("Instance:",instance,instance.class)
-      console.log(nodeTypes["lineplot"])
-      console.log(nodeTypes[instance.class])
-      console.log("Class description:",nodeTypes[instance.class])
-      */
       // get ports and edges from instance
-      const ports = {};
-      instance.ports.forEach((p) => {
+      const ports: Record<string, boolean> = {};
+      instance.ports.forEach((p: string) => {
         ports[p] = false;
       });
       console.log("Ports:", ports);
       // we don't use edges yet ...
-      const edges = {};
-      instance.edges.forEach((e) => {
+      const edges: Record<string, boolean> = {};
+      instance.edges.forEach((e: string) => {
         edges[e] = false;
       });
       console.log("Edges:", edges);
@@ -1853,7 +1519,7 @@ async function newNode() {
           id: instance.id,
           name: instance.name,
           type: instance.type,
-          display: instance.display | false,
+          display: instance.display | Number(false),
         },
         type: {
           name: nodeType,
@@ -1874,7 +1540,7 @@ async function newNode() {
       // add to list
       nodeList.value.push(instance);
     } catch (err) {
-      alert("Invalid instance:" + err.message);
+      alert("Invalid instance:" + (err as Error).message);
       clearFlow();
       return;
     }
@@ -1883,7 +1549,7 @@ async function newNode() {
   }
 }
 
-function defaultPopupHandler(data) {
+function defaultPopupHandler(data: unknown) {
   console.log("on PopUp:", data);
   // test if we can do something else while popover is active ..
   // allow to close on specific return value. only if open
@@ -1897,8 +1563,8 @@ function loadFlow() {
   fileInput.value.click();
 }
 
-async function handleFlowUpload(event) {
-  const files = event.target.files;
+async function handleFlowUpload(event: Event) {
+  const files = (event.target as HTMLInputElement).files!;
   console.log("Files loaded:", files.length);
   console.log(files[0]);
   // Do something with the uploaded files
@@ -1907,7 +1573,7 @@ async function handleFlowUpload(event) {
     const text = reader.result;
     //const df = new DataFrame(text, { delimiter: delimiter.value });
     //dataframe.value = df;
-    const design = JSON.parse(text);
+    const design = JSON.parse(text as string);
     console.log("design loaded:", design);
     const flow = await initFlow(design);
     if (flow == false) {
@@ -1956,14 +1622,14 @@ async function initFlow(design: any) {
     await cy.value.minZoom(FlowSpec.MINZOOM);
     await cy.value.maxZoom(FlowSpec.MAXZOOM);
   } catch (e) {
-    console.log("Setting flow failed:", e.message);
+    console.log("Setting flow failed:", (e as Error).message);
     return false;
   }
   try {
     await providers.init(design.data);
     console.log("Setting data OK");
   } catch (e) {
-    console.log("Setting data failed:", e.message);
+    console.log("Setting data failed:", (e as Error).message);
     return false;
   }
   const consentOk = await userStore.getConsent();
@@ -1973,7 +1639,7 @@ async function initFlow(design: any) {
       console.log("Node:", n.id, n.classname);
       // create the class instance
       try {
-        const instance = await nodeFactory(n.id, nodeTypes[n.classname]);
+        const instance: any = await nodeFactory(n.id, nodeTypeDefs[n.classname]);
         console.log("instance:", instance);
         if (instance.consent && !consentOk) {
           alert("Flow needs GDPR/DSGVO consent. Go to settings!");
@@ -2012,7 +1678,7 @@ async function initFlow(design: any) {
       } catch (e) {
         console.log(
           "Instance constructor failed:",
-          e.message,
+          (e as Error).message,
           n.id,
           n.classname
         );
@@ -2021,7 +1687,7 @@ async function initFlow(design: any) {
     }
     console.log("Nodes created: ", nodeList.value.length);
   } catch (e) {
-    console.log("Setting nodes failed:", e.message);
+    console.log("Setting nodes failed:", (e as Error).message);
     return false;
   }
   // finally trigger updates on root nodes
@@ -2038,17 +1704,6 @@ async function initFlow(design: any) {
   return true;
 }
 
-/*
-const loadFile = () => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const text = reader.result;
-      const df = new DataFrame(text, { delimiter: delimiter.value });
-      dataframe.value = df;
-    };
-    reader.readAsText(file.value);
-  };
-*/
 
 async function clearFlow() {
   console.log("Clear flow");
@@ -2062,7 +1717,7 @@ async function clearFlow() {
   console.log("also remove charts");
   for (const n of nodeList.value) {
     // remove listeners
-    n.signals.forEach((s) => n.msgOff(s.signal));
+    n.signals.forEach((s: { signal: string }) => n.msgOff(s.signal));
     // remove charts
     if (n.display) {
       emit("delViz", n.id);
@@ -2101,47 +1756,6 @@ async function screenShot() {
 const downUrl = ref();
 const downName = ref("")
 
-/*
-const downUrl = computed(() => {
-  console.log("Save flow");
-  if (nodeList.value.length == 0) {
-    return "/#";
-  }
-
-  const flow = cy.value.json();
-  //console.log("Flow",flow)
-  const nodes = [];
-  nodeList.value.forEach((n) => nodes.push(n.json()));
-  //console.log("Nodes",nodes)
-  const data = providers.json();
-  //console.log("Data:",data)
-  // https://stackoverflow.com/questions/72997146/how-to-push-data-to-local-json-file-on-button-click-using-javascript
-  try {
-    const contentType = "application/json";
-    const story = userStore.getStory();
-    console.log("Story:", story);
-    const flowData = JSON.stringify(
-      {
-        version: Version,
-        flow: flow,
-        nodes: nodes,
-        data: data,
-        next: nextNode.value,
-        story: story,
-      },
-      null,
-      2
-    );
-    const blob = new Blob([flowData], { type: contentType });
-    const url = window.URL.createObjectURL(blob);
-    console.log("downurl updated");
-    return url;
-  } catch (e) {
-    console.log("Failed: ", e.message);
-    return "/";
-  }
-});
-*/
 
 const urlComplete = ref(false);
 const flowLink = ref();
@@ -2209,37 +1823,11 @@ const generateFlowUrl = async () => {
     }
     // flowLink.value.click();
   } catch (e) {
-    console.log("Failed: ", e.message);
+    console.log("Failed: ", (e as Error).message);
     return "/";
   }
 };
 
-/*
-async function saveFlow() {
-  console.log("Save flow")
-  const flow = cy.value.json()
-  console.log("Flow",flow)
-  const nodes = []
-  nodeList.value.forEach(n => nodes.push(n.json()))
-  console.log("Nodes",nodes)
-  const data = providers.json()
-  console.log("Data:",data)
-  // https://stackoverflow.com/questions/72997146/how-to-push-data-to-local-json-file-on-button-click-using-javascript
-  try {
-    const contentType = 'application/json'
-    const flowData = JSON.stringify({flow:flow,nodes:nodes,data:data},null,2)
-    const blob = new Blob([flowData], { type: contentType })
-    const downUrl = window.URL.createObjectURL(blob)
-    console.log("downurl",downUrl)
-    return downUrl
-  } catch (e) {
-    console.log("Failed: ",e)
-    return "/"
-  }
-
-
-}
-*/
 
 // tooltips
 const tooltipsOpen = ref(false);
@@ -2255,11 +1843,11 @@ const toggleTooltips = () => {
 };
 
 // data upload
-const dataFileInput = ref(null); // button id
-const dataFileTarget = ref(null); // instance
+const dataFileInput = ref<any>(null); // button id
+const dataFileTarget = ref<any>(null); // instance
 
-async function handleDataUpload(event) {
-  const files = await event.target.files;
+async function handleDataUpload(event: Event) {
+  const files = await (event.target as HTMLInputElement).files;
   // call upload function
   await dataFileTarget.value.upload(files);
 }
@@ -2267,7 +1855,7 @@ async function handleDataUpload(event) {
 // data download
 const dataDownLoad = ref();
 
-async function downloadData(instance) {
+async function downloadData(instance: DcNode) {
   // find source node via port A. assume we are on display node
   // with single input
   const src = instance.signals;
@@ -2295,7 +1883,7 @@ async function downloadData(instance) {
           download: true,
         });
       } catch (e) {
-        alert("Sorry, download failed: " + e);
+        alert("Sorry, download failed: " + String(e));
         return;
       }
       break;
@@ -2315,7 +1903,7 @@ async function downloadData(instance) {
             flowLinkSm.value.click();
           }
         } catch (e) {
-          alert("Sorry, download failed: " + e);
+          alert("Sorry, download failed: " + String(e));
           return;
         }
       break;
@@ -2323,14 +1911,6 @@ async function downloadData(instance) {
       alert("Storagetype not implemented for download: " + meta.storagetype);
       return;
   }
-  /*
-  try {
-    await DcNode.dfd.toJSON(df, { fileName: "datencafe-" + String(instance.id) + ".json", download: true});
-
-  } catch (e) {
-    console.log("error2", e)
-  }
-  */
 }
 
 // download ifram stuff
@@ -2342,7 +1922,7 @@ const closeIframe = () => {
   showIframe.value = false;
   iframeUrl.value = "";
 };
-const openIframe = async (url) => {
+const openIframe = async (url: string) => {
   console.log("Toggle iframe, ", url);
   if (url == "") {
     showIframe.value = false;
@@ -2363,7 +1943,6 @@ const openSettings = () => {
 </script>
 
 <template>
-  <!-- upload button -->
   <div style="display: none !important">
     <input
       ref="dataFileInput"
@@ -2373,7 +1952,6 @@ const openSettings = () => {
     />
     <button>Upload File</button>
   </div>
-  <!-- download link -->
   <div style="display: none !important">
     <a
       ref="dataDownLoad"
@@ -2382,16 +1960,11 @@ const openSettings = () => {
       style="display: none"
     ></a>
   </div>
-  <!-- download iframe -->
   <div ref="wrapIframe" style="display: none !important">
     <div v-if="showIframe">
-      <!-- 
-      <iframe :src="iframeUrl" class="iframe"/>
-      -->
       <a :href="iframeUrl" download target="_blank" ref="linkIframe"></a>
     </div>
   </div>
-  <!-- regular start -->
   <div ref="flowWrap" class="wrap">
     <input
       ref="fileInput"
@@ -2402,120 +1975,110 @@ const openSettings = () => {
     <a
       ref="scrotDown"
       style="display: none"
-      :href="scrotData"
+      :href="scrotData ?? undefined"
       download="flow.png"
     ></a>
 
-    <ion-toolbar v-if="!smallScreen" class="toolbar">
-      <ion-buttons id="helpRef" class="ion-hide-sm-down question" slot="start">
-        <ion-button @click="toggleTooltips">
+    <div v-if="!smallScreen" class="toolbar">
+      <div id="helpRef" class="tb-actions start hide-sm-down question">
+        <va-button preset="secondary" aria-label="tooltips" @click="toggleTooltips">
           <font-awesome-icon
             :icon="['fas', 'question']"
             size="2x"
             class="toolbtn"
-          ></font-awesome-icon>
-        </ion-button>
-      </ion-buttons>
-      <ion-buttons class="ion-hide-sm-down question" slot="start">
-        <ion-button id="settingsRef" @click="openSettingsPop">
-          <font-awesome-icon
-            :icon="['fas', 'gear']"
-            size="2x"
-            class="toolbtn"
-          ></font-awesome-icon>
-        </ion-button>
-      </ion-buttons>
+          />
+        </va-button>
+      </div>
+      <div class="tb-actions start hide-sm-down question">
+        <va-dropdown
+          v-model="settingsOpen"
+          :trigger="'none'"
+          placement="bottom-start"
+          :close-on-content-click="false"
+          @close="settingsClosed"
+        >
+          <template #anchor>
+            <va-button id="settingsRef" preset="secondary" aria-label="settings" @click="openSettingsPop">
+              <font-awesome-icon
+                :icon="['fas', 'gear']"
+                size="2x"
+                class="toolbtn"
+              />
+            </va-button>
+          </template>
+          <div class="pop-panel">
+            <SettingsPopover signal="popUp" @dismiss="handleSettingsDismiss($event)" />
+          </div>
+        </va-dropdown>
+      </div>
 
-      <!-- 
-        <ion-buttons slot="start">
-        <ion-button id="fitRef" @click="openSketchPop">
+      <div class="tb-actions start">
+        <va-button preset="secondary" aria-label="zoom fit" @click="zoomFit">
           <font-awesome-icon
             :icon="['fas', 'expand']"
             size="2x"
             class="toolbtn"
-          ></font-awesome-icon>
-        </ion-button>
-      </ion-buttons>
-      -->
-      <!-- 
-      <ion-buttons slot="start">
-        <ion-button id="fitRef" @click="openCamPop">
-          <font-awesome-icon
-            :icon="['fas', 'expand']"
-            size="2x"
-            class="toolbtn"
-          ></font-awesome-icon>
-        </ion-button>
-      </ion-buttons>
+          />
+        </va-button>
+      </div>
 
-      -->
-
-      <ion-buttons slot="start">
-        <ion-button id="fitRef" @click="zoomFit">
-          <font-awesome-icon
-            :icon="['fas', 'expand']"
-            size="2x"
-            class="toolbtn"
-          ></font-awesome-icon>
-        </ion-button>
-      </ion-buttons>
-
-      <ion-buttons slot="start">
-        <ion-button id="storyRef" @click="openStoryPop">
-          <font-awesome-icon
-            :icon="['fas', 'pen-to-square']"
-            size="2x"
-            class="toolbtn"
-          ></font-awesome-icon>
-        </ion-button>
-      </ion-buttons>
-      <ion-buttons slot="start">
-        <ion-button id="pdfRef" :disabled="false" @click="htmlDocs">
+      <div class="tb-actions start">
+        <va-dropdown
+          v-model="storyOpen"
+          :trigger="'none'"
+          placement="bottom-start"
+          :close-on-content-click="false"
+          @close="storyClosed"
+        >
+          <template #anchor>
+            <va-button id="storyRef" preset="secondary" aria-label="story" @click="openStoryPop">
+              <font-awesome-icon
+                :icon="['fas', 'pen-to-square']"
+                size="2x"
+                class="toolbtn"
+              />
+            </va-button>
+          </template>
+          <div class="pop-panel">
+            <StoryPop signal="popUp" @dismiss="handleStoryDismiss($event)" />
+          </div>
+        </va-dropdown>
+      </div>
+      <div class="tb-actions start">
+        <va-button preset="secondary" aria-label="pdf" :disabled="false" @click="htmlDocs">
           <font-awesome-icon
             :icon="['fas', 'file-pdf']"
             size="2x"
             class="toolbtn"
-          ></font-awesome-icon>
-        </ion-button>
-      </ion-buttons>
-      <ion-buttons slot="start">
-        <ion-button
-          id="captureRef"
-          :disabled="nodeList.length == 0"
-          @click="screenShot"
-        >
+          />
+        </va-button>
+      </div>
+      <div class="tb-actions start">
+        <va-button preset="secondary" aria-label="screenshot" :disabled="nodeList.length == 0" @click="screenShot">
           <font-awesome-icon
             :icon="['fas', 'image']"
             size="2x"
             class="toolbtn"
-          ></font-awesome-icon>
-        </ion-button>
-      </ion-buttons>
-      <ion-buttons slot="end">
-        <ion-button
-          id="trashRef"
-          :disabled="nodeList.length == 0"
-          @click="clearFlow"
-        >
+          />
+        </va-button>
+      </div>
+      <div class="tb-actions end">
+        <va-button preset="secondary" aria-label="clear flow" :disabled="nodeList.length == 0" @click="clearFlow">
           <font-awesome-icon
             :icon="['fas', 'trash-can']"
             size="2x"
             class="toolbtn"
-          ></font-awesome-icon>
-        </ion-button>
-      </ion-buttons>
-      <ion-buttons slot="end">
-        <ion-button
-          id="downRef"
-          :disabled="nodeList.length == 0"
-          @click="generateFlowUrl"
-        >
+          />
+        </va-button>
+      </div>
+      <div class="tb-actions end">
+        <va-button preset="secondary" aria-label="download flow" :disabled="nodeList.length == 0" @click="generateFlowUrl">
           <font-awesome-icon
             :icon="['fas', 'download']"
             size="2x"
             class="toolbtn"
-          ></font-awesome-icon>
-        </ion-button>
+          />
+        </va-button>
         <a
           style="display: none !important"
           id="downRefLg"
@@ -2524,122 +2087,129 @@ const openSettings = () => {
           :href="downUrl"
         >
         </a>
-      </ion-buttons>
-      <ion-buttons slot="end">
-        <ion-button
-          id="upRef"
-          :disabled="nodeList.length > 0"
-          @click="loadFlow"
-        >
+      </div>
+      <div class="tb-actions end">
+        <va-button preset="secondary" aria-label="upload flow" :disabled="nodeList.length > 0" @click="loadFlow">
           <font-awesome-icon
             :icon="['fas', 'upload']"
             size="2x"
             class="toolbtn"
-          ></font-awesome-icon>
-        </ion-button>
-      </ion-buttons>
-      <ion-buttons slot="end">
-        <ion-button id="newRef" @click="newNode">
+          />
+        </va-button>
+      </div>
+      <div class="tb-actions end">
+        <va-button preset="secondary" aria-label="new node" @click="newNode">
           <font-awesome-icon
             :icon="['fas', 'wand-magic-sparkles']"
             size="2x"
             class="toolbtn"
-          ></font-awesome-icon>
-        </ion-button>
-        <!-- 
-          <NodeSel msg="Select Input" signal="nodeSelection" />
-          -->
-      </ion-buttons>
-    </ion-toolbar>
-    <ion-toolbar color="#fff" v-if="smallScreen" class="toolbar-sm">
-      <ion-buttons slot="start" class="question_sm">
-        <ion-button id="helpRef" @click="toggleTooltips">
+          />
+        </va-button>
+      </div>
+    </div>
+    <div v-if="smallScreen" class="toolbar-sm">
+      <div class="tb-actions start question_sm">
+        <va-button id="helpRef" preset="secondary" aria-label="tooltips" @click="toggleTooltips">
           <font-awesome-icon
             :icon="['fas', 'question']"
             size="xs"
             class="toolbtn"
-          ></font-awesome-icon>
-        </ion-button>
-      </ion-buttons>
+          />
+        </va-button>
+      </div>
 
-      <ion-buttons slot="start">
-        <ion-button id="settingsRef" @click="openSettingsPop">
-          <font-awesome-icon
-            :icon="['fas', 'gear']"
-            size="xs"
-            class="toolbtn"
-          ></font-awesome-icon>
-        </ion-button>
-      </ion-buttons>
+      <div class="tb-actions start">
+        <va-dropdown
+          v-model="settingsOpen"
+          :trigger="'none'"
+          placement="bottom-start"
+          :close-on-content-click="false"
+          @close="settingsClosed"
+        >
+          <template #anchor>
+            <va-button id="settingsRef" preset="secondary" aria-label="settings" @click="openSettingsPop">
+              <font-awesome-icon
+                :icon="['fas', 'gear']"
+                size="xs"
+                class="toolbtn"
+              />
+            </va-button>
+          </template>
+          <div class="pop-panel">
+            <SettingsPopover signal="popUp" @dismiss="handleSettingsDismiss($event)" />
+          </div>
+        </va-dropdown>
+      </div>
 
-      <ion-buttons slot="start">
-        <ion-button id="fitRef" @click="zoomFit">
+      <div class="tb-actions start">
+        <va-button preset="secondary" aria-label="zoom fit" @click="zoomFit">
           <font-awesome-icon
             :icon="['fas', 'expand']"
             size="xs"
             class="toolbtn"
-          ></font-awesome-icon>
-        </ion-button>
-      </ion-buttons>
+          />
+        </va-button>
+      </div>
 
-      <ion-buttons slot="start">
-        <ion-button id="storyRef" @click="openStoryPop">
-          <font-awesome-icon
-            :icon="['fas', 'pen-to-square']"
-            size="xs"
-            class="toolbtn"
-          ></font-awesome-icon>
-        </ion-button>
-      </ion-buttons>
+      <div class="tb-actions start">
+        <va-dropdown
+          v-model="storyOpen"
+          :trigger="'none'"
+          placement="bottom-start"
+          :close-on-content-click="false"
+          @close="storyClosed"
+        >
+          <template #anchor>
+            <va-button id="storyRef" preset="secondary" aria-label="story" @click="openStoryPop">
+              <font-awesome-icon
+                :icon="['fas', 'pen-to-square']"
+                size="xs"
+                class="toolbtn"
+              />
+            </va-button>
+          </template>
+          <div class="pop-panel">
+            <StoryPop signal="popUp" @dismiss="handleStoryDismiss($event)" />
+          </div>
+        </va-dropdown>
+      </div>
 
-      <ion-buttons slot="start">
-        <ion-button id="pdfRef" :disabled="false" @click="htmlDocs">
+      <div class="tb-actions start">
+        <va-button preset="secondary" aria-label="pdf" :disabled="false" @click="htmlDocs">
           <font-awesome-icon
             :icon="['fas', 'file-pdf']"
             size="xs"
             class="toolbtn"
-          ></font-awesome-icon>
-        </ion-button>
-      </ion-buttons>
+          />
+        </va-button>
+      </div>
 
-      <ion-buttons slot="start">
-        <ion-button
-          id="captureRef"
-          :disabled="nodeList.length == 0"
-          @click="screenShot"
-        >
+      <div class="tb-actions start">
+        <va-button preset="secondary" aria-label="screenshot" :disabled="nodeList.length == 0" @click="screenShot">
           <font-awesome-icon
             :icon="['fas', 'image']"
             size="xs"
             class="toolbtn"
-          ></font-awesome-icon>
-        </ion-button>
-      </ion-buttons>
-      <ion-buttons slot="end">
-        <ion-button
-          id="trashRef"
-          :disabled="nodeList.length == 0"
-          @click="clearFlow"
-        >
+          />
+        </va-button>
+      </div>
+      <div class="tb-actions end">
+        <va-button preset="secondary" aria-label="clear flow" :disabled="nodeList.length == 0" @click="clearFlow">
           <font-awesome-icon
             :icon="['fas', 'trash-can']"
             size="xs"
             class="toolbtn"
-          ></font-awesome-icon>
-        </ion-button>
-      </ion-buttons>
-      <ion-buttons slot="end">
-        <ion-button
-          id="downRef"
-          :disabled="nodeList.length == 0"
-          @click="generateFlowUrl"
-        >
+          />
+        </va-button>
+      </div>
+      <div class="tb-actions end">
+        <va-button preset="secondary" aria-label="download flow" :disabled="nodeList.length == 0" @click="generateFlowUrl">
           <font-awesome-icon
             :icon="['fas', 'download']"
             size="xs"
             class="toolbtn"
-          ></font-awesome-icon>
-        </ion-button>
+          />
+        </va-button>
         <a
           style="display: none !important"
           id="downRefSm"
@@ -2648,228 +2218,260 @@ const openSettings = () => {
           :href="downUrl"
         >
         </a>
-      </ion-buttons>
-      <ion-buttons slot="end">
-        <ion-button
-          id="upRef"
-          :disabled="nodeList.length > 0"
-          @click="loadFlow"
-        >
+      </div>
+      <div class="tb-actions end">
+        <va-button preset="secondary" aria-label="upload flow" :disabled="nodeList.length > 0" @click="loadFlow">
           <font-awesome-icon
             :icon="['fas', 'upload']"
             size="xs"
             class="toolbtn"
-          ></font-awesome-icon>
-        </ion-button>
-      </ion-buttons>
-      <ion-buttons slot="end">
-        <ion-button id="newRef" @click="newNode">
+          />
+        </va-button>
+      </div>
+      <div class="tb-actions end">
+        <va-button preset="secondary" aria-label="new node" @click="newNode">
           <font-awesome-icon
             :icon="['fas', 'wand-magic-sparkles']"
             size="xs"
             class="toolbtn"
-          ></font-awesome-icon>
-        </ion-button>
-        <!-- 
-          <NodeSel msg="Select Input" signal="nodeSelection" />
-          -->
-      </ion-buttons>
-    </ion-toolbar>
-
-    <!-- 
-      <div ref="ctl" class="ctl">
-        <ion-button @click='ctlClick'>Clk</ion-button>
-        <ion-button @click="openPopover">Click Me</ion-button>
+          />
+        </va-button>
       </div>
-      -->
-    <!-- this is where the flow will be installed -->
+    </div>
+
     <div class="flow" ref="theFlow"></div>
+    <span class="flow-anchor" aria-hidden="true"></span>
   </div>
 
-  <!-- tooltips -->
-  <!-- 
-        <ion-popover trigger="helpRef" trigger-action="hover" show-backdrop="false" size="auto" side="bottom" alignment="start">
-                <ion-content class="ion-padding">{{ $t("flow.tooltip.help") }}</ion-content>
-        </ion-popover>
+  <va-dropdown
+    v-model="tooltipsOpen"
+    :trigger="'none'"
+    placement="bottom-start"
+    :close-on-click-outside="false"
+    anchor-selector="#settingsRef"
+  >
+    <div class="pop-tip">{{ $t("flow.tooltip.settings") }}</div>
+  </va-dropdown>
+  <va-dropdown
+    v-model="tooltipsOpen"
+    :trigger="'none'"
+    placement="bottom-start"
+    :close-on-click-outside="false"
+    anchor-selector="#fitRef"
+  >
+    <div class="pop-tip">{{ $t("flow.tooltip.fit") }}</div>
+  </va-dropdown>
+  <va-dropdown
+    v-model="tooltipsOpen"
+    :trigger="'none'"
+    placement="bottom-start"
+    :close-on-click-outside="false"
+    anchor-selector="#storyRef"
+  >
+    <div class="pop-tip">{{ $t("flow.tooltip.story") }}</div>
+  </va-dropdown>
+  <va-dropdown
+    v-model="tooltipsOpen"
+    :trigger="'none'"
+    placement="bottom-start"
+    :close-on-click-outside="false"
+    anchor-selector="#pdfRef"
+  >
+    <div class="pop-tip">{{ $t("flow.tooltip.pdf") }}</div>
+  </va-dropdown>
+  <va-dropdown
+    v-model="tooltipsOpen"
+    :trigger="'none'"
+    placement="bottom-start"
+    :close-on-click-outside="false"
+    anchor-selector="#captureRef"
+  >
+    <div class="pop-tip">{{ $t("flow.tooltip.capture") }}</div>
+  </va-dropdown>
+  <va-dropdown
+    v-model="tooltipsOpen"
+    :trigger="'none'"
+    placement="bottom-start"
+    :close-on-click-outside="false"
+    anchor-selector="#trashRef"
+  >
+    <div class="pop-tip">{{ $t("flow.tooltip.trash") }}</div>
+  </va-dropdown>
+  <va-dropdown
+    v-model="tooltipsOpen"
+    :trigger="'none'"
+    placement="bottom-start"
+    :close-on-click-outside="false"
+    anchor-selector="#downRef"
+  >
+    <div class="pop-tip">{{ $t("flow.tooltip.down") }}</div>
+  </va-dropdown>
+  <va-dropdown
+    v-model="tooltipsOpen"
+    :trigger="'none'"
+    placement="bottom-start"
+    :close-on-click-outside="false"
+    anchor-selector="#upRef"
+  >
+    <div class="pop-tip">{{ $t("flow.tooltip.up") }}</div>
+  </va-dropdown>
+  <va-dropdown
+    v-model="tooltipsOpen"
+    :trigger="'none'"
+    placement="bottom-start"
+    :close-on-click-outside="false"
+    anchor-selector="#newRef"
+  >
+    <div class="pop-tip">{{ $t("flow.tooltip.new") }}</div>
+  </va-dropdown>
 
-        -->
-
-  <ion-popover
-    cssClass="my-custom-popover-class pop1 popLeft"
-    :isOpen="tooltipsOpen"
-    trigger="settingsRef"
-    trigger-action="context-menu"
-    show-backdrop="false"
-    size="auto"
-    side="bottom"
-    alignment="start"
+  <va-dropdown
+    v-model="sketchOpen"
+    :trigger="'none'"
+    placement="bottom-start"
+    :close-on-content-click="false"
+    anchor-selector=".flow-anchor"
+    @close="sketchClosed"
   >
-    <ion-content class="ion-padding">{{
-      $t("flow.tooltip.settings")
-    }}</ion-content>
-  </ion-popover>
-  <ion-popover
-    cssClass="my-custom-popover-class pop2 popLeft"
-    :isOpen="tooltipsOpen"
-    trigger="fitRef"
-    trigger-action="context-menu"
-    show-backdrop="false"
-    size="auto"
-    side="bottom"
-    alignment="start"
+    <div class="pop-panel">
+      <SketchPop signal="popUp" @dismiss="handleSketchDismiss($event)" />
+    </div>
+  </va-dropdown>
+  <va-dropdown
+    v-model="camOpen"
+    :trigger="'none'"
+    placement="bottom-start"
+    :close-on-content-click="false"
+    anchor-selector=".flow-anchor"
+    @close="camClosed"
   >
-    <ion-content class="ion-padding">{{ $t("flow.tooltip.fit") }}</ion-content>
-  </ion-popover>
-  <ion-popover
-    cssClass="my-custom-popover-class pop3 popLeft"
-    :isOpen="tooltipsOpen"
-    trigger="storyRef"
-    trigger-action="context-menu"
-    show-backdrop="false"
-    size="auto"
-    side="bottom"
-    alignment="start"
+    <div class="pop-panel">
+      <CamPop signal="popUp" @dismiss="handleCamDismiss($event)" />
+    </div>
+  </va-dropdown>
+  <va-dropdown
+    v-model="cfgValueOpen"
+    :trigger="'none'"
+    placement="bottom-start"
+    :close-on-content-click="false"
+    anchor-selector=".flow-anchor"
+    @close="cfgValueClosed"
   >
-    <ion-content class="ion-padding">{{
-      $t("flow.tooltip.story")
-    }}</ion-content>
-  </ion-popover>
-
-  <ion-popover
-    cssClass="my-custom-popover-class pop4 popLeft"
-    :isOpen="tooltipsOpen"
-    trigger="pdfRef"
-    trigger-action="context-menu"
-    show-backdrop="false"
-    size="auto"
-    side="bottom"
-    alignment="start"
+    <div class="pop-panel">
+      <CfgValuePop signal="popUp" :options="cfgValueOptions" />
+    </div>
+  </va-dropdown>
+  <va-dropdown
+    v-model="cfgSelectOpen"
+    :trigger="'none'"
+    placement="bottom-start"
+    :close-on-content-click="false"
+    anchor-selector=".flow-anchor"
+    @close="cfgSelectClosed"
   >
-    <ion-content class="ion-padding">{{ $t("flow.tooltip.pdf") }}</ion-content>
-  </ion-popover>
-  <ion-popover
-    cssClass="my-custom-popover-class pop5 popLeft"
-    :isOpen="tooltipsOpen"
-    trigger="captureRef"
-    trigger-action="context-menu"
-    show-backdrop="false"
-    size="auto"
-    side="bottom"
-    alignment="start"
+    <div class="pop-panel">
+      <CfgSelectPop signal="popUp" :options="cfgSelectOptions" />
+    </div>
+  </va-dropdown>
+  <va-dropdown
+    v-model="cfgMixedOpen"
+    :trigger="'none'"
+    placement="bottom-start"
+    :close-on-content-click="false"
+    anchor-selector=".flow-anchor"
+    @close="cfgMixedClosed"
   >
-    <ion-content class="ion-padding">{{
-      $t("flow.tooltip.capture")
-    }}</ion-content>
-  </ion-popover>
-  <ion-popover
-    cssClass="my-custom-popover-class pop1"
-    :isOpen="tooltipsOpen"
-    trigger="trashRef"
-    trigger-action="context-menu"
-    show-backdrop="false"
-    size="auto"
-    side="bottom"
-    alignment="start"
+    <div class="pop-panel">
+      <CfgMixedPop signal="popUp" :options="cfgMixedOptions" />
+    </div>
+  </va-dropdown>
+  <va-dropdown
+    v-model="ctxOpen"
+    :trigger="'none'"
+    placement="bottom-start"
+    :close-on-content-click="false"
+    anchor-selector=".flow-anchor"
+    @close="ctxClosed"
   >
-    <ion-content class="ion-padding">{{
-      $t("flow.tooltip.trash")
-    }}</ion-content>
-  </ion-popover>
-  <ion-popover
-    cssClass="my-custom-popover-class pop2"
-    :isOpen="tooltipsOpen"
-    trigger="downRef"
-    trigger-action="context-menu"
-    show-backdrop="false"
-    size="auto"
-    side="bottom"
-    alignment="start"
+    <div class="pop-panel">
+      <CtxPopover signal="popUp" :options="ctxChoices" />
+    </div>
+  </va-dropdown>
+  <va-dropdown
+    v-model="inputselOpen"
+    :trigger="'none'"
+    placement="bottom-start"
+    :close-on-content-click="false"
+    anchor-selector=".flow-anchor"
+    @close="inputselClosed"
   >
-    <ion-content class="ion-padding">{{ $t("flow.tooltip.down") }}</ion-content>
-  </ion-popover>
-  <ion-popover
-    cssClass="my-custom-popover-class pop3"
-    :isOpen="tooltipsOpen"
-    trigger="upRef"
-    trigger-action="context-menu"
-    show-backdrop="false"
-    size="auto"
-    side="bottom"
-    alignment="start"
+    <div class="pop-panel">
+      <InputselPopover msg="Select Input" signal="popUp" :ports="inputselPorts" />
+    </div>
+  </va-dropdown>
+  <va-dropdown
+    v-model="nodeOpen"
+    :trigger="'none'"
+    placement="bottom-start"
+    :close-on-content-click="false"
+    anchor-selector="#newRef"
+    @close="nodeClosed"
   >
-    <ion-content class="ion-padding">{{ $t("flow.tooltip.up") }}</ion-content>
-  </ion-popover>
-  <ion-popover
-    cssClass="my-custom-popover-class pop4"
-    :isOpen="tooltipsOpen"
-    @didDismiss="closeTooltips"
-    trigger="newRef"
-    trigger-action="context-menu"
-    show-backdrop="false"
-    size="auto"
-    side="bottom"
-    alignment="start"
+    <div class="pop-panel">
+      <NodesPopover msg="Select Input" signal="popUp" @dismiss="handleNodeDismiss($event)" />
+    </div>
+  </va-dropdown>
+  <va-dropdown
+    v-model="importOpen"
+    :trigger="'none'"
+    placement="bottom-start"
+    :close-on-content-click="false"
+    :close-on-click-outside="false"
+    anchor-selector=".flow-anchor"
+    @close="importClosed"
   >
-    <ion-content class="ion-padding">{{ $t("flow.tooltip.new") }}</ion-content>
-  </ion-popover>
+    <div class="pop-panel">
+      <ImportPopover msg="Select Option" :dt="importDt" @dismiss="handleImportDismiss($event)" />
+    </div>
+  </va-dropdown>
 </template>
 
 <style scoped>
-/* tooltip styling via custom class */
-.my-custom-popover-class {
-  --offset-y: 1px;
-  --offset-x: -10px;
+.pop-panel {
+  background-color: var(--dc-bg);
+  border: 1px solid var(--dc-border);
+  border-radius: 0.25rem;
+  padding: 0.25rem;
+  box-shadow: 0 0.25rem 0.5rem rgba(0, 0, 0, 0.12);
 }
 
-.my-custom-popover-class.pop1 {
-  --offset-y: 10px;
-}
-
-.my-custom-popover-class.pop2 {
-  --offset-y: 80px;
-}
-
-.my-custom-popover-class.pop3 {
-  --offset-y: 150px;
-}
-
-.my-custom-popover-class.pop4 {
-  --offset-y: 220px;
-}
-
-.my-custom-popover-class.pop5 {
-  --offset-y: 290px;
-}
-
-.popLeft {
-  --offset-x: -60px;
-}
-
-.my-custom-popover-class ion-content {
-  --background: --var(--ion-color-light);
-  --border-radius: 8px;
+.pop-tip {
+  background-color: var(--dc-bg-alt);
+  border-radius: 8px;
   line-height: 1rem;
   overflow: clip;
+  padding: 1rem;
 }
 
 .wrap {
   position: relative;
-  /* dark mode not working yet, set light BG */
-  background-color: --var(--ion-color-light);
+  background-color: var(--dc-bg-alt);
   height: 100%;
 }
 
 .toolbar {
-  background: var(--ion-color-light);
+  background: var(--dc-bg-alt);
   position: absolute;
   top: 0;
   left: 0;
   z-index: 10;
   max-width: 34rem;
-  border: 3px solid var(--ion-color-dark-shade);
+  border: 3px solid var(--dc-border);
+  display: flex;
+  align-items: center;
 }
 
-ion-toolbar.toolbar-sm {
+.toolbar-sm {
   background: #fff;
   color: #000;
   position: absolute;
@@ -2878,41 +2480,42 @@ ion-toolbar.toolbar-sm {
   z-index: 10;
   max-width: 22rem;
   border: 3px solid #000;
+  display: flex;
+  align-items: center;
 }
 .toolbar-sm > div {
   background: #fff;
 }
 
-/* no mode adaptation with index toggling ...
-.toolbar-sm {
-  background: var(--ion-color-light);
-  position: absolute;
-  top: 0;
-  left: 0;
-  z-index: 10;
-  max-width: 22rem;
-  border: 3px solid var(--ion-color-dark-shade);
+.tb-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
 }
-*/
+
+.tb-actions.start {
+  margin-right: 0.25rem;
+}
+
+.tb-actions.end {
+  margin-left: auto;
+}
+
+.flow-anchor {
+  position: absolute;
+  left: 50%;
+  top: 45%;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+
 .question {
   margin-right: 1rem;
 }
 
 .question_sm {
   margin-right: .2rem;
-}
-
-.ctl {
-  position: absolute;
-  top: 0;
-  left: 500px;
-  z-index: 10;
-  width: 50px;
-  height: 50px;
-  background: #cc0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
 }
 
 .flow {
@@ -2938,7 +2541,6 @@ ion-toolbar.toolbar-sm {
 </style>
 
 <style>
-/* global styling */
 
 .t1 {
   display: none;
@@ -2961,22 +2563,4 @@ ion-toolbar.toolbar-sm {
 </style>
 
 <style>
-/*
-  .doclogo {
-    text-align:center;
-    width:50%;
-    margin-left:auto;
-    margin-right:auto;
-  }
-  .docimg {
-    width:90%;
-    margin-left:auto;
-    margin-right:auto;
-  }
-  @media print {
-    .docimg {
-      page-break-after:always;
-    } 
-  }
-*/
 </style>

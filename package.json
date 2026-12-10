@@ -30,6 +30,7 @@
     "cytoscape": "^3.30.3",
     "cytoscape-edgehandles": "^4.0.1",
     "danfojs": "^1.2.0",
+    "html2canvas": "1.4.1",
     "jose": "^4.14.1",
     "marked": "^4.3.0",
     "mitt": "^3.0.1",
@@ -47,6 +48,9 @@
     "xlsx": "file:vendor/xlsx-0.19.3.tgz"
   },
   "devDependencies": {
+    "@capacitor/android": "8.6.3",
+    "@capacitor/cli": "8.6.3",
+    "@capacitor/ios": "8.6.3",
     "@types/chroma-js": "^2.4.0",
     "@types/leaflet": "^1.9.1",
     "@types/moment-timezone": "^0.5.30",

@@ -1,30 +1,13 @@
 <template>
-  <ion-page>
-    <ion-button class="noprint" @click="back">Back</ion-button>
-    <ion-button class="noprint" :disabled="noprint" @click="printFunc">Print</ion-button>
+  <div class="print-page">
+    <va-button class="noprint" @click="back">Back</va-button>
+    <va-button class="noprint" :disabled="noprint" @click="printFunc">Print</va-button>
 
     <main v-html="parms.content" class="content"></main>
-  </ion-page>
+  </div>
 </template>
 
 <script setup lang="ts">
-import {
-  IonButton,
-  IonContent,
-  IonHeader,
-  IonButtons,
-  IonMenuButton,
-  IonPage,
-  IonTitle,
-  IonToolbar,
-} from "@ionic/vue";
-import {
-  IonCard,
-  IonCardHeader,
-  IonCardTitle,
-  IonCardSubtitle,
-  IonCardContent,
-} from "@ionic/vue";
 import { ref, computed, watch, onMounted, onActivated } from "vue";
 // delay timer
 import { DelayTimer } from "@/services/DelayTimer";
@@ -38,7 +21,7 @@ const printStore = PrintStore();
 const noprint = ref(true)
 
 onMounted(() => {
-  if (print) 
+  if (typeof window.print === "function")
     noprint.value = false
 })
 
@@ -78,16 +61,14 @@ h2 {
   page-break-before: always;
 }
 
-.ion-page, .ion-page.dark {
+.print-page {
   overflow: auto;
   display: block;
   color:#000;
     background:#fff;
-    --ion-background-color: #fff;
-    --ion-background-color-rgb: 255,255,255;
-    --ion-text-color: #000;
-    --ion-text-color-rgb: 0,0,0;
-    --ion-border-color: #ccc;
+  --dc-bg: #fff;
+  --dc-text: #000;
+  --dc-border: #ccc;
 }
 
 .doclogo {
@@ -105,36 +86,6 @@ h2 {
 
 <style>
 @media print {
-  /*
-
-img {
-  margin-left: auto;
-  margin: ;
-  margin-right: auto;
-  display: block;
-  width: 80%;
-  border-radius: 30px;
-}
-
-.content  {
-  width: 100%;
-  position: relative;
-  display: block;
-}
-
-
-h2 {
-  text-align: center;
-  padding-bottom: 1rem;
-}
-
-.content  > p
-  padding: 4rem;
-  text-justify: inter-word;
-}
-
-  */
-
   .noprint {
     display: none;
   }
@@ -147,11 +98,9 @@ h2 {
   body.dark {
     color:#000;
     background:#fff;
-    --ion-background-color: #fff;
-    --ion-background-color-rgb: 255,255,255;
-    --ion-text-color: #000;
-    --ion-text-color-rgb: 0,0,0;
-    --ion-border-color: #ccc;
+    --dc-bg: #fff;
+    --dc-text: #000;
+    --dc-border: #ccc;
   }
 
 
@@ -196,7 +145,7 @@ h2 {
     page-break-inside: avoid;
   }
 
-  .ion-page {
+  .print-page {
     overflow: auto !important;
     display: block !important;
     left: unset !important;
@@ -218,17 +167,6 @@ h2 {
     width: 70%;
     border-radius: 30px;
     page-break-inside: avoid;
-  }
-
-  ion-router-outlet {
-    position: static;
-    contain: unset;
-    overflow: scroll;
-  }
-  :host {
-    position: static;
-    contain: unset;
-    overflow: scroll;
   }
 }
 </style>

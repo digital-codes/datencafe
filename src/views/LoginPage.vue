@@ -1,71 +1,59 @@
 <template>
-  <ion-page>
-    <ion-header :translucent="true" class="hdr"></ion-header>
-
-    <ion-content :fullscreen="true">
-
-        <div id="container">
-          <div v-if="prerelease">
-          <span class="prerelease">{{ $t("prerelease") }}</span>
-        </div>
-        <!-- use en as default to get length of storylist -->
-        <ion-card color="light" >
-          <article>
-          <ion-card-header>
-            <ion-card-title>{{ $t("login.titel") }}</ion-card-title>
-            <ion-card-subtitle>
-              {{ $t("login.register") }} 
-            </ion-card-subtitle>
-          </ion-card-header>
-
-          <ion-card-content>
-
-          <div class="ion-padding">
-            <form @submit.prevent="submitForm">
-
-              <ion-item>
-                <ion-label position="floating">{{ $t("login.email") }}</ion-label>
-                <ion-input v-model="form.username" type="email"></ion-input>
-              </ion-item>
-
-              <ion-item>
-                <ion-label position="floating">{{ $t("login.pwd") }}</ion-label>
-                <ion-input v-model="form.password" type="password"></ion-input>
-              </ion-item>
-
-              <ion-button type="submit" expand="block">{{ $t("login.submit") }}</ion-button>
-            </form>
-          </div>
-          <p v-if="loggedIn" class="loginGood">{{ $t("login.good") }}</p>
-          <p v-if="loginFailed" class="loginBad">{{ $t("login.bad") }}</p>
-          <!-- 
-          <p v-if="checkLogin" class="loginGood">{{ $t("login.good") }}</p>
-          <p v-else class="loginBad">{{ $t("login.bad") }}</p>
-
-          -->          
-          <!-- 
-          <p v-if="loginGood" class="loginGood">{{ $t("login.good") }}</p>
-          <p v-if="loginBad" class="loginBad">{{ $t("login.bad") }}</p>
-          --> 
-          </ion-card-content>
-        </article>
-        </ion-card>
+  <div class="login-page">
+    <div id="container">
+      <div v-if="prerelease">
+        <span class="prerelease">{{ $t("prerelease") }}</span>
       </div>
+      <!-- use en as default to get length of storylist -->
+      <va-card class="light-card">
+        <article>
+          <va-card-title>{{ $t("login.titel") }}</va-card-title>
+          <div class="card-subtitle">
+            {{ $t("login.register") }}
+          </div>
+          <va-card-content>
+            <div class="dc-pad">
+              <form @submit.prevent="submitForm">
+                <va-input
+                  v-model="form.username"
+                  type="email"
+                  class="field"
+                  :label="$t('login.email')"
+                />
+                <va-input
+                  v-model="form.password"
+                  type="password"
+                  class="field"
+                  :label="$t('login.pwd')"
+                />
+                <va-button type="submit" class="submit-btn">
+                  {{ $t("login.submit") }}
+                </va-button>
+              </form>
+            </div>
+            <p v-if="loggedIn" class="loginGood">{{ $t("login.good") }}</p>
+            <p v-if="loginFailed" class="loginBad">{{ $t("login.bad") }}</p>
+            <!--
+            <p v-if="checkLogin" class="loginGood">{{ $t("login.good") }}</p>
+            <p v-else class="loginBad">{{ $t("login.bad") }}</p>
 
-    </ion-content>
-  </ion-page>
+            -->
+            <!--
+            <p v-if="loginGood" class="loginGood">{{ $t("login.good") }}</p>
+            <p v-if="loginBad" class="loginBad">{{ $t("login.bad") }}</p>
+            -->
+          </va-card-content>
+        </article>
+      </va-card>
+    </div>
+  </div>
 </template>
 
 <script setup lang="ts">
 
-import { IonButton, IonContent, IonHeader, IonButtons, IonMenuButton, IonPage, IonTitle, IonToolbar } from '@ionic/vue';
-import { IonCard, IonCardHeader, IonCardTitle, IonCardSubtitle, IonCardContent } from '@ionic/vue'
-import { IonInput, IonItem, IonLabel, IonTextarea } from '@ionic/vue';
-import TitleBar from "@/components/TitleBar.vue"
-import { ref, onMounted } from 'vue';
+import { ref, onMounted, inject } from 'vue';
 
-import { inject } from "vue"
-const prerelease = inject("prerelease")
+const prerelease = inject<boolean>("prerelease")
 
 
 // user store
@@ -116,7 +104,7 @@ const submitForm = async () => {
         loginFailed.value = true
         throw (new Error("Request failed: " + String(rsp.status)))
       }
-    } catch (e) {
+    } catch (e: any) {
       console.log("Error: ",e.message)
       loggedIn.value = false
       // no change to loggedIn yet
@@ -159,25 +147,15 @@ const submitForm = async () => {
 
 <style scoped>
 
-ion-header {
-  height: 96px;
-  z-index: -10;
-
+.login-page {
+  margin: 10px;
 }
 
 #container {
   text-align: center;
-  margin:10px;
   margin-left: auto;
   margin-right: auto;
   max-width: 996px;
-  /*
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 50%;
-  transform: translateY(-50%);
-  */
 }
 
 #container strong {
@@ -196,14 +174,36 @@ ion-header {
   text-decoration: none;
 }
 
+.light-card {
+  background-color: var(--dc-bg-alt);
+}
+
+.card-subtitle {
+  padding: 0 1.25rem;
+  color: var(--dc-text-soft);
+}
+
+.dc-pad {
+  padding: 1rem;
+}
+
+.field {
+  width: 100%;
+}
+
+.submit-btn {
+  width: 100%;
+  margin-top: 1rem;
+}
+
 .loginGood {
-  color: var(--ion-color-success-shade)!important;
-  background: var(--ion-color-shade);
+  color: var(--dc-success)!important;
+  background: var(--dc-bg);
 }
 
 .loginBad {
-  color: var(--ion-color-danger-shade)!important;
-  background: var(--ion-color-shade);
+  color: var(--dc-danger)!important;
+  background: var(--dc-bg);
 }
 
 

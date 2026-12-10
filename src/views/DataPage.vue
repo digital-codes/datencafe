@@ -1,56 +1,31 @@
 <template>
-    <ion-page>
-      <ion-header :translucent="true" class="hdr"></ion-header>
+  <div class="dc-page">
 
-    <ion-content :fullscreen="true">
+    <div id="container">
+      <div v-if="prerelease">
+        <span class="prerelease">{{ $t("prerelease") }}</span>
+      </div>
+      <va-card v-for="(item,i) in items.en" :key="i" class="dc-card">
+        <article>
+          <va-card-title>
+            <h3>{{ getItem(i,"title") }}</h3>
+          </va-card-title>
 
-      <div id="container">
-        <div v-if="prerelease">
-          <span class="prerelease">{{ $t("prerelease") }}</span>
-        </div>
-        <ion-card color="light" v-for="(item,i) in items.en" :key="i">
-          <article>
-            <ion-card-header>
-            <ion-card-title>{{ getItem(i,"title") }}</ion-card-title>
-          </ion-card-header>
-
-          <ion-card-content class="mdWrap">
+          <va-card-content class="mdWrap">
             <div v-html="getItem(i,'html')" class="tutor">
           </div>
 
-        </ion-card-content>
-          </article>
-        </ion-card>
-
-
-        <!-- 
-        <ion-card color="light" v-for="(s,i) in items.en" :key="i">
-          <article>
-          <ion-card-header>
-            <ion-card-title>{{ item(i,"title") }}</ion-card-title>
-            <ion-card-subtitle>{{ item(i,"date") }}, {{ item(i,"author") }}, 
-              <a :href='"mailto:" +  item(i,"email")'>{{ item(i,"email") }}</a>
-            </ion-card-subtitle>
-          </ion-card-header>
-          <ion-card-content>
-            {{ item(i,"body") }}
-          </ion-card-content>
+        </va-card-content>
         </article>
-        </ion-card>
+      </va-card>
 
-        -->
-      </div>
-    </ion-content>
-  </ion-page>
+    </div>
+  </div>
 </template>
 
 <script setup lang="ts">
-import { IonButtons, IonContent, IonHeader, IonMenuButton, IonPage, IonTitle, IonToolbar } from '@ionic/vue';
-import { IonCard, IonCardHeader, IonCardTitle, IonCardSubtitle, IonCardContent } from '@ionic/vue'
-import TitleBar from "@/components/TitleBar.vue"
-
 import { inject } from "vue"
-const prerelease = inject("prerelease")
+const prerelease = inject<boolean>("prerelease")
 
 // https://lokalise.com/blog/vue-i18n/
 // if we need translation inside methods, import this as well:
@@ -59,22 +34,14 @@ const { t, locale } = useI18n({ useScope: 'global' })
 
 
 import items from "@/assets/open/open-md.json"
-
-
-const getItem = (idx,id) => {
-  return items[locale.value][idx][id]
+const mdItems = items as Record<string, Array<Record<string, string>>>
+const getItem = (idx: number, id: string): string => {
+  return mdItems[locale.value][idx][id]
 }
 
 </script>
 
 <style scoped>
-
-ion-header {
-  height: 96px;
-  z-index: -10;
-
-}
-
 
 #container {
   text-align: center;
@@ -112,22 +79,11 @@ ion-header {
 
 }
 
-
-ion-img {
-  height: 150px;
-}
-
-ion-label.attribution {
-  font-size: 70%;
-  color:#444;
-  background: #eee;
-}
-
-ion-card {
+.dc-card {
   margin-left: auto;
   margin-right: auto;
   max-width: 996px;
-
+  background-color: var(--dc-bg-alt);
 }
 
 </style>
@@ -173,7 +129,7 @@ use h5 hidden with underscore
 */
 
 .tutor h2, .tutor h3 {
-  color: var(--ion-color-primary);
+  color: var(--dc-primary);
   text-align: center;
   font-size:120%;
   margin-bottom: 1rem;
@@ -181,7 +137,7 @@ use h5 hidden with underscore
 }
 
 .tutor h4 {
-  color: var(--ion-color-primary);
+  color: var(--dc-primary);
   text-align: left;
   font-size:120%;
   margin-bottom: .5rem;

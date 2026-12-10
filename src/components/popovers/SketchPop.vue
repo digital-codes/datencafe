@@ -1,5 +1,5 @@
 <template>
-  <ion-content class="ion-padding ion-popover storyPop">
+  <div class="dc-pad storyPop">
     <p>Sketch</p>
     <div style="padding:10px;" >
       <canvas ref="cv" @mousedown="startDrawing" @mousemove="drawShape" @mouseup="stopDrawing"></canvas>      
@@ -10,11 +10,11 @@
       -->
       <canvas ref="ocv"></canvas>      
     </div>
-    <ion-button @click="saveImage">Save</ion-button>
-    <ion-button @click="clearDrawing">Clear</ion-button>
-    <ion-button @click="close">{{$t("flow.cfg.close")}}</ion-button>
+    <va-button @click="saveImage">Save</va-button>
+    <va-button @click="clearDrawing">Clear</va-button>
+    <va-button @click="close">{{$t("flow.cfg.close")}}</va-button>
 
-</ion-content>
+</div>
 </template>
 
 <script lang="ts" setup>
@@ -24,10 +24,6 @@
  * teminates on close (no data)
  * 
  */ 
-import { IonContent, IonButton } from '@ionic/vue';
-import { IonLabel, IonItem, IonInput, IonTextarea } from '@ionic/vue';
-import { IonList, IonSelect, IonSelectOption } from '@ionic/vue';
-
 import { ref, onMounted } from "vue"
 
 import eventBus from '@/services/eventBus';
@@ -40,6 +36,7 @@ const { t, locale } = useI18n({ useScope: 'global' })
 
 import { DataFrame, toJSON } from "danfojs/dist/danfojs-browser/src";
 import * as tf from "@tensorflow/tfjs";
+import type { Tensor3D } from "@tensorflow/tfjs";
 
 
 // -----------------
@@ -53,21 +50,22 @@ const currentX = ref(0)
 const currentY = ref(0)
 
 const props = defineProps({
-  signal:String
+  signal: String,
+  open: { type: Boolean, default: true },
 })
 
+const emit = defineEmits<{ (e: "dismiss", payload?: unknown): void }>()
 
-
-const startDrawing = (event) => {
+const startDrawing = (event: MouseEvent) => {
   isDrawing.value = true;
   currentX.value = event.offsetX;
   currentY.value = event.offsetY;
 };
 
-const drawShape = (event) => {
+const drawShape = (event: MouseEvent) => {
   if (!isDrawing.value) return;
   // check bounds. @blur and @onfocusout not working
-  const canvas = event.target;
+  const canvas = event.target as HTMLCanvasElement;
   const w = canvas.width
   const h = canvas.height
   const x = event.offsetX
@@ -77,7 +75,7 @@ const drawShape = (event) => {
     return
   }
 
-  const context = canvas.getContext('2d');
+  const context = canvas.getContext('2d')!;
 
   context.strokeStyle = 'black';
   context.lineWidth = 6;
@@ -139,13 +137,13 @@ const saveImage = async () => {
 
   // Resample the tensor to the desired output size
   // NB: size is height first!
-  const resampled = await tf.image.resizeBilinear(tensor, [outputSize[1],outputSize[0]],true);
+  const resampled = await tf.image.resizeBilinear(tensor as unknown as Tensor3D, [outputSize[1],outputSize[0]],true);
   // Normalize the tensor
   const normalized = await resampled.div(tf.scalar(255));
  
   // Convert the tensor to a 2D array and create an image data object
-  const data = await tf.browser.toPixels(normalized);
-  const imageData = new ImageData(data, outputSize[0], outputSize[1]);
+  const data = await tf.browser.toPixels(normalized as unknown as Tensor3D);
+  const imageData = new ImageData(new Uint8ClampedArray(data), outputSize[0], outputSize[1]);
 
   // Display the image data
   const ocanvas = ocv.value
@@ -177,76 +175,35 @@ onMounted(() => {
 
   const close = async () => {
   //console.log('close')
-  await eventBus.emit(props.signal, {"id":"close"});
+  await eventBus.emit(props.signal!, {"id":"close"});
+  emit("dismiss", {"id":"close"});
 }
 
 </script>
 
 
 <style scoped>
+.dc-pad {
+  padding: 1rem;
+}
+
 div {
   display:block;
   text-align:center;
 }
 canvas {
-  border: 2px solid var(--ion-color-primary);
+  border: 2px solid var(--dc-primary);
 }
 img {
-  border: 2px solid var(--ion-color-secondary);
+  border: 2px solid var(--dc-secondary);
 }
-
-ion-buttons {
-  /*
-  overflow:scroll;
-  */
-}
-
-ion-popover.storyPop {
-  margin:5px;
-  --width: auto;
-  --height: auto;
-  /*
-  --width: auto;
-  --height: auto;
-  --min-width: 200px;
-  --min-height: 200px;
-  --max-height: calc(100vh - 100px);
-  --max-width: calc(100vw - 30px);
-  */
-}
-
-ion-popover.storyPop ion-content {
-  height: calc(80vh - 20px);
-  --height: calc(80vh - 20px);
-  /*
-  width: calc(100vw - 20px);
-  --width: calc(100vw - 20px);
-  */
-  width:fit-content;
-  overflow: clip;
-}
-
-ion-content.ion-popover::part(scroll) {
-  overflow:scroll;
-  }
 
 .storyPop {
-  min-width:300px;
-}
-
-textarea {
-  overflow: scroll;
-
-}
-.storyItem {
-  max-height: 100px;
-}
-.story {
-}
-
-.list {
-  width:48%;
+  margin: 5px;
+  min-width: 300px;
+  max-height: calc(80vh - 20px);
+  width: fit-content;
+  overflow-y: auto;
 }
 
 </style>
-

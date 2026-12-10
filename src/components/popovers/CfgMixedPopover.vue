@@ -1,57 +1,67 @@
 <template>
-  <ion-content class="ion-padding ion-popover">
+  <div v-if="open" class="pop-content dc-pad">
     <p>{{ $t("flow.cfg.params") }}</p>
     <div>
     <span v-for="(option,idx) in options" :key="option.id">
-      <ion-item v-if="option.select">
-      <ion-label>{{ option.label }}: </ion-label>
-      <ion-select :value="vals[idx]" @ionChange="selUpdate($event.detail.value,option.id,idx)" @ionCancel="cancel">
-          <ion-select-option v-for="selOpt in opts[idx]" :key="selOpt">{{selOpt}}</ion-select-option>
-        </ion-select>
-      </ion-item>
-      <ion-item v-else>
-        <ion-label>{{ option.label }}: </ion-label>
-        <ion-input :value="option.value" :min="option.min" :max="option.max" :type="option.type" @ionChange="valUpdate(option.id,idx)" v-model="vals[idx]"></ion-input>
-      </ion-item>
+      <div class="row" v-if="option.select">
+        <span>{{ option.label }}: </span>
+        <va-select
+          :model-value="vals[idx]"
+          :options="choiceOptions(idx)"
+          @update:model-value="selUpdate($event, option.id, idx)"
+        ></va-select>
+      </div>
+      <div class="row" v-else>
+        <span>{{ option.label }}: </span>
+        <va-input
+          v-model="vals[idx]"
+          :min="option.min"
+          :max="option.max"
+          :type="option.type"
+          @update:model-value="valUpdate(option.id, idx)"
+        ></va-input>
+      </div>
     </span>
-    <ion-button @click="close">{{$t("flow.cfg.close")}}</ion-button>
+    <va-button @click="close">{{ $t("flow.cfg.close") }}</va-button>
     </div>
-</ion-content>
+  </div>
 </template>
 
 <script lang="ts" setup>
 /**
  * handles multiple options
- * returns single item on update  
+ * returns single item on update
  * teminates on close (no data)
- * 
- */ 
-import { IonContent, IonButton } from '@ionic/vue';
-import { IonInput, IonLabel, IonSelect, IonSelectOption, IonCheckbox } from '@ionic/vue';
-
+ *
+ */
 import { ref, onMounted } from "vue"
 
 import eventBus from '@/services/eventBus';
 
 export interface CfgMixedParms {
-    id: string // for translation 
+    id: string // for translation
     type: string // ui element type: url, text, number
     label: string // label
     select: boolean
-    value?: string | [] // default and return value 
-    min?: string // 
-    max?: string // 
+    value?: string | string[] // default and return value
+    min?: string //
+    max?: string //
     current?: string | number
 }
 
-const vals = ref([])
-const opts = ref([])
+const vals = ref<(string | number | undefined)[]>([])
+const opts = ref<(string | string[] | undefined)[]>([])
 
-const props = defineProps({
-  signal:String,
-  options: [] as CfgMixedParms[]
-})
+const props = withDefaults(
+  defineProps<{
+    signal: string
+    options: CfgMixedParms[]
+    open?: boolean
+  }>(),
+  { open: true }
+)
 
+const emit = defineEmits<{ (e: "dismiss", payload?: unknown): void }>()
 
 onMounted(() => {
   props.options.forEach((e) => {
@@ -61,8 +71,18 @@ onMounted(() => {
   })
 })
 
+const choiceOptions = (idx: number): { text: string; value: string }[] => {
+  const raw = opts.value[idx]
+  if (Array.isArray(raw)) {
+    return raw.map((s) => ({ text: s, value: s }))
+  }
+  if (typeof raw === "string") {
+    return raw.split("").map((s) => ({ text: s, value: s }))
+  }
+  return []
+}
 
-const selUpdate = async (val,id,idx) => {
+const selUpdate = async (val: string | number, id: string, idx: number) => {
   console.log('ev',val,id,idx,vals.value)
   vals.value[idx] = val
   console.log('ev',val,vals.value[idx])
@@ -70,7 +90,7 @@ const selUpdate = async (val,id,idx) => {
 }
 
 
-const valUpdate = async (id,idx) => {
+const valUpdate = async (id: string, idx: number) => {
   console.log('ev',id,idx,vals.value)
   //const inp = await getInputElement
   //console.log('signal',props.signal)
@@ -84,79 +104,39 @@ const close = async () => {
 
 </script>
 
-<style>
-.popover-viewport {
-  /*
-  min-width: calc(80vw);
-  */
-  width:fit-content;
-}
-
-</style>
-
 <style scoped>
 
-ion-buttons {
-  /*
-  overflow:scroll;
-  */
-}
-
-ion-popover {
-  margin:5px;
-  --width: auto;
-  --height: auto;
-  /*
-  --width: auto;
-  --height: auto;
-  --min-width: 200px;
-  --min-height: 200px;
-  --max-height: calc(100vh - 100px);
-  --max-width: calc(100vw - 30px);
-  */
-}
-
-ion-popover ion-content {
+.pop-content {
   max-height: calc(80vh - 100px);
   max-width: calc(100vw - 100px);
-  --min-width: 280px;
+  min-width: 280px;
   overflow: clip;
 }
+
 /* sm is 576, md is 768 */
 @media only screen and (max-width: 768px) {
-  ion-popover ion-content {
+  .pop-content {
     max-height: calc(80vh - 1rem);
     max-width: calc(100vw - 1rem)!important;
   }
-
-ion-content.ion-popover::part(scroll) {
-  overflow:clip;
-  }
-
 }
-/*
-.checkbox-icon {
-  background: var(--ion-color-light);
-  border-color: var(--ion-color-dark);
-  background:#fff;
-  border-color:#000;
-  border-style: solid 2px;
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
 }
-*/
-.list {
-  max-height: 200px;
-  /* max-width: 400px;*/
-  width:100%;
-  overflow-x:hide;
-  overflow-y: scroll;
-  min-width: 14rem;
+
+.row > :last-child {
+  flex: 1;
+}
+
+.dc-pad {
+  padding: 1rem;
 }
 
 .popcheck {
     text-align:center;
   }
-  
-  
 
 </style>
-

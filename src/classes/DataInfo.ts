@@ -77,7 +77,7 @@ export class DataInfo extends DcNode {
       const ds = await df.describe()
       // create right column order
       const ds1 = await new DcNode.dfd.DataFrame({ "Type": ds.index })
-      ds.columns.forEach(async (c) => {
+      ds.columns.forEach(async (c: string) => {
         await ds1.addColumn(c, ds.column(c), { inplace: true });
       })
       //await DcNode.providers.update(super.id,toJSON(this.df))

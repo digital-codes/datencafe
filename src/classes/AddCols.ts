@@ -108,9 +108,9 @@ export class AddCols extends DcNode {
     // get A and B columns
     const colsA = dfA.columns
     const colsB = dfB.columns
-    const colsAB = await colsA.filter(item => colsB.includes(item)).sort()
-    const colsAOnly = await colsA.filter(item => !colsB.includes(item)).sort()
-    const colsBOnly = await colsB.filter(item => !colsA.includes(item)).sort()
+    const colsAB = await colsA.filter((item: string) => colsB.includes(item)).sort()
+    const colsAOnly = await colsA.filter((item: string) => !colsB.includes(item)).sort()
+    const colsBOnly = await colsB.filter((item: string) => !colsA.includes(item)).sort()
     // rename colsA and B, in Dtaaframe and list!
     const colMapA: any = {}
     for (const idx in colsAOnly) {

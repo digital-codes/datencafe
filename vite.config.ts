@@ -8,6 +8,12 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
+      'danfojs/dist/danfojs-base': fileURLToPath(
+        new URL('./node_modules/danfojs/dist/danfojs-base/', import.meta.url)
+      ),
+      'danfojs/dist/danfojs-browser/src': fileURLToPath(
+        new URL('./node_modules/danfojs/dist/danfojs-browser/src/', import.meta.url)
+      ),
     },
   },
 })

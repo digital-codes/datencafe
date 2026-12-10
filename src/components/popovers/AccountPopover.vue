@@ -1,50 +1,34 @@
 <template>
-  <ion-content class="ion-padding ion-popover">
+  <div v-if="open" class="pop-content dc-pad">
     <p>{{ $t(props.message) }}</p>
-</ion-content>
+  </div>
 </template>
 
 <script lang="ts" setup>
-import { IonContent } from '@ionic/vue';
 
+const props = withDefaults(
+  defineProps<{
+    signal: string
+    message: string
+    open?: boolean
+  }>(),
+  { open: true }
+)
 
-const props = defineProps({
-  signal:String,
-  message: String
-})
-
+const emit = defineEmits<{ (e: "dismiss", payload?: unknown): void }>()
 
 </script>
 
+<style scoped>
 
-<style>
-
-ion-popover {
-  margin:5px;
-  --width: auto;
-  --height: auto;
-  /*
-  --width: auto;
-  --height: auto;
-  --min-width: 200px;
-  --min-height: 200px;
-  --max-height: calc(100vh - 100px);
-  --max-width: calc(100vw - 30px);
-  */
-}
-
-ion-popover ion-content {
+.pop-content {
   max-height: calc(80vh - 100px);
   max-width: calc(100vw - 200px);
   overflow: clip;
 }
 
-ion-content.ion-popover::part(scroll) {
-  overflow:clip;
-  }
-
-  
-  
+.dc-pad {
+  padding: 1rem;
+}
 
 </style>
-

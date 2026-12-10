@@ -4,28 +4,28 @@
     <p>{{$t("titles.work.view.placeholder")}}</p>
 
   </div>
-  <!-- 
+  <!--
   <div v-for="(item,index) in items" :key="index" class="chartItem">
   -->
   <div v-for="(item,idx) in items" :key="item.id" :id="itemPrefix + item.id"  class="chartItem" :class="locked[idx]?'focus':'free'" >
     <h3 class="dftitle">{{ item.name }}
       <!-- :disabled="item.type == NodeSpec.LEAFLET" -->
-    <ion-button v-if="!locked[idx]" class="lock" @click="lock(idx,1)" >
+    <va-button v-if="!locked[idx]" class="lock" preset="secondary" aria-label="lock" @click="lock(idx, true)" >
           <font-awesome-icon
             :icon="['fas', 'lock']"
             size="sm"
             class="toolbtn"
           ></font-awesome-icon>
-        </ion-button>
-        <ion-button v-if="locked[idx]" class="lock"  @click="lock(idx,0)">
+        </va-button>
+        <va-button v-if="locked[idx]" class="lock" preset="secondary" aria-label="unlock" @click="lock(idx, false)">
           <font-awesome-icon
             :icon="['fas', 'lock-open']"
             size="sm"
             class="toolbtn"
           ></font-awesome-icon>
-        </ion-button>
+        </va-button>
       </h3>
-      <!-- 
+      <!--
       <div :id="prefix + item.id" :class="item.type == 'table'?'dftable':'dfchart' locked[idx]?'focus':'free'" >
       </div>
       -->
@@ -34,10 +34,10 @@
   </div>
 </div>
 </template>
-  
-<script setup>
+
+<script setup lang="ts">
 import { ref, reactive, onMounted, watchEffect, computed, nextTick } from "vue"
-import { IonButton } from "@ionic/vue";
+import type { PropType } from "vue"
 // globals
 import { PreFixes } from "../services/GlobalDefs"
 import { Signals } from "../services/GlobalDefs"
@@ -45,35 +45,42 @@ import eventBus from '../services/eventBus';
 
 import { NodeSpec } from "@/services/GlobalDefs";
 
+type VizItem = {
+  id: string;
+  name: string;
+  type: string;
+};
+
 // items
 const props = defineProps({
     propItems: {
-      type: Object,
+      type: Array as PropType<VizItem[]>,
       required: true,
     },
   });
 
 const loaded = ref(false)
-const items = ref([])
-const prefix = PreFixes.PLOTPREFIX
-const itemPrefix = "CHARTITEM-"
-const locked = ref([])
+const items = ref<VizItem[]>([])
+const prefix: string = PreFixes.PLOTPREFIX
+const itemPrefix: string = "CHARTITEM-"
+const locked = ref<boolean[]>([])
 
 // same as for flowWrap ...
 const ww = ref(800)
 const wh = ref(400)
-const plotWrap = ref()
+const plotWrap = ref<HTMLElement | null>(null)
 
 onMounted(() => {
   // same as flowwrap
   ww.value = window.innerWidth
   wh.value = window.innerHeight
-  if (!plotWrap.value.style) plotWrap.value.style = {}
-  plotWrap.value.style.width = "100%" //String(ww.value) + "px"
+  if (plotWrap.value) {
+    plotWrap.value.style.width = "100%" //String(ww.value) + "px"
+  }
   // we can do this in css with calc ...
   //plotWrap.value.style.height = String(wh.value * .6) + "px"
 
-  // here, we just initialize items. With initial value, watcheffect 
+  // here, we just initialize items. With initial value, watcheffect
   // will stilll be triggered ...
   items.value = [] //props.propItems
   locked.value = [] //props.propItems
@@ -81,7 +88,7 @@ onMounted(() => {
   loaded.value = true
 })
 
-const chartClass = (idx) => {
+const chartClass = (idx: number): Record<string, boolean> => {
     if (!loaded.value || !items.value) {
       return {}
     }
@@ -96,7 +103,7 @@ const chartClass = (idx) => {
 watchEffect(() => {
   if (loaded.value && props.propItems) {
     console.log("Danfo data update:", props.propItems)
-    items.value = JSON.parse(JSON.stringify(props.propItems))
+    items.value = JSON.parse(JSON.stringify(props.propItems)) as VizItem[]
     locked.value = []
     props.propItems.forEach(() => locked.value.push(false))
     /*
@@ -111,44 +118,43 @@ watchEffect(() => {
 
 const locking = ref(false)
 
-const lock = async (idx,state) => {
+const lock = async (idx: number, state: boolean) => {
   console.log("lock:",idx,state)
   locked.value[idx] = state
   await nextTick()
-  const item = document.getElementById(itemPrefix + items.value[idx].id)
+  const item = document.getElementById(itemPrefix + items.value[idx].id)!
   const offset = item.offsetTop
   console.log("Offset:",offset)
   /*
   if (!item.style) item.style = {}
   if (state) {
-    item.style.transform = "translate(0px,-" + String(offset - 100) + "px)" 
+    item.style.transform = "translate(0px,-" + String(offset - 100) + "px)"
   } else {
     item.style.transform = ""
   }
   */
   items.value.forEach((xi,xidx) => {
-    const xitem = document.getElementById(itemPrefix + items.value[xidx].id)
-    if (!xitem.style) xitem.style = {}
+    const xitem = document.getElementById(itemPrefix + items.value[xidx].id)!
     if (state) {
       locking.value = true
       // lock one, hide others
       if (idx == xidx) {
         console.log("Locking item ",xitem.id)
-        xitem.style.transform = "translate(0px,-" + String(offset - 60) + "px)" 
+        xitem.style.transform = "translate(0px,-" + String(offset - 60) + "px)"
         xitem.style.visibility = "visible"
-        plotWrap.value.style.overflow = "clip"
+        plotWrap.value!.style.overflow = "clip"
       } else {
         console.log("Hiding item ",xitem.id)
         xitem.style.transform = ""
         xitem.style.visibility = "hidden"
       }
     } else {
-      // unhide all     
+      // unhide all
       locking.value = false
       console.log("Free item ",xitem.id)
       xitem.style.transform = ""
       xitem.style.visibility = "visible"
-      plotWrap.value.style.overflow = "scroll"
+      plotWrap.value!.style.overflow = "scroll"
     }
   })
 }
@@ -156,7 +162,7 @@ const lock = async (idx,state) => {
 /*
 alternative
 set container overflow to clip
-transform translate item to top 
+transform translate item to top
 set visibility of others to hidden
 
 const element = document.getElementById("myDIV");
@@ -166,12 +172,12 @@ let pos = element.offsetTop;
 */
 
 </script>
-  
+
   <style scoped>
 
-ion-button.lock {
-  vertical-align: middle;
-}
+  .lock {
+    vertical-align: middle;
+  }
 
 .focus1 {
   position: fixed;
@@ -245,26 +251,26 @@ h3 {
     width: calc(38vw);
   }
 
-  
+
   table {
     border-collapse: collapse;
     width: 100%;
   }
-  
+
   th,
   td {
     border: 1px solid black;
     padding: 8px;
     text-align: left;
   }
-  
+
   th:first-child,
   td:first-child {
     color:#000;
     background-color: #f0f0f0;
     font-weight: bold;
   }
-  
+
   select {
     margin-left: 10px;
   }
@@ -300,4 +306,3 @@ h3 {
 
 
   </style>
-

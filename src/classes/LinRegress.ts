@@ -133,8 +133,8 @@ export class LinRegress extends DcNode {
       yCol = yConfig.current;
     }
 
-    const xIdx = cols.findIndex((name) => name == xCol);
-    const yIdx = cols.findIndex((name) => name == yCol);
+    const xIdx = cols.findIndex((name: string) => name == xCol);
+    const yIdx = cols.findIndex((name: string) => name == yCol);
     const X = df[cols[xIdx]];
     const Y = df[cols[yIdx]];
 

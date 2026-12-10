@@ -1,39 +1,27 @@
 <template>
-  <ion-page>
-    <ion-header :translucent="true" class="hdr"></ion-header>
-    <ion-content :fullscreen="true">
-      <div id="container">
-        <div v-if="prerelease">
-          <span class="prerelease">{{ $t("prerelease") }}</span>
-        </div>
-        <ion-card color="light" v-for="(item,i) in items.en" :key="i">
-          <article>
-            <ion-card-header>
-            <ion-card-title>{{ getItem(i,"title") }}</ion-card-title>
-          </ion-card-header>
+  <div class="advanced-page">
+    <div id="container">
+      <div v-if="prerelease">
+        <span class="prerelease">{{ $t("prerelease") }}</span>
+      </div>
+      <va-card v-for="(item,i) in items.en" :key="i" class="light-card adv-card">
+        <article>
+          <va-card-title>{{ getItem(i,"title") }}</va-card-title>
 
-          <ion-card-content class="mdWrap">
+          <va-card-content class="mdWrap">
             <div v-html="getItem(i,'html')" class="tutor">
           </div>
 
-        </ion-card-content>
+        </va-card-content>
           </article>
-        </ion-card>
+        </va-card>
       </div>
-
-    </ion-content>
-  </ion-page>
+  </div>
 </template>
 
 <script setup lang="ts">
-import { IonButtons, IonContent, IonHeader, IonMenuButton, IonPage, IonTitle, IonToolbar } from '@ionic/vue';
-import { IonButton } from '@ionic/vue';
-import { IonCard, IonCardHeader, IonCardTitle, IonCardSubtitle, IonCardContent } from '@ionic/vue'
-import TitleBar from "@/components/TitleBar.vue"
 
 import { inject } from "vue"
-const prerelease = inject("prerelease")
-
 
 
 // https://lokalise.com/blog/vue-i18n/
@@ -43,33 +31,28 @@ const { t, locale } = useI18n({ useScope: 'global' })
 
 import items from "@/assets/advanced/advanced-md.json"
 
+const prerelease = inject<boolean>("prerelease")
 
-const getItem = (idx,id) => {
-  return items[locale.value][idx][id]
+type AdvancedEntry = {
+  title: string;
+  body: string;
+  html: string;
+};
+
+const getItem = (idx: number, id: keyof AdvancedEntry): string => {
+  return (items as Record<string, AdvancedEntry[]>)[locale.value][idx][id]
 }
 
 </script>
 
 <style scoped>
 
-
-ion-header {
-  height: 96px;
-  z-index: -10;
-
+.advanced-page {
+  margin: 10px;
 }
-
 
 #container {
   text-align: center;
-  margin:10px;
-  /*
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 50%;
-  transform: translateY(-50%);
-  */
 }
 
 #container strong {
@@ -88,11 +71,12 @@ ion-header {
   text-decoration: none;
 }
 
-ion-card {
+.light-card {
   margin-left: auto;
   margin-right: auto;
+  margin-bottom: 1rem;
   max-width: 996px;
-
+  background-color: var(--dc-bg-alt);
 }
 
 </style>
@@ -106,17 +90,12 @@ ion-card {
   visibility:hidden;
   display: block;
   position: relative;
-  top: -100px; 
+  top: -100px;
   height:0px;
 }
-/*
-.tutor p, .tutor ul {
-  text-align: left;
-}
-*/
 
 .tutor h2, .tutor h3 {
-  color: var(--ion-color-primary);
+  color: var(--dc-primary);
   text-align: center;
   font-size:120%;
   margin-bottom: 1rem;
@@ -124,7 +103,7 @@ ion-card {
 }
 
 .tutor h4 {
-  color: var(--ion-color-primary);
+  color: var(--dc-primary);
   text-align: left;
   font-size:120%;
   margin-bottom: .5rem;

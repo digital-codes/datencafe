@@ -84,16 +84,16 @@ defineEmits<{
   (e: "toggle-menu"): void;
 }>();
 
-const current = ref("");
+const current = ref<string | symbol>("");
 const cnt = ref(0)
 
 watch(
   () => route.name,
   (name) => {
     const old = current.value
-    current.value = name
+    current.value = name ?? ""
     cnt.value++
-    console.log(`TB: route is now : ${name}`);
+    console.log(`TB: route is now : ${String(name ?? "")}`);
     console.log("Old:",old,cnt.value)
     language.value = userStore.getLang();
     // trigger resize on workpane

@@ -113,7 +113,7 @@ export class HistoPlot extends DcNode {
     if (xConfig !== undefined && xConfig.current != "") {
       xCol = xConfig.current;
     }
-    const xIdx = cols.findIndex((name) => name == xCol);
+    const xIdx = cols.findIndex((name: string) => name == xCol);
     const X = df[cols[xIdx]].values;
     const traces = [
       {

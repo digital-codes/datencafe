@@ -1,213 +1,95 @@
 <template>
   <div class="swipeWrap" ref="swipe">
-    <ion-header :translucent="false">
-      <ion-toolbar class="toolbar">
-        <ion-buttons slot="start">
-          <ion-menu-button :auto-hide="true" color="primary"></ion-menu-button>
-        </ion-buttons>
+    <header>
+      <div class="titlebar">
+        <va-button preset="secondary" aria-label="menu" @click="emit('open-menu')">
+          <font-awesome-icon :icon="['fas', 'bars']" />
+        </va-button>
 
-        <ion-buttons slot="start">
-          <div class="title">
-            <!-- 
-            <font-awesome-icon class="logo" icon="fa-solid fa-mug-hot" size="2x" :style="{ color: 'red' }" />
-            -->
-            <ion-thumbnail class="logo" button router-link="/">
-              <img alt="Daten.Cafe Logo" src="/img/logo/datencafe.svg" />
-            </ion-thumbnail>
-            <!-- 
-            <font-awesome-icon :icon="thumb" size="1x" class="ion-hide-md-up"/>
-            <font-awesome-icon :icon="thumb" size="xl" class="ion-hide-md-down"/>
-            -->
-            <div>
-              <span class="headline ion-hide-sm-down">Daten.Cafe</span>
-              <span class="version ion-hide-sm-down">{{ Version }}</span>
-              <span>
+        <div class="title">
+          <span
+            class="thumb logo"
+            role="link"
+            tabindex="0"
+            @click="goHome"
+            @keydown.enter="goHome"
+          >
+            <img alt="Daten.Cafe Logo" src="/img/logo/datencafe.svg" />
+          </span>
+          <div>
+            <span class="headline hide-sm-down">Daten.Cafe</span>
+            <span class="version hide-sm-down">{{ Version }}</span>
+            <span>
+              <font-awesome-icon
+                class="hide-sm-down"
+                :icon="routeInfo.thumb"
+                size="1x"
+              />
+            </span>
+          </div>
+        </div>
+
+        <div class="tb-actions">
+          <va-button preset="secondary" aria-label="mode" @click="changeMode">
+            <font-awesome-icon
+              :icon="isDark ? ['fas', 'sun'] : ['fas', 'moon']"
+              size="1x"
+              class="modeLbl"
+            />
+          </va-button>
+        </div>
+
+        <div class="tb-actions">
+          <font-awesome-icon :icon="['fas', 'globe']" size="xl" />
+          <va-select
+            v-model="language"
+            :options="availableLocales"
+            :placeholder="String(language)"
+            class="langsel"
+            @update:model-value="selectLanguage"
+          />
+        </div>
+
+        <div class="tb-actions lastItem">
+          <va-dropdown v-model="userOpen" placement="bottom-end">
+            <template #anchor>
+              <va-button preset="secondary" :aria-label="userText">
                 <font-awesome-icon
-                  class="ion-hide-sm-down"
-                  :icon="routeInfo.thumb"
-                  size="1x"
+                  :icon="hasToken ? ['fas', 'user'] : ['fas', 'user-slash']"
+                  :class="hasToken ? 'tok' : 'notok'"
                 />
-              </span>
-              <!-- 
-          <font-awesome-icon icon="fa-solid fa-caret-right" size="2x" class="ion-hide-sm-down"/>
-          <span class="version ion-hide-sm-down">{{ $t(routeInfo.title) }}</span>
-          -->
-            </div>
-          </div>
-        </ion-buttons>
-
-        <ion-buttons slot="end">
-          <div>
-            <!-- 
-              <ion-item id="modeRef" >
-                <font-awesome-icon :icon="['fas', 'sun']" size="1x" class="modeLbl left"/>
-                <ion-toggle @ionChange="changeMode" :checked="dark1"></ion-toggle>
-                <font-awesome-icon :icon="['fas', 'moon']" size="1x" class="modeLbl right"/>
-              </ion-item>
-            -->
-            <ion-item id="modeRef">
-              <font-awesome-icon
-                v-if="isDark"
-                button
-                @click="changeMode"
-                :icon="['fas', 'sun']"
-                size="1x"
-                class="modeLbl"
-              />
-              <font-awesome-icon
-                v-if="!isDark"
-                button
-                @click="changeMode"
-                :icon="['fas', 'moon']"
-                size="1x"
-                class="modeLbl"
-              />
-            </ion-item>
-          </div>
-        </ion-buttons>
-
-        <ion-buttons slot="end" id="langRef">
-          <div>
-            <font-awesome-icon :icon="['fas', 'globe']" size="xl" />
-            <!-- 
-              <ion-button @click="changeLanguage('en')">EN</ion-button>
-              <ion-button @click="changeLanguage('de')">DE</ion-button>
-              -->
-          </div>
-
-          <ion-list>
-            <!-- 
-              <ion-item>
-                <ion-select placeholder="Lang" interface="popover" @ionChange="selectLanguage" v-model="langSel">
-                  <ion-select-option v-for="(l,idx) in availableLocales" :key="idx" :value="langSel">{{upper(l)}}</ion-select-option>
-                </ion-select>
-              </ion-item>
-
-              -->
-            <ion-item>
-              <ion-select
-                :placeholder="language"
-                interface="popover"
-                @ionChange="selectLanguage"
-                v-model="language"
-              >
-                <ion-select-option
-                  v-for="(l, idx) in availableLocales"
-                  :key="idx"
-                  :value="l"
-                  >{{ l }}</ion-select-option
-                >
-              </ion-select>
-            </ion-item>
-          </ion-list>
-        </ion-buttons>
-
-        <ion-buttons slot="end" class="lastItem" id="userRef" @click="userPop">
-          <font-awesome-icon
-            v-if="hasToken"
-            :icon="['fas', 'user']"
-            size="1x"
-            class="tok"
-          />
-          <font-awesome-icon
-            v-else
-            :icon="['fas', 'user-slash']"
-            size="1x"
-            class="notok"
-          />
-        </ion-buttons>
-        <!-- 
-          <ion-buttons slot="end">
-            <ion-menu-button :auto-hide="true" color="primary"></ion-menu-button>
-          </ion-buttons>
-
-            -->
-      </ion-toolbar>
-      <ion-toolbar class="ion-hide-sm-up toolbar-secondary">
+              </va-button>
+            </template>
+            <AccountPopover
+              signal="pop"
+              :message="userText"
+              @dismiss="userOpen = false"
+            />
+          </va-dropdown>
+        </div>
+      </div>
+      <div class="toolbar-secondary hide-sm-up">
         <div class="smallheader">
           <span class="headline-secondary">Daten.Cafe </span>
           <span>
             <font-awesome-icon :icon="routeInfo.thumb" size="sm" />
           </span>
         </div>
-      </ion-toolbar>
-    </ion-header>
-
-    <!-- tooltips not working together with buttons -->
-    <!--
-      <ion-popover trigger="modeRef" trigger-action="hover" show-backdrop="false" size="auto" side="bottom" alignment="start">
-              <ion-content class="ion-padding">{{ $t("tooltip.mode") }}</ion-content>
-      </ion-popover>
-      <ion-popover trigger="langRef" trigger-action="hover" show-backdrop="false" size="auto" side="bottom" alignment="start">
-              <ion-content class="ion-padding">{{ $t("tooltip.lang") }}</ion-content>
-      </ion-popover>
-      -->
-    <!-- 
-      <ion-popover cssClass="custom-popover-class" trigger="userRef" trigger-action="click" show-backdrop="false" size="auto" side="bottom" alignment="start">
-        <ion-content class="ion-padding">{{ $t(userText) }}</ion-content>
-      </ion-popover>
-
-      -->
+      </div>
+    </header>
   </div>
 </template>
 
 <script setup lang="ts">
-import {
-  IonButtons,
-  IonHeader,
-  IonMenuButton,
-  IonTitle,
-  IonToolbar,
-} from "@ionic/vue";
-import {
-  IonLabel,
-  IonList,
-  IonItem,
-  IonToggle,
-  IonImage,
-  IonThumbnail,
-  IonSelect,
-  IonSelectOption,
-} from "@ionic/vue";
-import { IonButton, IonContent, IonPopover } from "@ionic/vue";
-import { ref, computed, onMounted, watch, onBeforeMount } from "vue";
-import { popoverController } from "@ionic/vue";
+import { ref, computed, watch, onBeforeMount } from "vue";
 
-// test swiping. works. move to app ...
-/*
-import { createGesture } from '@ionic/vue';
-
-const swipe = ref()
-const gesture = ref() 
-onMounted(() => {
-  console.log("swipe target:",swipe.value, swipe.value.name,swipe.value.id)
-    gesture.value = createGesture({
-    el: swipe.value,
-
-    onMove: (detail) => { onMove(detail); }
-  })
-
-  gesture.value.enable();
-
-})
-
-const onMove = (detail) => {
-  //const type = detail.type;
-  //const currentX = detail.currentX;
-  //const deltaX = detail.deltaX;
-  //const velocityX = detail.velocityX;
-  console.log("Swiped:",detail)
-}
-*/
-// --------------
+const emit = defineEmits<{ (e: "open-menu"): void }>();
 
 // stores
-import { Language } from "@/services/UserStore";
-
-import { Modes } from "@/services/UserStore";
+import { Modes, UserStore, Langs } from "@/services/UserStore";
+import { applyDark } from "@/services/theme";
 
 // user store
-import { UserStore } from "@/services/UserStore";
 const userStore = UserStore();
 
 // https://lokalise.com/blog/vue-i18n/
@@ -220,21 +102,24 @@ import { Signals } from "../services/GlobalDefs";
 // event bus
 import eventBus from "@/services/eventBus";
 
-
-
-import { useRoute } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 const route = useRoute();
+const router = useRouter();
 
-const current = ref("")
+const goHome = () => {
+  router.push("/");
+};
+
+const current = ref<string | symbol>("")
 const cnt = ref(0)
 
 watch(
   () => route.name,
   (name) => {
     const old = current.value
-    current.value = name
+    current.value = name ?? ""
     cnt.value++
-    console.log(`TB: route is now : ${name}`);
+    console.log(`TB: route is now : ${String(name ?? "")}`);
     console.log("Old:",old,cnt.value)
     language.value = userStore.getLang();
     // trigger resize on workpane
@@ -300,7 +185,7 @@ const language = ref(locale.value);
 
 const selectLanguage = () => {
   console.log("L:", language.value);
-  userStore.setLang(language.value as Language);
+  userStore.setLang(language.value as Langs);
   locale.value = userStore.getLang();
   console.log("Current lang:", locale.value);
 };
@@ -313,51 +198,35 @@ const changeMode = () => {
   console.log("Change mode, now ", dark.value);
   dark.value = dark.value == Modes.Dark ? Modes.Light : Modes.Dark;
   userStore.setDark(dark.value);
-  if (userStore.getDark() == Modes.Dark) {
-    document.body.classList.add("dark");
-  } else {
-    document.body.classList.remove("dark");
-  }
-  // document.body.classList.toggle('dark', (theme.get() == Modes.Dark));
+  applyDark(userStore.getDark() == Modes.Dark);
   console.log("Final mode is dark:", isDark.value);
 };
 
-const popover = ref();
+const userOpen = ref(false);
 
-async function userPop() {
-  await openPop();
-}
 import AccountPopover from "@/components/popovers/AccountPopover.vue";
-
-const openPop = async (message: string) => {
-  popover.value = await popoverController.create({
-    component: AccountPopover,
-    //event: ev,
-    size: "auto",
-    side: "bottom",
-    alignment: "start",
-    showBackdrop: false,
-    backdropDismiss: true,
-    dismissOnSelect: true,
-    reference: "trigger", // event or trigger
-    componentProps: {
-      // Popover props
-      signal: "pop",
-      message: userText.value,
-    },
-  });
-  await popover.value.present();
-  popover.value.open = true;
-  const x = await popover.value.onDidDismiss();
-  console.log("Dismiss: ", x);
-  popover.value.open = false;
-};
 </script>
 
 <style scoped>
 .navbar {
   padding-left: 1rem;
   padding-right: 1rem;
+}
+
+.titlebar {
+  height: 96px;
+  display: flex;
+  align-items: center;
+  padding-left: 1rem;
+  padding-right: 1rem;
+  background: var(--dc-bg);
+  color: var(--dc-text);
+}
+
+.tb-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .title {
@@ -370,12 +239,26 @@ const openPop = async (message: string) => {
   align-items: center;
 }
 
-ion-thumbnail.logo:hover {
-  cursor: pointer;
+.thumb {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
 }
 
-ion-thumbnail.logo {
-  --size: 96px;
+.thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.thumb.logo {
+  width: 96px;
+  height: 96px;
+}
+
+.thumb.logo:hover {
+  cursor: pointer;
 }
 
 /* sm is 576, md is 768 */
@@ -385,12 +268,9 @@ ion-thumbnail.logo {
     margin-left: 0;
   }
 
-  ion-thumbnail.logo {
-    --size: 48px;
-  }
-
-  .custom-popover-class {
-    --offset-y: 30px;
+  .thumb.logo {
+    width: 48px;
+    height: 48px;
   }
 }
 
@@ -425,19 +305,17 @@ ion-thumbnail.logo {
 .modeLbl {
   width: 1.5rem;
 }
-.modeLbl.left {
-  text-align: right;
-}
-.modeLbl.right {
-  text-align: left;
+
+.langsel {
+  width: 96px;
 }
 
 .tok {
-  color: var(--ion-color-primary);
+  color: var(--dc-primary);
 }
 
 .notok {
-  color: var(--ion-color-warning-shade);
+  color: var(--dc-warning);
 }
 
 .toolbar-secondary {
@@ -446,26 +324,10 @@ ion-thumbnail.logo {
 .smallheader {
   text-align: center;
   padding-bottom: 10px;
-  /*
-  z-index:10;
-  margin-top: 1rem;
-  border-bottom: solid 2px var(--ion-color-primary);
-  border-bottom-left-radius: 100px;
-  border-bottom-right-radius: 100px;
-  */
 }
 
 .lastItem {
   margin-right: 1rem;
   margin-left: 1rem;
 }
-
-ion-toolbar {
-  /*
-    --background: var(--ion-color-light);
-    */
-  --background: var(--ion-color-dark-contrast);
-  --color: var(--ion-color-dark);
-}
 </style>
-

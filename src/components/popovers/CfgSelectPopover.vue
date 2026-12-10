@@ -1,50 +1,54 @@
 <template>
-  <ion-content class="ion-padding ion-popover">
+  <div v-if="open" class="pop-content dc-pad">
     <p>{{ $t("flow.cfg.params") }}</p>
     <div>
       <span>
-        <ion-label>{{ props.options.label }}</ion-label>
-        <ion-select :value="props.options.current" @ionChange="update($event.detail.value)" @ionCancel="cancel">
-          <ion-select-option v-for="option in props.options.value" :key="option">{{option}}</ion-select-option>
-        </ion-select>
+        <div class="row">
+          <span>{{ props.options.label }}</span>
+          <va-select
+            :model-value="props.options.current"
+            :options="selectOptions"
+            @update:model-value="update"
+          ></va-select>
+        </div>
       </span>
-      <!-- 
-      <ion-button @click="close">{{$t("flow.cfg.close")}}</ion-button>
-      -->
     </div>
-</ion-content>
+  </div>
 </template>
 
 <script lang="ts" setup>
-/**
- * handles single selection
- * returns single item on update for close  
- * can be cancelled (no data)
- * 
- */ 
 
-import { IonContent, IonButton } from '@ionic/vue';
-import { IonInput, IonLabel, IonSelect, IonSelectOption, IonCheckbox } from '@ionic/vue';
-
-import { ref, onMounted } from "vue"
+import { computed } from "vue"
 
 import eventBus from '@/services/eventBus';
 
 export interface CfgSelectParms {
-    id: string // for translation 
+    id: string // for translation
     type?: string // ui element: value input (url, text, number), select input , math operator (+,-,*,/), log operator (<,>,==,!=), switch
     label: string // label
-    value: string | [] // [select options] or [result]     min?: any // 
+    value: string | string[] // [select options] or [result]     min?: any //
     current?: string
   }
 
 
-const props = defineProps({
-  signal:String,
-  options: {} as CfgSelectParms
-})
+const props = withDefaults(
+  defineProps<{
+    signal: string
+    options: CfgSelectParms
+    open?: boolean
+  }>(),
+  { open: true }
+)
 
-const update = async (val) => {
+const emit = defineEmits<{ (e: "dismiss", payload?: unknown): void }>()
+
+const selectOptions = computed(() =>
+  Array.isArray(props.options.value)
+    ? props.options.value.map((s) => ({ text: s, value: s }))
+    : []
+)
+
+const update = async (val: string) => {
   //console.log('ev',val)
   await eventBus.emit(props.signal, {id:"close", value:String(val)} as CfgSelectParms);
 }
@@ -57,44 +61,30 @@ const cancel = async () => {
 </script>
 
 
-<style>
+<style scoped>
 
-ion-buttons {
-  /*
-  overflow:scroll;
-  */
-}
-
-ion-popover {
-  margin:5px;
-  --width: auto;
-  --height: auto;
-  /*
-  --width: auto;
-  --height: auto;
-  --min-width: 200px;
-  --min-height: 200px;
-  --max-height: calc(100vh - 100px);
-  --max-width: calc(100vw - 30px);
-  */
-}
-
-ion-popover ion-content {
+.pop-content {
   max-height: calc(80vh - 100px);
   max-width: calc(100vw - 200px);
   overflow: clip;
 }
 
-ion-content.ion-popover::part(scroll) {
-  overflow:clip;
-  }
+.row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
 
+.row > :last-child {
+  flex: 1;
+}
+
+.dc-pad {
+  padding: 1rem;
+}
 
 .popcheck {
     text-align:center;
   }
-  
-  
 
 </style>
-

@@ -1,54 +1,43 @@
 <template>
-  <ion-page>
-    <ion-header :translucent="true" class="hdr"></ion-header>
+  <div class="dc-page">
 
-    <ion-content :fullscreen="true">
+    <div id="container">
+      <div v-if="prerelease">
+        <span class="prerelease">{{ $t("prerelease") }}</span>
+      </div>
 
-        <div id="container">
-          <div v-if="prerelease">
-          <span class="prerelease">{{ $t("prerelease") }}</span>
-        </div>
-
-        <ion-card color="light" v-for="(item,i) in infoItems.en" :key="i">
-          <article>
-            <ion-card-header>
-            <ion-card-title>{{ infoItem(i,"title") }}</ion-card-title>
+      <va-card v-for="(item,i) in infoItems.en" :key="i" class="dc-card">
+        <article>
+          <va-card-title>
+            <h3>{{ infoItem(i,"title") }}</h3>
             <div class="image">
-            <ion-img :src="item.image" :alt="item.alt"></ion-img>
-            <ion-label class="attribution">{{item.attribution}}</ion-label>
+              <img :src="item.image" :alt="item.alt" />
+              <span class="attribution">{{item.attribution}}</span>
             </div>
-            <ion-card-subtitle>
+            <div class="card-subtitle">
               <p>{{ infoItem(i,"date") }} </p>
-              <a v-if='infoItem(i,"link") > ""' :href='infoItem(i,"link")' target="_blank" >{{ infoItem(i,"link")  }}</a>
-            </ion-card-subtitle>
-          </ion-card-header>
+              <a v-if='infoItem(i,"link") > ""' :href='infoItem(i,"link")' target="_blank">{{ infoItem(i,"link")  }}</a>
+            </div>
+          </va-card-title>
 
-          <ion-card-content class="infoCard">
+          <va-card-content class="infoCard">
             <div v-html="infoItem(i,'html')" class="tutor">
             </div>
 
-          </ion-card-content>
-          </article>
-        </ion-card>
+          </va-card-content>
+        </article>
+      </va-card>
 
-      </div>
+    </div>
 
-
-    </ion-content>
-  </ion-page>
+  </div>
 </template>
 
 <script setup lang="ts">
 
-import { IonButtons, IonContent, IonHeader, IonMenuButton, IonPage, IonLabel, IonTitle, IonToolbar } from '@ionic/vue';
-import { IonList, IonCard, IonImg, IonCardHeader, IonCardTitle, IonCardSubtitle, IonCardContent } from '@ionic/vue'
-import { IonButton } from '@ionic/vue'
-
 import { inject } from "vue"
-const prerelease = inject("prerelease")
+const prerelease = inject<boolean>("prerelease")
 
-
-import TitleBar from "@/components/TitleBar.vue"
 
 // https://lokalise.com/blog/vue-i18n/
 // if we need translation inside methods, import this as well:
@@ -57,10 +46,11 @@ const { t, locale } = useI18n({ useScope: 'global' })
 
 
 import infoItems from "@/assets/info/info-md.json"
-const infoItem = (idx,id) => {
+const mdItems = infoItems as Record<string, Array<Record<string, string>>>
+const infoItem = (idx: number, id: string): string => {
   //console.log(idx,id,locale.value)
   //console.log(storyItems[locale.value])
-  const text = infoItems[locale.value][idx][id]
+  const text = mdItems[locale.value][idx][id]
   return text
 }
 
@@ -157,10 +147,10 @@ const f0 = async () => {
           [[1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1]],
           [[1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1]],
           [[1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1]],
-          [[1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1]],
-          [[1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1]],
-          [[1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1]],
-          [[1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1], [1]],
+          [[0], [0], [0], [0], [0], [0], [0], [0], [0], [0], [0], [0], [0], [0], [0], [0]],
+          [[0], [0], [0], [0], [0], [0], [0], [0], [0], [0], [0], [0], [0], [0], [0], [0]],
+          [[0], [0], [0], [0], [0], [0], [0], [0], [0], [0], [0], [0], [0], [0], [0], [0]],
+          [[0], [0], [0], [0], [0], [0], [0], [0], [0], [0], [0], [0], [0], [0], [0], [0]],
           [[0], [0], [0], [0], [0], [0], [0], [0], [0], [0], [0], [0], [0], [0], [0], [0]],
           [[0], [0], [0], [0], [0], [0], [0], [0], [0], [0], [0], [0], [0], [0], [0], [0]],
           [[0], [0], [0], [0], [0], [0], [0], [0], [0], [0], [0], [0], [0], [0], [0], [0]],
@@ -234,12 +224,6 @@ const f0 = async () => {
 </style>
 <style scoped>
 
-ion-header {
-  height: 96px;
-  z-index: -10;
-
-}
-
 
 #container {
   text-align: center;
@@ -269,6 +253,13 @@ ion-header {
   text-decoration: none;
 }
 
+.dc-card {
+  margin-left: auto;
+  margin-right: auto;
+  max-width: 996px;
+  background-color: var(--dc-bg-alt);
+}
+
 .image {
   background-color: #ddd;
   opacity:.8;
@@ -277,34 +268,32 @@ ion-header {
 
 }
 
-
-ion-img {
+.image img {
   height: 150px;
+  width: 100%;
+  object-fit: cover;
 }
 
-ion-label.attribution {
+.attribution {
+  display: block;
   font-size: 70%;
   color:#444;
   background: #eee;
 }
 
-ion-card {
-  margin-left: auto;
-  margin-right: auto;
-  max-width: 996px;
+.card-subtitle {
+  color: var(--dc-text-soft);
+  font-size: .9rem;
 }
 
-ion-card-content {
+.infoCard {
   text-align: justify;
-}
-
-ion-card-content {
   max-height: 100px;
 }
-ion-card-content:hover {
+.infoCard:hover {
   max-height: unset;
 }
-ion-card-content:active {
+.infoCard:active {
   max-height: unset;
 }
 

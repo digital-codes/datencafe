@@ -1,27 +1,31 @@
 <template>
-  <ion-content class="ion-padding ion-popover">
+  <div v-if="open" class="pop-content dc-pad">
     <p>{{ $t("flow.ctx.actions") }}</p>
     <div>
     <span v-for="option in options" :key="option">
-      <ion-button v-if="option=='config'" @click="config">{{$t("flow.ctx.config")}}</ion-button>
-      <ion-button v-if="option=='connect'" @click="connect">{{$t("flow.ctx.connect")}}</ion-button>
-      <ion-button v-if="option=='upload'" @click="upload">{{$t("flow.ctx.upload")}}</ion-button>
-      <ion-button v-if="option=='download'" @click="download">{{$t("flow.ctx.download")}}</ion-button>
-      <ion-button v-if="option=='remove'" @click="remove">{{$t("flow.ctx.remove")}}</ion-button>
+      <va-button v-if="option=='config'" @click="config">{{ $t("flow.ctx.config") }}</va-button>
+      <va-button v-if="option=='connect'" @click="connect">{{ $t("flow.ctx.connect") }}</va-button>
+      <va-button v-if="option=='upload'" @click="upload">{{ $t("flow.ctx.upload") }}</va-button>
+      <va-button v-if="option=='download'" @click="download">{{ $t("flow.ctx.download") }}</va-button>
+      <va-button v-if="option=='remove'" @click="remove">{{ $t("flow.ctx.remove") }}</va-button>
     </span>
     </div>
-</ion-content>
+  </div>
 </template>
 
 <script lang="ts" setup>
-import { IonContent, IonButton } from '@ionic/vue';
-
 import eventBus from '@/services/eventBus';
 
-const props = defineProps({
-  signal:String,
-  options: [] as string[]
-})
+const props = withDefaults(
+  defineProps<{
+    signal: string
+    options: string[]
+    open?: boolean
+  }>(),
+  { open: true }
+)
+
+const emit = defineEmits<{ (e: "dismiss", payload?: unknown): void }>()
 
 const config = async () => {
   console.log('signal',props.signal)
@@ -47,44 +51,20 @@ const remove = async () => {
 </script>
 
 
-<style>
+<style scoped>
 
-ion-buttons {
-  /*
-  overflow:scroll;
-  */
-}
-
-ion-popover {
-  margin:5px;
-  --width: auto;
-  --height: auto;
-  /*
-  --width: auto;
-  --height: auto;
-  --min-width: 200px;
-  --min-height: 200px;
-  --max-height: calc(100vh - 100px);
-  --max-width: calc(100vw - 30px);
-  */
-}
-
-ion-popover ion-content {
+.pop-content {
   max-height: calc(80vh - 100px);
   max-width: calc(100vw - 200px);
   overflow: clip;
 }
 
-ion-content.ion-popover::part(scroll) {
-  overflow:clip;
-  }
-
+.dc-pad {
+  padding: 1rem;
+}
 
 .popcheck {
     text-align:center;
   }
-  
-  
 
 </style>
-

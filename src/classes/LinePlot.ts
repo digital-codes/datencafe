@@ -120,7 +120,7 @@ export class LinePlot extends DcNode {
     if (xConfig !== undefined && xConfig.current != "") {
       xCol = xConfig.current;
     }
-    const xIdx = cols.findIndex((name) => name == xCol);
+    const xIdx = cols.findIndex((name: string) => name == xCol);
     const X = df[cols[xIdx]].values;
     const traces = [];
     for (let i = 0; i < cols.length; i++) {

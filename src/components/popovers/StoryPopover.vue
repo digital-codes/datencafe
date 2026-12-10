@@ -1,65 +1,34 @@
 <template>
-  <ion-content class="ion-padding ion-popover storyPop">
+  <div class="dc-pad storyPop">
     <p>{{ labels[locale].fields.heading }}</p>
     <div>
-      <ion-item >
-        <ion-input type="text" :placeholder="labels[locale].fields.title" v-model="title" />
-      </ion-item>
-      <ion-item >
-        <ion-input type="text" :placeholder="labels[locale].fields.author" v-model="author" />
-        <!-- date set via current date below
-        <ion-input type="text" :placeholder="labels[locale].fields.date" v-model="date" />
-        -->
-      </ion-item>
-      <ion-item>
-        <ion-input type="email" :placeholder="labels[locale].fields.email" v-model="email" />
-      </ion-item>
-      <ion-item>
-      <ion-list class="list">
-        <ion-label>{{ labels[locale].fields.catLabel }}</ion-label>
-      <ion-item>
-      <ion-select :placeholder="labels[locale].fields.cats" v-model="category">
-        <ion-select-option v-for="(c,idx) in labels['en'].categories.labels" :key="idx" :value="cats(idx).label">{{cats(idx).label}}</ion-select-option>
-      </ion-select>
-      </ion-item>
-      </ion-list>
-      </ion-item>
-
-      <ion-item>
-      <ion-list class="list">
-        <ion-label>{{ labels[locale].fields.tagLabel }}</ion-label>
-        <ion-item>
-        <ion-select multiple="true" :placeholder="labels[locale].fields.tags" v-model="tags">
-        <ion-select-option v-for="(t,idx) in labels['en'].tags" :key="idx" :value="tg(idx)">{{tg(idx)}}</ion-select-option>
-      </ion-select>
-      </ion-item>
-      </ion-list>
-      </ion-item>
-      <!-- 
-      <ion-label>Story</ion-label>
-      -->
-      <ion-item class="storyItem">
-      <ion-textarea class="story" v-model="story" 
-      :placeholder="labels[locale].fields.text" :auto-grow="true" maxlength=1000 wrap="soft" inputmode="text"
-        :value="story">
-      </ion-textarea>
-  </ion-item>
-    <ion-button @click="close">{{$t("flow.cfg.close")}}</ion-button>
+      <va-input type="text" :placeholder="labels[locale].fields.title" v-model="title" />
+      <va-input type="text" :placeholder="labels[locale].fields.author" v-model="author" />
+      <va-input type="email" :placeholder="labels[locale].fields.email" v-model="email" />
+      <div class="itemrow">
+        <div class="field list">
+          <span>{{ labels[locale].fields.catLabel }}</span>
+          <va-select :options="catOptions" v-model="category" :placeholder="labels[locale].fields.cats" />
+        </div>
+      </div>
+      <div class="itemrow">
+        <div class="field list">
+          <span>{{ labels[locale].fields.tagLabel }}</span>
+          <va-select :multiple="true" :options="tagOptions" v-model="tags" :placeholder="labels[locale].fields.tags" />
+        </div>
+      </div>
+      <div class="itemrow storyItem">
+        <va-textarea class="story" v-model="story"
+        :placeholder="labels[locale].fields.text" :autosize="true" :maxlength="1000">
+        </va-textarea>
+      </div>
+      <va-button @click="close">{{$t("flow.cfg.close")}}</va-button>
     </div>
-</ion-content>
+</div>
 </template>
 
 <script lang="ts" setup>
-/**
- * handles multiple options
- * returns single item on update  
- * teminates on close (no data)
- * 
- */ 
-import { IonContent, IonButton } from '@ionic/vue';
-import { IonLabel, IonItem, IonInput, IonTextarea } from '@ionic/vue';
-import { IonList, IonSelect, IonSelectOption } from '@ionic/vue';
-
+ 
 import { ref, onMounted, computed } from "vue"
 
 import eventBus from '@/services/eventBus';
@@ -70,7 +39,14 @@ const userStore = UserStore();
 import { useI18n } from 'vue-i18n'
 const { t, locale } = useI18n({ useScope: 'global' })
 
-import labels from "@/assets/stories/catsAndTags.json" 
+import labelsJson from "@/assets/stories/catsAndTags.json" 
+
+type StoryLabels = {
+  fields: Record<string, string>
+  categories: { labels: string[]; icons: string[] }
+  tags: string[]
+}
+const labels = labelsJson as unknown as Record<string, StoryLabels>
 
 const title = ref("")
 const author = ref("")
@@ -79,30 +55,39 @@ const date = ref("")
 const link = ref("")
 const story = ref("")
 const category = ref("")
-const tags = ref([])
+const tags = ref<string[]>([])
 
 const props = defineProps({
-  signal:String
+  signal: String,
+  open: { type: Boolean, default: true },
 })
 
-/*
-const cats = computed(() => {
+const emit = defineEmits<{ (e: "dismiss", payload?: unknown): void }>()
 
-})
-*/
-
-const cats = (idx) => {
+const cats = (idx: number): { label: string; icon: string } => {
   const cat = {"label":labels[locale.value].categories.labels[idx],
   "icon":labels[locale.value].categories.icons[idx]
   }
   return cat
 }
-const tg = (idx) => {
+const tg = (idx: number): string => {
   const tag = labels[locale.value].tags[idx]
   return tag
 }
 
+const catOptions = computed(() =>
+  labels['en'].categories.labels.map((_l: string, idx: number) => {
+    const c = cats(idx)
+    return { text: c.label, value: c.label }
+  })
+)
 
+const tagOptions = computed(() =>
+  labels['en'].tags.map((_t: string, idx: number) => {
+    const val = tg(idx)
+    return { text: val, value: val }
+  })
+)
 
 onMounted(async () => {
   // load from store
@@ -141,7 +126,8 @@ const close = async () => {
   await userStore.setCategory(category.value)
   await userStore.setTags(tags.value)
   await userStore.setText(story.value)
-  await eventBus.emit(props.signal, {"id":"close"});
+  await eventBus.emit(props.signal!, {"id":"close"});
+  emit("dismiss", {"id":"close"});
 
 }
 
@@ -149,56 +135,49 @@ const close = async () => {
 
 
 <style scoped>
-
-ion-buttons {
-  /*
-  overflow:scroll;
-  */
+.dc-pad {
+  padding: 1rem;
 }
-
-ion-popover.storyPop {
-  margin:5px;
-  --width: auto;
-  --height: auto;
-  /*
-  --width: auto;
-  --height: auto;
-  --min-width: 200px;
-  --min-height: 200px;
-  --max-height: calc(100vh - 100px);
-  --max-width: calc(100vw - 30px);
-  */
-}
-
-ion-popover.storyPop ion-content {
-  height: calc(80vh - 20px);
-  width: calc(100vw - 20px);
-  --height: calc(80vh - 20px);
-  --width: calc(100vw - 20px);
-  overflow: clip;
-}
-
-ion-content.ion-popover::part(scroll) {
-  overflow:scroll;
-  }
 
 .storyPop {
-  min-width:300px;
+  margin: 5px;
+  min-width: 300px;
+  max-height: calc(80vh - 20px);
+  max-width: calc(100vw - 20px);
+  overflow-y: auto;
 }
 
-textarea {
-  overflow: scroll;
+.itemrow {
+  padding: 0.5rem 0.75rem;
+  border-radius: 4px;
+}
 
+.itemrow:hover {
+  background-color: var(--dc-bg-alt);
 }
-.storyItem {
-  max-height: 100px;
-}
-.story {
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
 }
 
 .list {
-  width:48%;
+  width: 48%;
+}
+
+.storyItem {
+  max-height: 100px;
+  overflow-y: auto;
+}
+
+:deep(textarea) {
+  overflow: scroll;
+}
+
+:deep(.va-textarea),
+va-select {
+  width: 100%;
 }
 
 </style>
-

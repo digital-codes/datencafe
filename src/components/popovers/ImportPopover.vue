@@ -1,53 +1,23 @@
 <template>
-  <ion-content class="ion-padding ion-popover">
-  <!-- 
+  <div class="dc-pad importPop">
     <p>{{ props.msg }}</p>
-    <ion-segment :value="cols[0]" v-model="seg1" @ionChange="newSeg1">
-        <ion-segment-button v-for="(item,idx) in cols" :key="idx" :value="item">
-        <ion-label>{{ item }}</ion-label>
-        </ion-segment-button>
-    </ion-segment>    
-  -->
-    <p>{{ props.msg }}</p>
-    <ion-button @click="done">OK</ion-button>
-    <ion-button @click="cancel">Cancel</ion-button>
-    <!-- 
-
-    <ion-toolbar>
-      <ion-buttons>
-        <div  v-for="(item,idx) in cols" :key="idx" class="popwrap">
-          <div class="popfield popcheck">
-            <ion-checkbox v-model="colsCheck[idx]" @ionChange="chg"></ion-checkbox>
-          </div>
-          <ion-input class="popfield popinput" type="text" fill="outline" v-model="newCols[idx]" @ionChange="chg">
-          </ion-input>
-        </div>
-    </ion-buttons>
-    </ion-toolbar>    
-    -->
+    <va-button @click="done">OK</va-button>
+    <va-button @click="cancel">Cancel</va-button>
 
     <div class="container" v-if="showPreview">
     <table>
       <thead class="pophead">
         <th  v-for="(item,idx) in cols" :key="idx" class="popwrap">
           <div class="popfield popcheck">
-            <ion-checkbox v-model="colsCheck[idx]" @ionChange="chg"></ion-checkbox>
+            <va-checkbox v-model="colsCheck[idx]" @update:model-value="chg"></va-checkbox>
           </div>
-          <ion-input class="popfield popinput" type="text" fill="outline" v-model="newCols[idx]" @ionChange="chg">
-          </ion-input>
+          <va-input class="popfield popinput" type="text" v-model="newCols[idx]" @update:model-value="chg">
+          </va-input>
         </th>
 
       </thead>
-      <!-- 
-        using active/disabled classes we don't neccessarily need the simple header ...
-      <thead>
-        <th v-for="(name,nidx) in preview.columns" :key="nidx" class="popfield">
-            {{ name }}
-          </th>
-        </thead>
-      -->
       <tbody class="popbody">
-        <tr v-for="(row, rindex) in preview.values" :key="rindex">
+        <tr v-for="(row, rindex) in ((preview?.values ?? []) as unknown[][])" :key="rindex">
           <td v-for="(col, cindex) in row" :key="cindex"  :class="isActive(cindex)">
             {{ col }}
           </td>
@@ -57,35 +27,32 @@
     <div ref="tbl"></div>
   </div>
 
-</ion-content>
+</div>
 </template>
 
 <script lang="ts" setup>
-import { IonContent } from '@ionic/vue';
-import { defineComponent } from 'vue';
-
-import { IonLabel, IonToolbar, IonInput, IonButton, IonButtons, IonCheckbox } from '@ionic/vue';
-
-
 import { ref, onMounted } from "vue"
 import  { DataFrame } from 'danfojs/dist/danfojs-browser/src';
 
 import eventBus from '@/services/eventBus';
 
 const props = defineProps({
-  msg:String,
+  msg: String,
+  open: { type: Boolean, default: true },
   dt: {
     type: DataFrame, 
     required: true,
   },
 })
 
-const cols = ref([])
-const newCols = ref([])
-const colsCheck = ref([])
+const emit = defineEmits<{ (e: "dismiss", payload?: unknown): void }>()
+
+const cols = ref<string[]>([])
+const newCols = ref<string[]>([])
+const colsCheck = ref<boolean[]>([])
 const rows = ref([])
 
-const preview = ref()
+const preview = ref<DataFrame>()
 const showPreview = ref(false)
 
 const chg = async () => {
@@ -105,54 +72,40 @@ const chg = async () => {
 
 onMounted(() => {
   preview.value = props.dt
-  cols.value = props.dt.columns // copy cols
+  cols.value = props.dt.columns as unknown as string[] // copy cols
   newCols.value = JSON.parse(JSON.stringify(props.dt.columns)) // copy to new as well
-  props.dt.columns.forEach((i,idx) => {colsCheck.value[idx] = true}) 
+  props.dt.columns.forEach((i: unknown ,idx: number) => {colsCheck.value[idx] = true}) 
   console.log("Cols:",cols.value,colsCheck.value)
   showPreview.value = true
 })
 
 const done = async () => {
   await eventBus.emit('importSelection', {"close":true,"cols":newCols,"checked":colsCheck});
+  emit("dismiss", {"close":true,"cols":newCols,"checked":colsCheck});
 }
 
 const  cancel = async () => {
   await eventBus.emit('importSelection', {"close":true,"cols":[],"checked":[]});
+  emit("dismiss", {"close":true,"cols":[],"checked":[]});
 }
 
-const isActive = (i) => { 
+const isActive = (i: number): string  => { 
   return colsCheck.value[i] ? "popfield activeCol" : "popfield disabledCol"
 }
 
 </script>
 
 
-<style>
-
-ion-buttons {
-  /*
-  overflow:scroll;
-  */
+<style scoped>
+.dc-pad {
+  padding: 1rem;
 }
 
-ion-popover {
-  margin:5px;
-  --width: auto;
-  --height: auto;
-  /*
-  --width: auto;
-  --height: auto;
-  --min-width: 200px;
-  --min-height: 200px;
-  --max-height: calc(100vh - 100px);
-  --max-width: calc(100vw - 30px);
-  */
-}
-
-ion-popover ion-content {
+.importPop {
+  margin: 5px;
   max-height: calc(80vh - 100px);
   max-width: calc(100vw - 200px);
-  overflow: clip;
+  overflow: auto;
 }
 
 .popcheck {
@@ -160,7 +113,7 @@ ion-popover ion-content {
   }
   
 th.popwrap {
-  border: solid 1px #000;
+  border: solid 1px var(--dc-border);
   width:5rem;
 }
 
@@ -180,36 +133,29 @@ tbody.popbody {
 
 th.popfield {
   box-sizing: border-box;
-  background-color: var(--ion-color-light);
-  border:solid 2px var(--ion-color-dark);
+  background-color: var(--dc-bg-alt);
+  border:solid 2px var(--dc-border);
 }
+
 td.popfield {
   box-sizing: border-box;
   width:5rem;
-  border:solid 1px var(--ion-color-dark);
-  --padding-bottom: 5px;
-  --padding-end: 5px;
-  --padding-start: 5px;
-  --padding-top: 5px;
+  border:solid 1px var(--dc-border);
+  padding: 5px;
 }
 
 td.popfield.activeCol {
-  background-color:var(--ion-color-light);
+  background-color:var(--dc-bg-alt);
 }
+
 td.popfield.disabledCol {
-  background-color:var(--ion-color-light-shade);
+  background-color:var(--dc-surface);
 }
 
-
-ion-input.popfield {
+va-input.popfield {
   box-sizing: border-box;
-    --background: var(--ion-color-light-tint);
-    --padding-bottom: 5px;
-    --padding-end: 5px;
-    --padding-start: 5px;
-    --padding-top: 5px;
-  }
-  
-  
+  background: var(--dc-bg-alt);
+  padding: 5px;
+}
 
 </style>

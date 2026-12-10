@@ -1,29 +1,29 @@
 <template>
-  <ion-content class="ion-content ion-padding settingsPop">
+  <div class="dc-pad settingsPop">
     <p>{{ $t("flow.settings.header") }}</p>
     <div>
-      <ion-text :color="conscolor">{{ $t("flow.settings.consent") }}</ion-text>
-      <ion-item lines="none">
-        <ion-label slot="start">{{ $t("no") }}  </ion-label>
-        <ion-toggle slot="start" v-model="consent"></ion-toggle>
-        <ion-label slot="start">{{ $t("yes") }} </ion-label>
-        <ion-note>{{ $t("flow.settings.gdpr")}}</ion-note>
-      </ion-item>      
-      <ion-text color="primary">{{ $t("flow.settings.fullsize") }} </ion-text>
-      <ion-item  lines="none">
-        <ion-label slot="start">{{ $t("no") }}  </ion-label>
-        <ion-toggle slot="start" v-model="fullsize"></ion-toggle>
-        <ion-label slot="start">{{ $t("yes") }} </ion-label>
-      </ion-item>      
-      <ion-text color="primary">{{ $t("flow.settings.expert") }} </ion-text>
-      <ion-item  lines="none">
-        <ion-label slot="start">{{ $t("no") }}  </ion-label>
-        <ion-toggle slot="start" v-model="expert"></ion-toggle>
-        <ion-label slot="start">{{ $t("yes") }} </ion-label>
-      </ion-item>      
-      <ion-button @click="close">{{$t("flow.cfg.close")}}</ion-button>
+      <span class="headtext" :style="{ color: conscolor === 'danger' ? 'var(--dc-danger)' : 'var(--dc-primary)' }">{{ $t("flow.settings.consent") }}</span>
+      <div class="itemrow">
+        <span>{{ $t("no") }}</span>
+        <va-switch v-model="consent" />
+        <span>{{ $t("yes") }}</span>
+        <span class="dc-note">{{ $t("flow.settings.gdpr")}}</span>
+      </div>
+      <span class="headtext">{{ $t("flow.settings.fullsize") }}</span>
+      <div class="itemrow">
+        <span>{{ $t("no") }}</span>
+        <va-switch v-model="fullsize" />
+        <span>{{ $t("yes") }}</span>
+      </div>
+      <span class="headtext">{{ $t("flow.settings.expert") }}</span>
+      <div class="itemrow">
+        <span>{{ $t("no") }}</span>
+        <va-switch v-model="expert" />
+        <span>{{ $t("yes") }}</span>
+      </div>
+      <va-button @click="close">{{$t("flow.cfg.close")}}</va-button>
     </div>
-  </ion-content>
+  </div>
 </template>
 
 <script lang="ts" setup>
@@ -33,9 +33,6 @@
  * teminates on close (no data)
  * 
  */ 
-import { IonContent, IonButton } from '@ionic/vue';
-import { IonLabel, IonItem, IonToggle, IonText, IonNote } from '@ionic/vue';
-
 import { ref, onMounted, computed } from "vue"
 
 import eventBus from '@/services/eventBus';
@@ -48,14 +45,11 @@ const { t, locale } = useI18n({ useScope: 'global' })
 
 
 const props = defineProps({
-  signal:String
+  signal: String,
+  open: { type: Boolean, default: true },
 })
 
-/*
-const cats = computed(() => {
-
-})
-*/
+const emit = defineEmits<{ (e: "dismiss", payload?: unknown): void }>()
 
 const conscolor = computed(() => { return consent.value ? "danger" : "primary"})
 
@@ -75,68 +69,45 @@ const close = async () => {
   await userStore.setConsent(consent.value)
   await userStore.setFullsize(fullsize.value)
   await userStore.setExpert(expert.value)
-  await eventBus.emit(props.signal, {"id":"close"});
+  await eventBus.emit(props.signal!, {"id":"close"});
+  emit("dismiss", {"id":"close"});
 }
 
 </script>
 
-<style>
-
-
-</style>
-
 <style scoped>
-
-
-ion-buttons {
-  /*
-  overflow:scroll;
-  */
+.dc-pad {
+  padding: 1rem;
 }
 
-ion-content.settingsPop {
-  margin:5px;
-  --width: auto;
-  --height: auto;
-  /*
-  --width: auto;
-  --height: auto;
-  --min-width: 200px;
-  --min-height: 200px;
-  --max-height: calc(100vh - 100px);
-  --max-width: calc(100vw - 30px);
-  */
+.dc-note {
+  color: var(--dc-text-soft);
+  font-size: 90%;
 }
 
-ion-content.settingsPop ion-content {
-  height: calc(80vh - 20px);
-  width: calc(100vw - 20px);
-  --height: calc(80vh - 20px);
-  --width: calc(100vw - 20px);
-  overflow: clip;
+.headtext {
+  display: block;
+  color: var(--dc-primary);
 }
 
-ion-content.ion-content::part(scroll) {
-  overflow:scroll;
-  }
+.itemrow {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 4px;
+}
+
+.itemrow:hover {
+  background-color: var(--dc-bg-alt);
+}
 
 .settingsPop {
-  min-width:300px;
-}
-
-textarea {
-  overflow: scroll;
-
-}
-.storyItem {
-  max-height: 100px;
-}
-.story {
-}
-
-.list {
-  width:48%;
+  margin: 5px;
+  min-width: 300px;
+  max-height: calc(80vh - 20px);
+  max-width: calc(100vw - 20px);
+  overflow-y: auto;
 }
 
 </style>
-
