@@ -10,8 +10,8 @@
   "startStoryHint": "Start the story in the workspace",
   "startStory": "Start story",
   "notimplemented": "Not implemented yet",
-  "prototype":"Prototype",
-  "prerelease":"Caution Prerelease! Text incomplete or misleading",
+  "prototype": "Prototype",
+  "prerelease": "Caution Prerelease! Text incomplete or misleading",
   "titles": {
     "about": "About Daten.Cafe",
     "tutorial": "Tutorials",
@@ -101,7 +101,8 @@
   "charts": {
     "common": {
       "values": "Values",
-      "axis": "Axis"
+      "axis": "Axis",
+      "unconfigured": "Configure to display data"
     },
     "axis": {
       "x": "X-Axis",

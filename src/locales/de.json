@@ -10,8 +10,8 @@
   "startStoryHint": "Starte die Geschichte sofort im Arbeitsbereich",
   "startStory": "Loslegen",
   "notimplemented": "Noch nicht verfügbar",
-  "prototype":"Prototyp",
-  "prerelease":"Achtung Vorabversion! Texte unvollständig oder irreführend",
+  "prototype": "Prototyp",
+  "prerelease": "Achtung Vorabversion! Texte unvollständig oder irreführend",
   "titles": {
     "about": "Über Daten.Cafe",
     "tutorial": "Anleitungen",
@@ -101,7 +101,8 @@
   "charts": {
     "common": {
       "values": "Werte",
-      "axis": "Achse"
+      "axis": "Achse",
+      "unconfigured": "Konfigurieren, um Daten anzuzeigen"
     },
     "axis": {
       "x": "X-Achse",

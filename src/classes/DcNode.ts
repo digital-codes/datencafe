@@ -10,6 +10,8 @@ import { PubStore } from "@/services/PubStore";
 import testFetch from "@/services/TestFetch";
 import { UserStore } from "@/services/UserStore";
 const userStore = UserStore();
+// i18n for the unconfigured placeholder
+import i18n from "@/i18n";
 
 
 // dataframe
@@ -110,6 +112,9 @@ export class DcNode {
   _signals: SigPort[] = []; // listening to
   _root = false;
   _valid = false;
+  // visualization nodes render nothing until configured — either via the
+  // config popover or by loading a configuration from a stored design
+  _configured = false;
   _eval: (...parms: any[]) => any = () => {
     alert("eval function undefined");
   };
@@ -160,6 +165,58 @@ export class DcNode {
     this._specs = [] as DataSpecs []
     this._name = id; // initialize with id as name
     DcNode.print("Created: " + this._id + " as " + this._name);
+  }
+  // instance methods
+  // draw gate: visualization nodes without a configuration show a placeholder
+  // instead of a chart built from arbitrary defaults
+  awaitConfiguration(el: HTMLElement | null): boolean {
+    if (this._configured) {
+      return false;
+    }
+    if (el !== null) {
+      el.innerHTML =
+        "<p class='dfEmpty'>" +
+        String(i18n.global.t("charts.common.unconfigured")) +
+        "</p>";
+    }
+    return true;
+  }
+
+  // merge surviving currents from a stored/imported config after the node
+  // rebuilt its option list (export/import contract: config must become
+  // active when loaded from the store)
+  restoreCurrents(
+    newOptions: Array<{
+      id: string;
+      current?: unknown;
+      value?: unknown;
+      min?: unknown;
+      max?: unknown;
+      type?: string;
+    }>
+  ): void {
+    const old = (this.config?.options ?? []) as Array<{
+      id: string;
+      current?: unknown;
+    }>;
+    for (const opt of newOptions) {
+      const prev = old.find((o) => o.id === opt.id);
+      if (prev === undefined || prev.current === undefined || prev.current === "") {
+        continue;
+      }
+      if (Array.isArray(opt.value)) {
+        if (opt.value.includes(prev.current)) {
+          opt.current = prev.current;
+        }
+      } else if (opt.type === "number") {
+        const num = Number(prev.current);
+        const min = opt.min === undefined ? -Infinity : Number(opt.min);
+        const max = opt.max === undefined ? Infinity : Number(opt.max);
+        if (!isNaN(num) && num >= min && num <= max) {
+          opt.current = num;
+        }
+      }
+    }
   }
   // static methods
   // data specs
@@ -309,6 +366,12 @@ export class DcNode {
   }
   set valid(x) {
     this._valid = x;
+  }
+  get configured(): boolean {
+    return this._configured;
+  }
+  set configured(x: boolean) {
+    this._configured = x;
   }
   get icon(): string | null {
     return this._icon;

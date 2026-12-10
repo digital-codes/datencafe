@@ -45,11 +45,14 @@ export class LinRegress extends DcNode {
       DcNode.print("Set option:" + options[i]);
     }
     if (this.signals.length < 1) {
+      // configuration still active for later updates
+      this.configured = true;
       return;
     }
     // just use first signal to trigger an update
     const src = this.signals[0].signal.split("-")[1];
     DcNode.print("Updating from:" + src);
+    this.configured = true;
     await this.draw(src)
   }
   // --------------------------------------------------
@@ -109,6 +112,8 @@ export class LinRegress extends DcNode {
           current: cols[0],
         },
       ]
+      // restore currents from a configuration loaded from the store
+      this.restoreCurrents(config.options);
       this.config = config;
     }
 
@@ -130,6 +135,12 @@ export class LinRegress extends DcNode {
     if (target === undefined || target == null) {
       throw new Error("Invalid ID: " + String(divId));
     }
+
+    // visualization nodes stay empty until configured (popover or stored config)
+    if (this.awaitConfiguration(target)) {
+      return;
+    }
+
     // new plot
     // Define layout and trace
     // check if we have the xaxis + yaxis configured
@@ -153,8 +164,19 @@ export class LinRegress extends DcNode {
 
     // regression needs numbers on both axes: fall back from text columns,
     // keeping x and y on different columns
-    let xIdx = pickNumericCol(ctypes, cols.findIndex((name: string) => name == xCol));
-    const yIdx = pickNumericCol(ctypes, cols.findIndex((name: string) => name == yCol), xIdx);
+    const selX = cols.findIndex((name: string) => name == xCol);
+    const selY = cols.findIndex((name: string) => name == yCol);
+    const xIdx = pickNumericCol(ctypes, selX);
+    const yIdx = pickNumericCol(ctypes, selY, xIdx);
+    // keep popover + axis labels on the actually rendered columns
+    if ((xConfig !== undefined && selX !== xIdx) || (yConfig !== undefined && selY !== yIdx)) {
+      const config = this.config;
+      if (xConfig !== undefined && selX !== xIdx) xConfig.current = cols[xIdx];
+      if (yConfig !== undefined && selY !== yIdx) yConfig.current = cols[yIdx];
+      // restore currents from a configuration loaded from the store
+      this.restoreCurrents(config.options);
+      this.config = config;
+    }
     const X = df.column(cols[xIdx]);
     const Y = df.column(cols[yIdx]);
 
@@ -211,7 +233,10 @@ export class LinRegress extends DcNode {
       series,
     };
 
-    this.plot = chart(document.getElementById(divId)!);
+    if (this.plot === null) {
+      target.innerHTML = ""; // remove placeholder
+    }
+    this.plot = chart(target);
     this.plot.setOption(option);
     this.plot.resize();
 

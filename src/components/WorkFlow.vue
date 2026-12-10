@@ -197,6 +197,11 @@ const settingsOpen = ref(false);
 const cfgValueOpen = ref(false);
 const cfgSelectOpen = ref(false);
 const cfgMixedOpen = ref(false);
+// remount keys: the popover components snapshot options in onMounted, so a
+// fresh mount per open is needed for currents/labels to match the node config
+const cfgValueKey = ref(0);
+const cfgSelectKey = ref(0);
+const cfgMixedKey = ref(0);
 const ctxOpen = ref(false);
 const inputselOpen = ref(false);
 const nodeOpen = ref(false);
@@ -1044,6 +1049,7 @@ const openCfgValuePopover = async (options: any) => {
     }
   });
   cfgValueResult.value = null;
+  cfgValueKey.value++; // fresh popover state per open
   cfgValueOptions.value = options;
   cfgValueOpen.value = true;
   popover.value = { open: true, dismiss: cfgValueFinish };
@@ -1091,6 +1097,7 @@ const openCfgSelectPopover = async (options: any) => {
     }
   });
   cfgSelectResult.value = null;
+  cfgSelectKey.value++; // fresh popover state per open
   cfgSelectOptions.value = options;
   cfgSelectOpen.value = true;
   popover.value = { open: true, dismiss: cfgSelectFinish };
@@ -1138,6 +1145,7 @@ const openCfgMixedPopover = async (options: any) => {
     }
   });
   cfgMixedResult.value = null;
+  cfgMixedKey.value++; // fresh popover state per open
   cfgMixedOptions.value = options;
   cfgMixedOpen.value = true;
   popover.value = { open: true, dismiss: cfgMixedFinish };
@@ -1654,6 +1662,11 @@ async function initFlow(design: any) {
         // configure
         //console.log("Config:", n.config);
         instance.config = n.config;
+        // a configuration loaded from the store activates the node at once
+        // (visualization nodes otherwise wait for an explicit configure)
+        if (n.config?.options?.length > 0) {
+          instance.configured = true;
+        }
         // FIXME check running state on generator
         if (instance.type == NodeSpec.GEN) {
           const runIdx = instance.config.options.findIndex((item: any) => {
@@ -2357,7 +2370,7 @@ const openSettings = () => {
     @close="cfgValueClosed"
   >
     <div class="pop-panel">
-      <CfgValuePop signal="popUp" :options="cfgValueOptions" />
+      <CfgValuePop :key="cfgValueKey" signal="popUp" :options="cfgValueOptions" />
     </div>
   </va-dropdown>
   <va-dropdown
@@ -2369,7 +2382,7 @@ const openSettings = () => {
     @close="cfgSelectClosed"
   >
     <div class="pop-panel">
-      <CfgSelectPop signal="popUp" :options="cfgSelectOptions" />
+      <CfgSelectPop :key="cfgSelectKey" signal="popUp" :options="cfgSelectOptions" />
     </div>
   </va-dropdown>
   <va-dropdown
@@ -2381,7 +2394,7 @@ const openSettings = () => {
     @close="cfgMixedClosed"
   >
     <div class="pop-panel">
-      <CfgMixedPop signal="popUp" :options="cfgMixedOptions" />
+      <CfgMixedPop :key="cfgMixedKey" signal="popUp" :options="cfgMixedOptions" />
     </div>
   </va-dropdown>
   <va-dropdown

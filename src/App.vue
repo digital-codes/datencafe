@@ -12,7 +12,13 @@
         @toggle-menu="menuOpen = !menuOpen"
       />
       <main id="main-content" class="page-host">
-        <router-view />
+        <!-- keep workspace state (flow nodes, charts, map) alive across the
+             pdf/print round-trip and navigation -->
+        <router-view v-slot="{ Component }">
+          <keep-alive include="WorkPage">
+            <component :is="Component" />
+          </keep-alive>
+        </router-view>
       </main>
     </div>
   </div>

@@ -45,11 +45,14 @@ export class HistoPlot extends DcNode {
       DcNode.print("Set option:" + options[i]);
     }
     if (this.signals.length < 1) {
+      // configuration still active for later updates
+      this.configured = true;
       return;
     }
     // just use first signal to trigger an update
     const src = this.signals[0].signal.split("-")[1];
     DcNode.print("Updating from:" + src);
+    this.configured = true;
     await this.draw(src)
   }
   // --------------------------------------------------
@@ -94,6 +97,8 @@ export class HistoPlot extends DcNode {
           current: cols[cols.length - 1],
         },
       ];
+      // restore currents from a configuration loaded from the store
+      this.restoreCurrents(config.options);
       this.config = config;
     }
     // draw
@@ -102,7 +107,7 @@ export class HistoPlot extends DcNode {
   // ------- do the drawing
   private async draw(src: string) {
     const dt = DcNode.providers.getDataById(src);
-    // draw guard: no data yet (edge wired before the source ran) or an
+// draw guard: no data yet (edge wired before the source ran) or an
     // empty frame — leave the current chart as-is instead of throwing
     if (!dt) {
       DcNode.print("No data on " + this.id + ", skipping draw");
@@ -114,6 +119,11 @@ export class HistoPlot extends DcNode {
     if (target === undefined || target == null) {
       throw new Error("Invalid ID: " + String(divId));
     }
+    // visualization nodes stay empty until configured (popover or stored config)
+    if (this.awaitConfiguration(target)) {
+      return;
+    }
+
     // check if we have the xaxis configured
     const xConfig = this.config.options.find(
       (option: any) => option.id == "xaxis"
@@ -124,8 +134,17 @@ export class HistoPlot extends DcNode {
       xCol = xConfig.current;
     }
     let xIdx = cols.findIndex((name: string) => name == xCol);
+    const selected = xIdx;
     // histogram needs numbers: fall back from a text selection
     xIdx = pickNumericCol(DcNode.dfd.ctypes(df), xIdx);
+    // keep popover + axis labels on the actually rendered column
+    if (xConfig !== undefined && selected !== xIdx) {
+      const config = this.config;
+      xConfig.current = cols[xIdx];
+      // restore currents from a configuration loaded from the store
+      this.restoreCurrents(config.options);
+      this.config = config;
+    }
     const X = df.column(cols[xIdx]).values;
     // histogram = binned bar series (adapter binning: Freedman-Diaconis,
     // Sturges fallback; empty input -> empty chart, single value -> 1 bin)
@@ -143,6 +162,9 @@ export class HistoPlot extends DcNode {
       series,
     };
 
+    if (this.plot === null) {
+      target.innerHTML = ""; // remove placeholder
+    }
     this.plot = chart(target);
     this.plot.setOption(option);
     this.plot.resize();
