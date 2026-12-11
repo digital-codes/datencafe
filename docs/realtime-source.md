@@ -41,15 +41,21 @@ datencafe. Owner-facing; the code references point at the current tree.
    of the localhost branch against its docroot — deploy real keys as
    configured in config.php.
 
-### Sandboxing (decided, revisit in phase 08)
+### Sandboxing (decided)
 
 The proxy is a stateless fetch relay (no DB, no sessions, no per-user files;
 the in-request temp file is unlinked). "Wipe after logout/JWT expiry" already
 holds: the client drops the token and the server keeps no per-user state.
-A podman-style sandbox per dummy session was considered and rejected — the
-lifecycle overhead (images, reaper, podman socket for php-fpm) outweighs the
-protection of zero state. If isolation is ever needed, prefer a
-`systemd-run` micro-sandbox around the fetch call before any container.
+
+**Owner decision (persisted): no sandboxing — the backend stays stateless
+even when the agent assistant (phase 08) lands.** Follow-up state travels
+with the messages as a compressed, sealed token instead (pattern:
+`digital-codes/riski` `docs/request-thread.md` — HMAC-sealed
+`{q0, thread, top_docs}` blobs per `session_id`, opened and re-sealed per
+request). When phase 08 adopts this: the seal secret is deployment
+configuration (a missing secret silently flattened threads in riski) and a
+failed open must surface, never silently restart a thread. The proxy needs
+no change for it.
 
 ## Dataset load strategy (3 steps)
 
