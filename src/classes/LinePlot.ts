@@ -85,6 +85,7 @@ export class LinePlot extends DcNode {
       // set new config, default pick first column as x
       // -------
       // set config from columns
+      const storedOptions = this.config?.options as any[];
       const config = this.config;
       config.pop = "mixed";
       config.options = [
@@ -98,7 +99,7 @@ export class LinePlot extends DcNode {
         },
       ];
       // restore currents from a configuration loaded from the store
-      this.restoreCurrents(config.options);
+      this.restoreCurrents(storedOptions, config.options);
       this.config = config;
     }
     // draw

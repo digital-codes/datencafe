@@ -317,6 +317,7 @@ export function buildHistogramSeries(name: string, bins: HistogramBin[]): BarSer
 interface HandleInternals extends ChartHandle {
   readonly el: HTMLElement;
   readonly instance: echarts.ECharts;
+  raw(): echarts.EChartsCoreOption | null;
   retheme(): void;
   disposed(): boolean;
 }
@@ -384,6 +385,9 @@ function makeHandle(el: HTMLElement, instance: echarts.ECharts): HandleInternals
   const handle: HandleInternals = {
     el,
     instance,
+    raw(): echarts.EChartsCoreOption | null {
+      return rawOption;
+    },
     setOption(option: echarts.EChartsCoreOption): void {
       rawOption = option;
       // notMerge: every draw replays complete state (series may shrink)
@@ -431,6 +435,19 @@ function makeHandle(el: HTMLElement, instance: echarts.ECharts): HandleInternals
 export function disposeChart(el: HTMLElement | null): void {
   if (el === null) return;
   liveHandles.get(el)?.dispose();
+}
+
+// read-only inspection for tests/smoke: the option the node last handed to
+// the adapter (pre-theme) — "echarts displays what it gets"
+export function lastChartOption(el: HTMLElement | null): echarts.EChartsCoreOption | null {
+  if (el === null) return null;
+  return liveHandles.get(el)?.raw() ?? null;
+}
+
+// read-only access to the live instance (merged option via getOption())
+export function chartInstance(el: HTMLElement | null): echarts.ECharts | null {
+  if (el === null) return null;
+  return liveHandles.get(el)?.instance ?? null;
 }
 
 // number of live handles (smoke checks)

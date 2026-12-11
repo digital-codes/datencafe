@@ -89,6 +89,7 @@ export class KmeansCluster extends DcNode {
     if (oldSpecs.length == 0 || this.specsChanged(specs)) {
       this.specs = specs;
       // set config from columns
+      const storedOptions = this.config?.options as any[];
       const config = this.config;
       config.pop = "mixed";
       config.options = [
@@ -120,7 +121,7 @@ export class KmeansCluster extends DcNode {
         },
       ];
       // restore currents from a configuration loaded from the store
-      this.restoreCurrents(config.options);
+      this.restoreCurrents(storedOptions, config.options);
       this.config = config;
     }
     await this.draw(src);
@@ -185,8 +186,6 @@ export class KmeansCluster extends DcNode {
       const config = this.config;
       if (xConfig !== undefined && selX !== xIdx) xConfig.current = cols[xIdx];
       if (yConfig !== undefined && selY !== yIdx) yConfig.current = cols[yIdx];
-      // restore currents from a configuration loaded from the store
-      this.restoreCurrents(config.options);
       this.config = config;
     }
     const xName = cols[xIdx]

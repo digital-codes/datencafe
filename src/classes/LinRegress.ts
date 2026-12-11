@@ -92,6 +92,7 @@ export class LinRegress extends DcNode {
       // set new config, default pick first column as x
       // -------
       // set config from columns
+      const storedOptions = this.config?.options as any[];
       const config = this.config
       config.pop = "mixed"
       config.options = [
@@ -113,7 +114,7 @@ export class LinRegress extends DcNode {
         },
       ]
       // restore currents from a configuration loaded from the store
-      this.restoreCurrents(config.options);
+      this.restoreCurrents(storedOptions, config.options);
       this.config = config;
     }
 
@@ -173,8 +174,6 @@ export class LinRegress extends DcNode {
       const config = this.config;
       if (xConfig !== undefined && selX !== xIdx) xConfig.current = cols[xIdx];
       if (yConfig !== undefined && selY !== yIdx) yConfig.current = cols[yIdx];
-      // restore currents from a configuration loaded from the store
-      this.restoreCurrents(config.options);
       this.config = config;
     }
     const X = df.column(cols[xIdx]);

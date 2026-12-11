@@ -184,8 +184,10 @@ export class DcNode {
 
   // merge surviving currents from a stored/imported config after the node
   // rebuilt its option list (export/import contract: config must become
-  // active when loaded from the store)
+  // active when loaded from the store). The stored options must be captured
+  // BEFORE config.options is replaced.
   restoreCurrents(
+    storedOptions: Array<{ id: string; current?: unknown }> | undefined,
     newOptions: Array<{
       id: string;
       current?: unknown;
@@ -195,12 +197,11 @@ export class DcNode {
       type?: string;
     }>
   ): void {
-    const old = (this.config?.options ?? []) as Array<{
-      id: string;
-      current?: unknown;
-    }>;
+    if (!Array.isArray(storedOptions)) {
+      return;
+    }
     for (const opt of newOptions) {
-      const prev = old.find((o) => o.id === opt.id);
+      const prev = storedOptions.find((o) => o.id === opt.id);
       if (prev === undefined || prev.current === undefined || prev.current === "") {
         continue;
       }
