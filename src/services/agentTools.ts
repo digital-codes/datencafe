@@ -443,23 +443,76 @@ export function extractToolCalls(content: string): {
       repairable = true;
       continue;
     }
-    // accepted: {name, arguments} | {type:'function', name, arguments} |
-    // {function: {name, arguments}} | {tool: name, arguments}
-    const name = obj.name ?? obj.function?.name ?? obj.tool;
-    let args = obj.arguments ?? obj.function?.arguments ?? {};
-    if (typeof args === "string") {
-      try {
-        args = JSON.parse(args);
-      } catch {
-        args = {};
-      }
-    }
-    if (typeof name !== "string" || name === "") {
+    const c = callFromObject(obj);
+    if (c) {
+      calls.push(c);
+    } else {
       repairable = true;
-      continue;
     }
-    calls.push({ tool: name, arguments: args as Record<string, unknown> });
   }
   if (found) stripped = content.replace(tagRe, "").trim();
+
+  // provider-independent fallback: bare or fenced JSON tool objects without
+  // tags (llama.cpp models often answer that way); also the {"action":…}
+  // envelope from the JSON-fallback prompt
+  if (calls.length === 0) {
+    const jsonCandidates: string[] = [];
+    const fenceRe = /```(?:json)?\s*([\s\S]*?)```/gi;
+    let fm: RegExpExecArray | null;
+    while ((fm = fenceRe.exec(stripped)) !== null) jsonCandidates.push(fm[1].trim());
+    jsonCandidates.push(stripped.trim());
+    for (const cand of jsonCandidates) {
+      // parseJsonLoose finds the first {...} even in chattering prose
+      const c = callFromObject(parseJsonLoose(cand));
+      if (c) {
+        calls.push(c);
+        // consumed the whole answer
+        stripped = stripped.replace(cand, "").trim();
+        break;
+      }
+    }
+  }
   return { calls, stripped: stripped.trim(), repairable: repairable && calls.length === 0 };
+}
+
+// normalise one candidate object into a call, or null
+function callFromObject(obj: any): ExtractedCall | null {
+  if (typeof obj !== "object" || obj === null) return null;
+  // accepted: {name, arguments} | {type:'function', name|function} |
+  // {function:{name,arguments}} | {tool, arguments} | {action:{tool,arguments}}
+  if (obj.action && typeof obj.action.tool === "string") {
+    return { tool: obj.action.tool, arguments: obj.action.arguments ?? {} };
+  }
+  const name = obj.name ?? obj.function?.name ?? obj.tool;
+  if (typeof name !== "string" || name === "") return null;
+  let args = obj.arguments ?? obj.function?.arguments ?? {};
+  if (typeof args === "string") {
+    try {
+      args = JSON.parse(args);
+    } catch {
+      args = {};
+    }
+  }
+  return { tool: name, arguments: args as Record<string, unknown> };
+}
+
+// JSON.parse that tolerates stray text before/after (and AROUND) the
+// object: models append chatter, tool-limit notes, fences
+function parseJsonLoose(text: string): any {
+  const s = text.trim();
+  try {
+    return JSON.parse(s);
+  } catch {
+    /* fallthrough */
+  }
+  const start = s.indexOf("{");
+  if (start === -1) return null;
+  for (let j = s.indexOf("}", start); j !== -1; j = s.indexOf("}", j + 1)) {
+    try {
+      return JSON.parse(s.slice(start, j + 1));
+    } catch {
+      /* try the next closing brace */
+    }
+  }
+  return null;
 }

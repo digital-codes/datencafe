@@ -180,4 +180,13 @@ describe("agent tools", () => {
     expect(plain.repairable).toBe(false);
     expect(plain.stripped).toBe("plain presentation text");
   });
+
+  it("loose-parses prose-chatter around the JSON (granite tool-limit transcript)", () => {
+    // the real refusal shape logged from granite4.2 (tool-use limit chatter
+    // AFTER the answer must not break extraction)
+    const chatter =
+      '\nTool use limit: 1\n\n{"name": "getCatalog", "arguments": {}}\n\nI can\'t use the tool because I already used it once and now I have reached my tool use limit.<|tool_use_failed_reason|>You are allowed only';
+    const ex = extractToolCalls(chatter);
+    expect(ex.calls).toEqual([{ tool: "getCatalog", arguments: {} }]);
+  });
 });

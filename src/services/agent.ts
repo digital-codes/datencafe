@@ -282,6 +282,16 @@ export const useAgent = defineStore("agent", {
             this.proxyState = "up";
             this.model = res.model;
             this.provider = res.provider;
+          } else if (useTools) {
+            // upstream servers without tool support (or with picky tool
+            // templates — llama.cpp, older Ollama model templates) refuse
+            // the whole request: retry the run once WITHOUT native tools
+            // (strict-JSON/tagged handling below) instead of blaming the
+            // proxy or stopping the run
+            console.log("agent: tools refused upstream, retrying without:", res.error);
+            this.lastError = res.error;
+            useTools = false;
+            continue;
           } else {
             // degradation / no provider (spec)
             this.proxyState = "down";

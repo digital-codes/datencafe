@@ -188,8 +188,27 @@ in `tests/agentPrompts.test.ts`).
 
 ```bash
 npx vitest run tests/journal.test.ts       # journal + undo + offline restore
-npx vitest run tests/agentTools.test.ts    # manifests, gating, invalid actions
+npx vitest run tests/agentTools.test.ts    # manifests, gating, invalid actions,
+                                           # tool-call extraction (tagged, fenced,
+                                           # bare JSON, prose chatter)
 npx vitest run tests/agentPrompts.test.ts  # locale contract, no-code-prompts
 npx vitest run tests/agentDegradation.test.ts  # no-proxy degradation
 npm test && npm run typecheck              # full suite
+```
+
+### Real-API tests (live OpenAI-compatible endpoints)
+
+`tests/realProvider.test.ts` runs against an actual provider — it skips itself
+when no endpoint is reachable (CI stays green). Tool handling must be
+provider-independent: native `tool_calls` (Ollama /v1, hosted) AND text-mode
+(tagged `<toolcall>`, fenced or bare JSON, prose chatter) are both extracted
+and executed; servers that refuse the tool payload (HTTP 400, e.g. models
+without tool templates) let the client retry without tools.
+
+```bash
+# against the machine's Ollama (default; capability-probed model pick):
+AGENT_API_TEST_FORCE=1 npx vitest run tests/realProvider.test.ts
+
+# against an llama.cpp server or a hosted endpoint:
+AGENT_API_BASE=http://127.0.0.1:8080 AGENT_TEST_MODEL=granite-4.1-3b-Q8_0   AGENT_API_TEST_FORCE=1 npx vitest run tests/realProvider.test.ts
 ```
