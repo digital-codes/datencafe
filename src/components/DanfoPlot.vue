@@ -216,7 +216,8 @@ let pos = element.offsetTop;
   }
 
   .wrapFree {
-    overflow:scroll;
+    overflow: scroll;
+    overflow-x: hidden;
   }
 
 
@@ -234,29 +235,32 @@ h3 {
   }
   /* compute table width from number of columns in display class
   and set width via item prop. Scrolling-X handled via chartitem  */
-  .dftable {
-    color:#000;
-    background-color:#ccf;
-    height:350px;
-    width: calc(38vw);
-  }
-
+  /* charts/tables/maps size to the display pane (100%), never wider than
+     the padded container — prevents the horizontal scrollbar and keeps
+     x-axis labels inside the visible area */
   .dfchart {
     color:#000;
     background-color:#cfc;
     height:350px;
-    width: calc(38vw);
+    width: 100%;
+    box-sizing: border-box;
   }
 
   .dfmap {
     color:#000;
     background-color:#cfc;
     height:350px;
-    width: calc(38vw);
+    width: 100%;
+    box-sizing: border-box;
   }
 
-  /* dynamically inserted table markup + empty state (no scoped data attrs) */
+  /* table container: pane width, scrolls internally */
   .dftable {
+    color:#000;
+    background-color:#ccf;
+    height:350px;
+    width: 100%;
+    box-sizing: border-box;
     overflow: auto;
   }
 
@@ -291,25 +295,10 @@ h3 {
       padding-right: 10px;
     }
 
-    .dftable {
-    color:#000;
-    background-color:#ccf;
-    height:350px;
-    width: calc(85vw);
-  }
-
-  .dfchart {
-    color:#000;
-    background-color:#cfc;
-    height:350px;
-    width: calc(85vw);
-  }
-
-  .dfmap {
-    color:#000;
-    background-color:#cfc;
-    height:350px;
-    width: calc(85vw);
+    .dftable,
+    .dfchart,
+    .dfmap {
+    width: 100%;
   }
 
   }
