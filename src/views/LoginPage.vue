@@ -60,7 +60,7 @@ const prerelease = inject<boolean>("prerelease")
 import { UserStore } from '@/services/UserStore'
 const userStore = UserStore()
 
-import { PreFixes } from "@/services/GlobalDefs";
+import { PreFixes, DEVPROXY } from "@/services/GlobalDefs";
 
 const loggedIn = ref(false)
 const loginFailed = ref(false)
@@ -83,7 +83,7 @@ const submitForm = async () => {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(form.value)
   }
-  const urls = ["/php/corsProxyLogin.php",'http://localhost:9000/php/corsProxyLogin.php']
+  const urls = ["/php/corsProxyLogin.php", DEVPROXY + "/php/corsProxyLogin.php"]
   for (let i = 0; i < urls.length; i++) {
     try {
       const u = urls[i]
@@ -116,7 +116,7 @@ const submitForm = async () => {
 }
 
   /*
-  fetch('http://localhost:9000/php/corsProxyLogin.php', requestOptions)
+  fetch(DEVPROXY + '/php/corsProxyLogin.php', requestOptions)
   .then(response => {
     if (!response.ok) {
       loginBad.value = true

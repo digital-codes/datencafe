@@ -5,6 +5,8 @@
 // instead of the public templates. The export helper composites base tiles +
 // the vector overlay pane into one PNG dataURL (in-repo, no new dependency).
 
+import { DEVPROXY } from "@/services/GlobalDefs";
+
 export interface TileSource {
   name: string;
   url: string;
@@ -57,7 +59,7 @@ export function tileLayerConfig(
     const parms = "?token=" + proxy.token + "&z={z}&x={x}&y={y}";
     const host = proxy.hostname ?? window.location.hostname;
     url = host.includes("localhost")
-      ? "http://localhost:9000/php/tileProxy.php" + parms
+      ? DEVPROXY + "/php/tileProxy.php" + parms
       : "/php/tileProxy.php" + parms;
   }
   return {

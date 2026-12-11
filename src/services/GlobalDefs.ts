@@ -1,6 +1,11 @@
 // gloabl definitions of types, const, enums
 export const Version = "0.7"
 
+// dev fallback host for the same-origin PHP proxies (login, dataset CORS
+// proxy, tile proxy) when the app runs from the Vite dev server; the
+// deployed app uses the same-origin paths
+export const DEVPROXY = "http://localhost:9000"
+
 export enum PreFixes {
   PLOTPREFIX = "DFPLOT-",
   LSTOKPREFIX = "DCTOK",
