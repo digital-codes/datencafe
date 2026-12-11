@@ -3,6 +3,54 @@
 Phase 05 (`split-05-dataset-io-and-proxy`) operations documentation for
 datencafe. Owner-facing; the code references point at the current tree.
 
+## Accounts, login and JWT seeding
+
+There is **no sign-up endpoint and no user self-registration** — an account
+exists once the owner adds a row to `users.csv`. Login and sign-up are the
+same call:
+
+```
+LoginForm.vue ── POST /php/corsProxyLogin.php {username, password}
+   └─ localhost request?  → forced token uid=LOCALHOST, role=dummy
+   └─ else scan users.csv rows <name>,<bcrypt>[,<role>]
+        password_verify OK → makeToken(username, role):
+          RS256 signed with private.pem
+          iss/aud = https://daten.cafe (pinned on BOTH ends)
+          jti = config secret, nbf = now-1h (clock skew), exp = now+4h
+          uid = username, role = "user" | "dummy"
+        → response { token, publicPem }
+   └─ client UserStore.setToken: jose.jwtVerify (same iss/aud) → persist
+      token+key in localStorage (DCTOK/DCKEY); every verify failure wipes it
+   └─ proxy requests carry Authorization: Bearer <token>
+```
+
+Backend actions to seed login (deployment checklist):
+
+1. Keys: `php tools/mkKey.php` (stdout only) → store the pair outside the
+   web root, point config.php at the paths. Login signs with the private
+   key; client and exec/tile endpoints verify with the public key.
+2. `users.csv`: one row per user, hash via
+   `php -r 'echo password_hash("<pwd>", PASSWORD_DEFAULT);'`.
+   Demo/test seed: `any,<bcrypt(12341234)>,dummy`. Real accounts: omit
+   `role` → `user`.
+3. `config.php`: real paths + a fresh `jti_claim` secret (never committed).
+4. `composer install` in `public/php/` (lcobucci/jwt).
+5. Smoke: POST login → decode the JWT middle segment → `uid`/`role` as
+   expected; wrong password → 401. (Verified locally in phase 05: matrix
+   dummy/user/401/forced-localhost — see phase notes.)
+
+Caveats:
+
+- **No password change / no user management UI** — accounts are
+  users.csv rows.
+- **No revocation**: the proxy is stateless, so removing a user row takes
+  effect at their next login but an already-issued JWT stays valid **up to
+  its 4-hour expiry**. If shorter revocation is ever needed, that means
+  short expiries plus re-login, or a token blocklist (none today).
+- **iss/aud pinned to `https://daten.cafe`** on the server (makeToken) and
+  client (jwtVerify). Another deployment domain still works, but
+  domain-scoped tokens would require changing both together.
+
 ## Proxy deployment (`public/php/`)
 
 1. `composer install` inside `public/php/` (lcobucci/jwt under `vendor/`,
