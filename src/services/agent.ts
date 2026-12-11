@@ -13,8 +13,10 @@
 import { defineStore } from "pinia";
 import {
   executeTool,
+  extractToolCalls,
   openAITools,
   type ToolContext,
+  type ExtractedCall,
 } from "@/services/agentTools";
 import { agentPrompts, type AgentPrompts } from "@/services/agentPrompts";
 import { useJournal } from "@/services/journal";
@@ -181,6 +183,39 @@ export const useAgent = defineStore("agent", {
       );
     },
 
+    // execute tagged tool calls from small models; failures land as trace
+    // entries and become repair context in the next round
+    async runExtractedCalls(
+      extracted: ExtractedCall[],
+      trace: TraceEntry[],
+      prompt: AgentPrompts,
+      writeAllowed: boolean
+    ): Promise<void> {
+      for (const c of extracted) {
+        const toolCtx: ToolContext = { actor: "agent", writeAllowed };
+        const outcome = await executeTool(c.tool, c.arguments, toolCtx);
+        const label =
+          prompt.texts.traceLabels[c.tool] ??
+          c.tool;
+        trace.push({
+          tool: c.tool,
+          label: outcome.ok ? label : `${label} — ${outcome.error ?? ""}`.slice(0, 60),
+          detail: JSON.stringify(c.arguments).slice(0, 80),
+          ok: outcome.ok,
+          at: Date.now(),
+        });
+        if (outcome.ok) {
+          this.push({
+            role: "tool",
+            content: JSON.stringify(outcome.result).slice(0, 4000),
+            toolName: c.tool,
+          } as Partial<ChatMessage> as any);
+          const toolMsg: any = this.messages[this.messages.length - 1];
+          toolMsg.__wire = true;
+        }
+      }
+    },
+
     wireContents(history: ChatMessage[]): Array<Record<string, unknown>> {
       return history
         .filter((m) => m.role !== "tool" || (m as any).__wire)
@@ -307,6 +342,24 @@ export const useAgent = defineStore("agent", {
             continue; // next round with the tool results
           }
 
+          // ---- text answer: tagged tool calls from small models first
+          const extracted = extractToolCalls(msg.content ?? "");
+          if (extracted.calls.length > 0) {
+            this.push({ role: "assistant", content: extracted.stripped, trace });
+            await this.runExtractedCalls(extracted.calls, trace, prompt, ctxWriteAllowed());
+            continue; // next round with the tool results
+          }
+          if (extracted.repairable) {
+            // tag envelope present but unusable (e.g. missing tool name):
+            // repair round with a precise complaint, bounded by maxSteps
+            this.push({ role: "assistant", content: extracted.stripped, trace });
+            this.push({
+              role: "user",
+              content: "Invalid tool call: the tool name is missing. " + prompt.jsonFallback,
+            });
+            continue;
+          }
+
           // ---- plain message: strict-JSON envelope (cards/plan) or text
           const parsed = this.tryParseEnvelope(msg.content ?? "");
           if (parsed && parsed.plan) {
@@ -376,7 +429,14 @@ export const useAgent = defineStore("agent", {
           this.provider = res.provider;
           const content = String(res.message?.content ?? "");
           const parsed = this.tryParseEnvelope(content);
+          const extractedTxt = extractToolCalls(content);
           const action = (() => {
+            if (extractedTxt.calls.length > 0) {
+              return {
+                tool: extractedTxt.calls[0].tool,
+                arguments: extractedTxt.calls[0].arguments,
+              };
+            }
             if (parsed) return null;
             try {
               const d = JSON.parse(content.trim());

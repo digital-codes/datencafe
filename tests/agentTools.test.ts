@@ -8,7 +8,7 @@ import { createPinia, setActivePinia } from "pinia";
 
 setActivePinia(createPinia());
 
-const { executeTool, initTools, getTools } = await import("@/services/agentTools");
+const { executeTool, initTools, getTools, extractToolCalls } = await import("@/services/agentTools");
 const { agentPrompts } = await import("@/services/agentPrompts");
 const { useDesignOps, mapCurrents, validatePort } = await import("@/services/designOps");
 const { JoinData } = await import("@/classes/JoinData");
@@ -156,5 +156,28 @@ describe("agent tools", () => {
     const p = await executeTool("getPreview", {}, ctxNoWrite);
     const rows = (p.result as any[])[0].rows;
     expect(rows.length).toBeLessThanOrEqual(5);
+  });
+
+  it("extracts tagged tool calls from small-model text (live-test regression)", () => {
+    // the transcript from a granite-class model with empty arguments
+    const empty = extractToolCalls(
+      '<toolcall> {"type": "function", "arguments": {}} </toolcall>\nweiter'
+    );
+    expect(empty.calls.length).toBe(0);
+    expect(empty.repairable).toBe(true); // tool name missing -> repair round
+    expect(empty.stripped).toContain("weiter");
+    // a proper tagged call
+    const named = extractToolCalls(
+      'Candidates:\n<toolcall>{"name": "search_datasets", "arguments": {"query": "luftdaten"}}</toolcall>'
+    );
+    expect(named.calls).toEqual([
+      { tool: "search_datasets", arguments: { query: "luftdaten" } },
+    ]);
+    expect(named.stripped).toBe("Candidates:");
+    // plain presentation text: no calls, no repair flag, content intact
+    const plain = extractToolCalls("plain presentation text");
+    expect(plain.calls.length).toBe(0);
+    expect(plain.repairable).toBe(false);
+    expect(plain.stripped).toBe("plain presentation text");
   });
 });

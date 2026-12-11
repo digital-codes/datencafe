@@ -407,3 +407,59 @@ export async function executeTool(
     return { ok: false, error: String((e as Error)?.message ?? e) };
   }
 }
+
+// ------------------------------------------------ tool-call extraction
+// small models often emit tool calls as text with tag envelopes (e.g.
+// <toolcall>{...}</toolcall>) instead of native tool_calls. Accept the
+// common variants; a call without a tool name is reported as repairable.
+
+export interface ExtractedCall {
+  tool: string;
+  arguments: Record<string, unknown>;
+}
+
+export function extractToolCalls(content: string): {
+  calls: ExtractedCall[];
+  stripped: string;
+  repairable: boolean; // tag envelope(s) present but unusable (no tool name)
+} {
+  const calls: ExtractedCall[] = [];
+  let repairable = false;
+  // accepts "toolcall", "tool_call", "toolCall" spellings
+  const tagRe = /<tool[ _]?call[a-z]*>([\s\S]*?)<\/tool[ _]?call[a-z]*>/gi;
+  let stripped = content;
+  let found = false;
+  let m: RegExpExecArray | null;
+  while ((m = tagRe.exec(content)) !== null) {
+    found = true;
+    let inner = m[1].trim();
+    if (inner.startsWith("```")) {
+      inner = inner.replace(/^```[a-z]*\n?/i, "").replace(/```$/, "").trim();
+    }
+    let obj: any;
+    try {
+      obj = JSON.parse(inner);
+    } catch {
+      repairable = true;
+      continue;
+    }
+    // accepted: {name, arguments} | {type:'function', name, arguments} |
+    // {function: {name, arguments}} | {tool: name, arguments}
+    const name = obj.name ?? obj.function?.name ?? obj.tool;
+    let args = obj.arguments ?? obj.function?.arguments ?? {};
+    if (typeof args === "string") {
+      try {
+        args = JSON.parse(args);
+      } catch {
+        args = {};
+      }
+    }
+    if (typeof name !== "string" || name === "") {
+      repairable = true;
+      continue;
+    }
+    calls.push({ tool: name, arguments: args as Record<string, unknown> });
+  }
+  if (found) stripped = content.replace(tagRe, "").trim();
+  return { calls, stripped: stripped.trim(), repairable: repairable && calls.length === 0 };
+}
