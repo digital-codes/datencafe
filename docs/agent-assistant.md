@@ -64,31 +64,92 @@ Text-only backends: the client requests a strict-JSON action envelope one
 call at a time (prompts key `jsonFallback`), validates, and uses one repair
 round on malformed JSON.
 
-## Vector search dataset setup
+## Vector index: generate, locate, use in testing
 
-1. Configure `[EMBED]` in `config.ini` (e.g. Ollama with `bge-m3`).
-2. Harvest CSV of the portal (the `items1-<portal>.csv` shape — one row per
-   distribution: `package, group, title, notes, url, file, ...`).
-3. Build the index:
+Vector data is **never committed** — builders and services are in the repo,
+the index is a deployment/test artefact in the filesystem.
 
-   ```bash
-   # flat backend (small/medium corpora — verified on ka-tp ≈3.4k rows)
-   python3 tools/agentIndex.py --csv harvest.csv --portal ka-tp \
-     --backend flat --out-dir /var/lib/datencafe/agent
-   python3 tools/flatSearch.py -d /var/lib/datencafe/agent -p 9010   # run service
-   ```
-4. For govdata-scale harvests use `--backend pg --dsn pgsql:host=...;dbname=...`
-   (creates `agent_index.sql` upserts; table + HNSW DDL in its header;
-   requires the `pgvector` and `pdo_pgsql` extensions). Rows are streamed
-   in chunks.
-5. The `search_datasets` tool pins portals from
-   `public/assets/datasets.template.json`; the client calls
-   `agentSearch.php` for `semantic: true` and degrades to keyword search
-   when the `[EMBED]` endpoint is down.
+### 1. Generate
 
-CKAN **keyword** search (`package_search`) rides the phase-05 transport:
-direct fetch → `corsProxy` (hosts must be allow-listed in `config.php` —
-see `config.php.example`).
+`[EMBED]` in `config.ini` must point at a BGE-M3 endpoint (Ollama
+`bge-m3` or hosted IONOS `/v1/embeddings`) — the reader defaults to
+`../public/php/config.ini`, so the same file your deployment already has
+works for the build:
+
+```bash
+# small/medium corpora — flat backend (ka-tp scale, verified: ≈3.4k rows)
+python3 tools/agentIndex.py \
+  --csv  /mnt_cloud/oklab-shared/odd26/DatenPortale/ka-tp/items1-karlsruhe.csv \
+  --portal ka-tp --backend flat --out-dir /tmp/opencode/agentStore
+
+# govdata-scale (550 MB, one row per distribution) — pgvector, streamed
+python3 tools/agentIndex.py \
+  --csv  .../items1-govdata-de.csv --portal govdata \
+  --backend pg --out-sql /var/lib/datencafe/agent/agent_index.sql
+# then apply agent_index.sql (psql) against a Postgres with
+# `CREATE EXTENSION vector;` — table + HNSW DDL are in the SQL header
+```
+
+Row selection: rows without title+notes are skipped; `--limit N` builds a
+smaller (fast) test index. Where the files land:
+
+| backend | location | contents |
+|---|---|---|
+| flat (default) | `--out-dir` (e.g. `/tmp/opencode/agentStore`, default `/var/lib/datencafe/agent`) | `vectors.bin` (fp32 row-major), `meta.jsonl` (one JSON doc per row: portal/package/title/notes/url/file/group), `dim.json` |
+| pg | `--out-sql` upserts applied to Postgres | `agent_docs` table (`... embedding vector(1024)`, HNSW) |
+
+A flat store is self-contained and safe to park anywhere (an in-tree path
+also works, but do not commit it).
+
+### 2. Serve
+
+```bash
+python3 tools/flatSearch.py -d /tmp/opencode/agentStore -p 9010   # -d must match --out-dir
+curl http://127.0.0.1:9010/          # health: {"status":"ok","vectors":N,"dim":1024}
+```
+
+Restart the service after a rebuild (vectors load at startup). Postgres
+gone the pg route runs from the DB — no extra service.
+
+### 3. Use in the app and in tests
+
+- `[SEARCH]` in `config.ini`: `backend = flat` + `flatUrl =
+  http://127.0.0.1:9010/search` (or `backend = pg` + `dsn`). `[EMBED]`
+  serves query embeddings at request time.
+- Point the agent at a sample store while testing: the `search_datasets`
+  tool calls `agentSearch.php` (`semantic: true`); query embeddings and
+  the flat call happen server-side, all the browser sees is bounded
+  results. Keyword search works with no index at all (`backend` is only
+  consulted for `semantic: true`).
+- Vector search is reachable only when logged in (`agentSearch.php` is
+  JWT-gated like the other `/php` endpoints).
+- Quick round trip without the browser:
+
+  ```bash
+  python3 tools/agentIndex.py --csv harvest.csv --portal ka-tp \
+    --limit 100 --out-dir /tmp/opencode/agentStore        # fast test index
+  setsid python3 tools/flatSearch.py -d /tmp/opencode/agentStore -p 9010 &
+  curl -X POST http://127.0.0.1:9010/search -H 'Content-Type: application/json' \
+       -d "$(python3 - <<'EOF'
+import json, urllib.request, configparser  # run from the repo root
+import os
+cfg = configparser.ConfigParser()
+cfg.read("public/php/config.ini" if os.path.exists("public/php/config.ini")
+         else "public/php/config.ini.example")
+req = urllib.request.Request(cfg["EMBED"]["url"], data=json.dumps(
+    {"model": cfg["EMBED"]["model"], "input": ["Luftqualitaet Karlsruhe"]}).encode(),
+    headers={"Content-Type": "application/json"})
+vec = json.loads(urllib.request.urlopen(req).read())["embeddings"][0]
+print(json.dumps({"vector": vec, "limit": 3}))
+EOF
+  )"
+  ```
+
+### 4. CKAN keyword search (no index needed)
+
+`package_search`/`package_show` ride the phase-05 transport: direct fetch
+→ `corsProxy` (hosts must be allow-listed in `config.php` — see
+`config.php.example`).
 
 ## Journal and undo
 
