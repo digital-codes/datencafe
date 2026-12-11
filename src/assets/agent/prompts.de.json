@@ -19,7 +19,9 @@
       "connect": "Knoten verbunden",
       "remove": "Knoten entfernt",
       "undo": "zurückgenommen"
-    }
+    },
+    "loginNeeded": "Die Assistenz ist erreichbar, aber du bist nicht angemeldet. Bitte melde dich zuerst an (du bleibst auf dieser Seite; ein Testkonto ist vorgesehen).",
+    "connected": "verbunden"
   },
   "jsonFallback": "Du läufst ohne native Werkzeug-Unterstützung. Antworte pro Zug NUR mit einem JSON-Objekt: {\"action\": {\"tool\": \"<Name>\", \"arguments\": {...}}} für genau einen Werkzeugaufruf, oder {\"reply\": \"<Text>\"}, wenn du der Nutzerseite Ergebnisse oder einen Plan präsentierst. Nie beides zusammen und nie etwas außerhalb des JSON-Objekts."
 }

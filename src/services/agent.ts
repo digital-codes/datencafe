@@ -18,6 +18,7 @@ import {
 } from "@/services/agentTools";
 import { agentPrompts, type AgentPrompts } from "@/services/agentPrompts";
 import { useJournal } from "@/services/journal";
+import { DEVPROXY } from "@/services/GlobalDefs";
 
 export type AgentRole = "user" | "assistant" | "system" | "tool";
 
@@ -65,6 +66,13 @@ export type ProxyState = "unknown" | "up" | "down" | "degraded";
 const estimateTokens = (messages: unknown[]): number =>
   Math.ceil(JSON.stringify(messages).length / 4);
 
+// the agent proxy lives same-origin in deployment; the vite dev-server case
+// falls back to the phase-05 DEVPROXY host (client-side decision, see
+// docs/agent-assistant.md "Serving the /php endpoints")
+function proxyBase(): string {
+  return window.location.hostname.includes("localhost") ? DEVPROXY : "";
+}
+
 async function callProxy(
   body: Record<string, unknown>
 ): Promise<{ status: "ok"; message: any; model: string; provider: string } | { status: "error"; error: string; code?: number }> {
@@ -75,7 +83,7 @@ async function callProxy(
     return { status: "error", error: "not logged in", code: 401 };
   }
   const token = await userStore.getToken();
-  const base = window.location.hostname.includes("localhost") ? DEVPROXY : "";
+  const base = proxyBase();
   try {
     const r = await fetch(`${base}/php/agentChat.php`, {
       method: "POST",
@@ -121,6 +129,22 @@ export const useAgent = defineStore("agent", {
       this.pendingPlan = false;
       this.stepBudgetUsed = null;
       this.lastError = "";
+      this.proxyState = "unknown";
+    },
+
+    // proactivity probe (drawer open): a bare OPTIONS to the relay; flips
+    // the pane out of its untested state before the first message so the
+    // user sees reachability (spec: degradation states are honest)
+    async probe(): Promise<void> {
+      if (this.proxyState === "up") return;
+      try {
+        const r = await fetch(`${proxyBase()}/php/agentChat.php`, {
+          method: "OPTIONS",
+        });
+        this.proxyState = r.ok ? "up" : "down";
+      } catch {
+        this.proxyState = "down";
+      }
     },
 
     push(m: Partial<ChatMessage> & { role: AgentRole; content: string }): ChatMessage {
@@ -182,6 +206,17 @@ export const useAgent = defineStore("agent", {
       this.running = true;
       this.lastError = "";
       const journal = useJournal();
+
+      // login gate: reachable servers still need a user token — surface the
+      // login affordance message instead of a silent 401
+      const { UserStore } = await import("@/services/UserStore");
+      if (!UserStore().exists()) {
+        // reachable-but-logged-out: guidance, reachability untouched (the
+        // probe() answer is the honest source for the pane state)
+        this.push({ role: "assistant", content: prompt.texts.loginNeeded });
+        this.running = false;
+        return;
+      }
 
       // context: system + trimmed history (wire-level below)
       const trace: TraceEntry[] = [];
@@ -316,6 +351,11 @@ export const useAgent = defineStore("agent", {
       if (this.running) return;
       const prompt = agentPrompts(locale);
       this.push({ role: "user", content: userText });
+      const { UserStore } = await import("@/services/UserStore");
+      if (!UserStore().exists()) {
+        this.push({ role: "assistant", content: prompt.texts.loginNeeded });
+        return;
+      }
       this.running = true;
       const trace: TraceEntry[] = [];
       try {

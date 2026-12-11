@@ -1,6 +1,6 @@
-// degradation check (phase 08, task 5.2): with the proxy unreachable the
-// chat surfaces the prompts-JSON noServer message and the workbench state
-// (journal, pipeline) stays untouched — the assistant never blocks the app.
+// degradation checks (phase 08, task 5.2): honest proxy state visibility —
+// loginNeeded on a reachable relay while logged out, noServer when the
+// relay is unreachable, probe() flip on drawer/app load.
 
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
@@ -11,41 +11,74 @@ const { useAgent } = await import("@/services/agent");
 const { agentPrompts } = await import("@/services/agentPrompts");
 const { useDesignOps } = await import("@/services/designOps");
 
-describe("agent degradation (no proxy)", () => {
+function registerSinkPlaceholder() {
+  useDesignOps().register({
+    addNode: async () => null,
+    configureNode: async () => false,
+    connectNode: async () => null,
+    removeNode: async () => false,
+    getState: () => ({ nodes: [], edges: [], journal: [] }),
+    getPreview: () => [],
+    getCatalog: () => ({ classnames: [] }),
+    getPorts: () => [],
+  } as any);
+}
+
+describe("agent degradation and reachability", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
   });
 
-  it("surfaces the noServer message when the proxy is unreachable", async () => {
-    // no WorkFlow sink + fetch fails: the agent must degrade gracefully
-    useDesignOps().register({
-      addNode: async () => null,
-      configureNode: async () => false,
-      connectNode: async () => null,
-      removeNode: async () => false,
-      getState: () => ({ nodes: [], edges: [], journal: [] }),
-      getPreview: () => [],
-      getCatalog: () => ({ classnames: [] }),
-      getPorts: () => [],
-    } as any); // placeholder sink (never called in this test)
+  it("askes for login on a reachable proxy while logged out (input stays usable)", async () => {
+    registerSinkPlaceholder();
     const agent = useAgent();
-    // global fetch: unreachable (jsdom default has no server on the origin)
-    vi.stubGlobal("fetch", vi.fn(async () => {
-      throw new TypeError("fetch failed");
-    }));
-    agent.push({ role: "assistant", content: "ignored" }); // make empty false
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    await agent.send("hello", "en");
+    const last = agent.messages.at(-1);
+    expect(last?.content).toBe(agentPrompts("en").texts.loginNeeded);
+    expect(agent.running).toBe(false);
+    // no network chatter, reachability state untouched by the login gate
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(agent.proxyState).toBe("unknown");
+  });
+
+  it("surfaces noServer when logged in but the relay is unreachable", async () => {
+    registerSinkPlaceholder();
+    const agent = useAgent();
+    const userStore = (await import("@/services/UserStore")).UserStore();
+    userStore.$patch({ token: "test-token" } as any);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new TypeError("fetch failed");
+      })
+    );
     await agent.send("hello", "en");
     expect(agent.proxyState).toBe("down");
     const msgs = agent.messages.map((m) => m.content);
     expect(msgs).toContain(agentPrompts("en").texts.noServer);
-    // the workbench continues: sending again is possible, no stuck flag
     expect(agent.running).toBe(false);
   });
 
-  it("reports the not-logged-in case as degradation too", async () => {
+  it("probe() flips unreachable -> down on app load / login", async () => {
     const agent = useAgent();
-    await agent.send("hi", "en"); // no UserStore token in this fresh store
-    expect(agent.proxyState).toBe("down");
-    expect(agent.lastError).toContain("not logged in");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: true }))
+    );
+    await agent.probe();
+    expect(agent.proxyState).toBe("up");
+    // a fresh unreachable instance
+    setActivePinia(createPinia());
+    const agent2 = useAgent();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new TypeError("fetch failed");
+      })
+    );
+    await agent2.probe();
+    expect(agent2.proxyState).toBe("down");
   });
 });

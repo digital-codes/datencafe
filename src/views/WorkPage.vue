@@ -10,7 +10,10 @@ const prerelease = inject<boolean>("prerelease")
 
 // user store
 import { UserStore, UserInfo } from "@/services/UserStore";
+import { useAgent } from "@/services/agent";
+import { watch } from "vue";
 const userStore = UserStore();
+const agent = useAgent();
 
 const message = ref('Hello, World!');
 
@@ -41,7 +44,18 @@ onDeactivated(() => {
 onMounted(async () => {
   console.log("WP mounted")
   loaderVisible.value = true
+  // agent pane: probe the /php relay at app load (badge is honest from
+  // the start; the stateless relay has no auto chatter otherwise)
+  agent.probe();
 })
+
+// after login: re-probe so the pane flips to connected without reopening
+watch(
+  () => userStore.exists(),
+  (v) => {
+    if (v) agent.probe();
+  }
+)
 
 const WorkFlowAsync = defineAsyncComponent({
   // A factory function that returns a Promise that resolves to

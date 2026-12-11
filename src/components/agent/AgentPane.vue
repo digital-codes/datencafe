@@ -11,11 +11,13 @@ import { useAgent } from "@/services/agent";
 import { useJournal } from "@/services/journal";
 import { agentPrompts } from "@/services/agentPrompts";
 import { UserStore } from "@/services/UserStore";
+import { useRouter } from "vue-router";
 
 const userStore = UserStore();
 const agent = useAgent();
 const journal = useJournal();
 const i18n = useI18n();
+const router = useRouter();
 
 const open = ref(false);
 const input = ref("");
@@ -26,11 +28,12 @@ const locale = computed<"de" | "en">(() =>
 );
 const texts = computed(() => agentPrompts(locale.value).texts);
 
-// identification: model + tier from the last proxy round-trip
+// identification: model + tier; "not connected" only after a failed probe
 const badge = computed(() => {
-  if (!agent.model) {
-    return locale.value === "de" ? "Assistenz (nicht verbunden)" : "assistant (not connected)";
+  if (disabled.value) {
+    return locale.value === "de" ? "nicht verbunden" : "not connected";
   }
+  if (!agent.model) return texts.value.connected;
   const tier = userStore.exists() ? userStore.getRole() : "any";
   return `${agent.model} · ${tier}`;
 });
@@ -45,7 +48,19 @@ const modeChip = computed(() =>
       : "direct"
 );
 
-const disabled = computed(() => agent.proxyState === "down" || !userStore.exists());
+// honest gating: the pane only disables on an unreachable proxy; a missing
+// login shows the login affordance instead of silently swallowing input
+const disabled = computed(() => agent.proxyState === "down");
+const needsLogin = computed(() => !disabled.value && !userStore.exists());
+
+// proactive reachability probe (stateless relay, no auto chatter)
+const onOpen = () => {
+  agent.probe();
+  scrollBottom();
+};
+watch(open, (isOpen) => {
+  if (isOpen) onOpen();
+});
 
 const scrollBottom = () => {
   nextTick(() => {
@@ -53,9 +68,6 @@ const scrollBottom = () => {
   });
 };
 watch(() => agent.messages.length, scrollBottom);
-watch(open, (isOpen) => {
-  if (isOpen) scrollBottom();
-});
 
 const send = () => {
   const text = input.value.trim();
@@ -71,6 +83,9 @@ const chooseCard = (index: number) => {
 const approvePlan = () => {
   agent.approvePlan();
   agent.send(locale.value === "de" ? "Soll ich bauen? Ja, baue den Plan." : "Shall I build it? Yes, build the plan.", locale.value);
+};
+const goLogin = () => {
+  router.push("/login");
 };
 const undoStep = () => {
   journal.undo("user").then((ok) => {
@@ -110,6 +125,12 @@ const undoStep = () => {
     </header>
 
     <div v-if="disabled" class="agentOffline">{{ texts.noServer }}</div>
+    <div v-if="needsLogin" class="agentOffline">
+      {{ texts.loginNeeded }}
+      <button class="ghost" @click="goLogin">
+        {{ locale === "de" ? "Anmelden" : "Sign in" }}
+      </button>
+    </div>
 
     <div v-if="open" ref="listEl" class="agentList">
       <p v-if="agent.empty" class="placeholder">{{ i18n.t("titles.agent.placeholder") }}</p>

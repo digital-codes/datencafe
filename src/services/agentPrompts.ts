@@ -20,6 +20,8 @@ export interface AgentPrompts {
   cards: Record<string, Record<string, string>>;
   texts: {
     noServer: string;
+    loginNeeded: string;
+    connected: string;
     budgetStop: string;
     writeRefused: string;
     traceLabels: Record<string, string>;
