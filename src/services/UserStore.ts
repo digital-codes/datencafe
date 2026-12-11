@@ -51,6 +51,7 @@ export interface UserInfo {
 const clr = {
   token: "",
   key: "",
+  role: "user",
   dark: Modes.Light,
   lang: Langs.DE,
   title: "",
@@ -206,6 +207,9 @@ export const UserStore = defineStore({
         })
         console.log(protectedHeader)
         console.log(payload)    //
+        // user tier from the login (phase 05): "user" | "dummy" | ...
+        this.role = String((payload as { role?: unknown }).role ?? "user")
+        console.log("User tier:", this.role)
         return true
       } catch (e) {
         // clear the token
@@ -246,6 +250,9 @@ export const UserStore = defineStore({
   getters: {
     getAppId: (state) => () => {
       return state.appId;
+    },
+    getRole: (state) => () => {
+      return state.role ?? "user";
     },
     isTokenValid: (state) => async () => {
       const ok = await state.jwtVerify(state.token,state.key)

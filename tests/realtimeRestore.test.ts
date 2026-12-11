@@ -49,7 +49,7 @@ describe('realtime restore semantics', () => {
     // decision — WorkFlow skips realtime nodes, so the call must not happen;
     // simulate the guard by asserting the node factory default stays idle
     // even when the PLAYBACK of an old stored config would say run=1
-    rt.config = {
+    (rt as any).config = {
       pop: 'value',
       options: [
         { id: 'device', type: 'string', label: 'Device', value: '1234' },
@@ -80,7 +80,7 @@ describe('realtime restore semantics', () => {
   it('older saved configs without the endpoint option keep the default host', async () => {
     const rt = new RealTime('N11', {});
     // a 3-option config restored wholesale from an old design
-    rt.config = {
+    (rt as any).config = {
       pop: 'value',
       options: [
         { id: 'device', type: 'string', label: 'Device', value: 'd1' },

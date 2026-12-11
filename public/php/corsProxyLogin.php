@@ -122,7 +122,7 @@ function checkToken($token,$publicKey) {
 }
 
 // https://lcobucci-jwt.readthedocs.io/en/4.3.0/issuing-tokens/  
-function makeToken($username) {
+function makeToken($username, $role = "user") {
   global $public_file, $private_file, $jti_claim;
 
   //echo("Files: " . $public_file . PHP_EOL);
@@ -153,6 +153,10 @@ function makeToken($username) {
       ->expiresAt($now->modify('+4 hour'))
       // Configures a new claim, called "uid"
       ->withClaim('uid', $username)
+      // user tier (phase 05): "user" for real accounts, "dummy" for the
+      // demo/test account and forced localhost logins — lets the app and
+      // later phases distinguish limited users from full users
+      ->withClaim('role', $role)
       // Configures a new header, called "foo"
       //->withHeader('foo', 'bar')
       // Builds a new token
@@ -169,7 +173,7 @@ function login() {
       $csv_file = "./users.csv";    
       $public_file = "./public.pem";
       $private_file = "./private.pem";
-      $token = makeToken("LOCALHOST"); //JWT::encode($payload, $secret_key);
+      $token = makeToken("LOCALHOST", "dummy"); // forced localhost login is a demo session
 
       $publicKey = file_get_contents($public_file);
       checkToken($token,$publicKey); // throws on error here 
@@ -211,8 +215,9 @@ function login() {
         // password_verify(user_input,$hashed_pwd);
         // true if OK
         if ($data[0] === $username && password_verify($password, $data[1])) {
-        //  if ($data[0] === $username && ($password === $data[1])) {
-            $token = makeToken($username); //JWT::encode($payload, $secret_key);
+            // third column (optional) carries the user tier; default "user"
+            $role = isset($data[2]) && $data[2] !== "" ? trim($data[2]) : "user";
+            $token = makeToken($username, $role);
             $publicKey = file_get_contents($public_file);
             checkToken($token,$publicKey); // throws on error here 
             echo json_encode(array("token" => $token,"key" => $publicKey));
