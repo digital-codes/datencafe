@@ -3,6 +3,7 @@
  * return false on cors error or other error
  */
 import { UserStore } from "@/services/UserStore";
+import { DEVPROXY } from "@/services/GlobalDefs";
 const userStore = UserStore();
 
 export default async (
@@ -32,7 +33,7 @@ export default async (
         headers: hdrs,
       };
       if (window.location.hostname.includes("localhost"))
-        url = "http://localhost:9000/php/corsProxyExec2.php";
+        url = DEVPROXY + "/php/corsProxyExec2.php";
       else url = "/php/corsProxyExec2.php";
     } else {
       return { success: false, status: "No token" };

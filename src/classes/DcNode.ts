@@ -313,37 +313,40 @@ export class DcNode {
       console.log("--------------------------------");
     }
   }
-  static async fetchFile(url: string, type = "csv") {
+  // 3-step dataset load strategy (phase 05):
+  // (1) direct browser fetch, (2) authenticated same-origin proxy — only when
+  // a token exists, (3) manual download/upload bridge — reachable in EVERY
+  // failing case: the event carries the requesting node's id so the manual
+  // download gets tagged `datencafe-<nodeId>-<name>` and a later upload is
+  // routed back automatically (see src/services/dataBridge.ts).
+  static async fetchFile(url: string, type = "csv", id = "") {
     let fetchResult: any;
+    // (1) direct
     try {
       fetchResult = await testFetch(url, type);
       if (fetchResult.success) {
-        // done
         return fetchResult
       }
-      // check token
-      if (!userStore.exists()) {
-        // emit iframe download signal for url
-        await eventBus.emit(DcNode.signals.URLOADPREFIX, url);
-        return { success: false };
-      }
+      console.log("Load strategy: direct failed for " + url);
     } catch (e: any) {
-      alert("URL cannot be loaded directly2 " + String(e));
-      return { success: false };
+      console.log("Load strategy: direct error: " + String(e));
     }
-    // try cors as well
-    try {
-      fetchResult = await testFetch(url, type, true);
-      if (fetchResult.success) {
-        // done
-        return fetchResult
+    // (2) proxy (login present)
+    if (userStore.exists()) {
+      try {
+        fetchResult = await testFetch(url, type, true);
+        if (fetchResult.success) {
+          return fetchResult
+        }
+        console.log("Load strategy: proxy failed for " + url);
+      } catch (e: any) {
+        console.log("Load strategy: proxy error: " + String(e));
       }
-      alert("CORS loading failed. Check URL");
-      return { success: false };
-    } catch (e) {
-      alert("URL cannot be loaded. Check URL");
-      return { success: false };
     }
+    // (3) manual download/upload bridge — always available
+    console.log("Load strategy: offering manual download for " + url);
+    await eventBus.emit(DcNode.signals.URLOADPREFIX, { id: id, url: url });
+    return { success: false };
   }
   // methods
   json() {

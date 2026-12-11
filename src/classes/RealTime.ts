@@ -92,6 +92,12 @@ export class RealTime extends DcNode {
           value: "",
         },
         {
+          id: "endpoint",
+          type: "string",
+          label: "Endpoint",
+          value: "wss://daten.cafe/ws",
+        },
+        {
           id:"run",
           type:"number",
           label:"Connect",
@@ -124,14 +130,17 @@ export class RealTime extends DcNode {
    *          asynchronous operations (`run` or `stop`), is complete.
    */
   async configure(options: any[]) {
-    // we know the config structure here, so can just use the index
+    // values arrive positionally (popover order); lookups below go by id so
+    // older saved configs without the endpoint option keep loading
     const config = this.config;
-    for (let i = 0; i < options.length; i++) {
+    for (let i = 0; i < options.length && i < config.options.length; i++) {
       config.options[i].value = options[i];
     }
     // update
     this.config = config; // update config
-    if ((options[0] != "") && (options[2] == 1)) {
+    const device = config.options.find((o: any) => o.id == "device");
+    const runOpt = config.options.find((o: any) => o.id == "run");
+    if (device && device.value != "" && runOpt && runOpt.value == 1) {
       await this.run()
     } else {
       await this.stop()
@@ -171,8 +180,11 @@ export class RealTime extends DcNode {
     DcNode.providers.setMeta(this.id,meta)
 
     
+    // endpoint is configurable (phase 05) — the demo host is only the default
+    const endpointOpt = this.config.options.find((o: any) => o.id == "endpoint");
+    const endpoint = endpointOpt?.value ?? "wss://daten.cafe/ws";
     // finally add socket event handlers
-    this.socket = new WebSocket("wss://daten.cafe/ws") // create a socket
+    this.socket = new WebSocket(endpoint) // create a socket
     if (this.socket === undefined) {
       throw new Error("Socket connect failed");
     }

@@ -108,7 +108,7 @@ export class LoadCsv extends DcNode {
       // local urls supported ... detect full host address with port number ...
       url = window.location.href.split(window.location.pathname)[0] + url
     }
-    const fetchResult = await DcNode.fetchFile(url, "csv")
+    const fetchResult = await DcNode.fetchFile(url, "csv", this.id)
     if (!fetchResult.success) {
       alert("URL cannot be loaded directly. Log in or load locally");
       await super.messaging.emit(DcNode.signals.URLOADPREFIX, url)

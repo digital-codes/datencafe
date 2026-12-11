@@ -14,6 +14,10 @@ import { StorageTypes } from "@/services/GlobalDefs";
 
 // pipeline graph mapping + design-json flow shim
 import {
+  bridgeName,
+  parseBridgeName,
+} from "@/services/dataBridge";
+import {
   readFlow,
   writeFlow,
   portsMap,
@@ -622,10 +626,10 @@ onMounted(async () => {
     }
   });
 
-  // subscribe on iframe loading signal
-  eventBus.on(Signals.URLOADPREFIX, async (data: string) => {
-    console.log("on iframe:", data);
-    await openIframe(data);
+  // subscribe on the manual download bridge signal (payload {id, url})
+  eventBus.on(Signals.URLOADPREFIX, async (data: { id: string; url: string }) => {
+    console.log("on bridge download:", data);
+    await openIframe(data.url, data.id);
     setTimeout(closeIframe, 1000);
   });
 
@@ -1268,7 +1272,9 @@ async function initFlow(design: any) {
           instance.configured = true;
         }
         // FIXME check running state on generator
-        if (instance.type == NodeSpec.GEN) {
+        if (instance.type == NodeSpec.GEN && instance.classname != "realtime") {
+          // realtime never auto-connects on import (phase 05 spec): the
+          // stored config is restored, the user connects explicitly
           const runIdx = instance.config.options.findIndex((item: any) => {
             return item.id == "run";
           });
@@ -1490,7 +1496,20 @@ const dataFileTarget = ref<any>(null); // instance
 
 async function handleDataUpload(event: Event) {
   const files = await (event.target as HTMLInputElement).files;
-  // call upload function
+  if (!files || files.length < 1) return;
+  // bridge convention first: datencafe-<nodeId>-<name> routes back to the
+  // node that requested the manual download (no target picker)
+  const parsed = parseBridgeName(files[0].name);
+  if (parsed) {
+    const idx = nodeList.value.findIndex((i) => i.id === parsed.nodeId);
+    if (idx === -1) {
+      alert("File could not be assigned: node " + parsed.nodeId + " is not in this flow");
+      return;
+    }
+    console.log("Bridge upload routed to", parsed.nodeId);
+    await nodeList.value[idx].upload(files);
+    return;
+  }
   await dataFileTarget.value.upload(files);
 }
 
@@ -1564,11 +1583,16 @@ const closeIframe = () => {
   showIframe.value = false;
   iframeUrl.value = "";
 };
-const openIframe = async (url: string) => {
-  console.log("Toggle iframe, ", url);
+const iframeDownload = ref("");
+
+const openIframe = async (url: string, nodeId = "") => {
+  console.log("Bridge download for", nodeId, url);
   if (url == "") {
     showIframe.value = false;
   } else {
+    // tag the download with the requesting node so the bridge upload is
+    // routed back automatically (datencafe-<nodeId>-<name>)
+    iframeDownload.value = nodeId ? bridgeName(nodeId, url) : "";
     iframeUrl.value = url;
     showIframe.value = true;
     await DelayTimer(200);
@@ -1604,7 +1628,7 @@ const openSettings = () => {
   </div>
   <div ref="wrapIframe" style="display: none !important">
     <div v-if="showIframe">
-      <a :href="iframeUrl" download target="_blank" ref="linkIframe"></a>
+      <a :href="iframeUrl" :download="iframeDownload || undefined" target="_blank" ref="linkIframe"></a>
     </div>
   </div>
   <div ref="flowWrap" class="wrap">
