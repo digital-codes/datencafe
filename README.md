@@ -122,6 +122,16 @@ Add border to icons like so
 Note: remove the slash in front of \$ ...
 
 
+## Dataset loading, proxy and realtime source
+
+The app loads external datasets in three steps (direct fetch → login+proxy →
+manual download/upload bridge with `datencafe-<nodeId>-<name>` naming), keeps
+its WebSocket realtime source configurable per node, and runs the same-origin
+PHP proxy with a JWT role claim (`user` / `dummy`) plus an SSRF guard.
+Deployment details (config.php setup, users.csv roles, key management, allow
+list, sandboxing decision) live in [docs/realtime-source.md](docs/realtime-source.md).
+
+
 ## Development
 
 

@@ -9,6 +9,11 @@ return [
 
     // filesystem paths (deployment-specific; all git-ignored)
     'users_csv' => '/secure/path/to/datencafe/files/users.csv',
+    // users.csv rows: <name>,<bcrypt hash>[,<role>]
+    //   role defaults to "user"; use "dummy" for the public demo/test
+    //   account so the app can distinguish it (JWT carries the same claim).
+    //   Test-only seed used during phase 05 verification:
+    //     any,<bcrypt of 12341234>,dummy
     'public_pem' => '/secure/path/to/datencafe/files/public.pem',
     'private_pem' => '/secure/path/to/datencafe/files/private.pem',
 
