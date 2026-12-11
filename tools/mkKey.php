@@ -15,12 +15,9 @@ $publicKey = openssl_pkey_get_details($key)['key'];
 echo( "Public:" . $publicKey . PHP_EOL);
 echo( "Private:" . $privateKey . PHP_EOL);
 
-$pr = "private.pem";
-$pu = "public.pem";
-file_put_contents($pr,$privateKey);
-file_put_contents($pu,$publicKey);
-
-echo("Files created: " . $pr . ", " . $pu . PHP_EOL);
+// keys are printed to stdout only — redirect/pipe them into a location
+// OUTSIDE the web root and point config.php at those paths
+echo("Store the keys outside the served tree, then configure config.php" . PHP_EOL);
 
 
 ?>

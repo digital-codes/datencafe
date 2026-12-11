@@ -50,3 +50,4 @@ tools/ws/python/potd.txt
 
 # local web dist bundle
 /datencafe-web-dist.zip
+public/php/config.php

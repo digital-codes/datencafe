@@ -28,10 +28,18 @@ use Lcobucci\JWT\Validation\Constraint\SignedWith;
 require 'vendor/autoload.php';
 
 
-// Define the jti claim for JWT
-$jti_claim = "Ureiz5Koqua8ied5ook0";
+// deployment configuration (see config.php.example; fail safe: 500)
+if (!is_file(__DIR__ . '/config.php')) {
+    http_response_code(500);
+    exit('Proxy not configured: copy config.php.example to config.php');
+}
+$CONFIG = require __DIR__ . '/config.php';
+require __DIR__ . '/proxyGuard.php';
 
-$public_file = "/home/akugel/files/datencafe/public.pem";
+// Define the jti claim for JWT
+$jti_claim = $CONFIG['jti_claim'];
+
+$public_file = $CONFIG['public_pem'];
 if (($_SERVER === null) || ($_SERVER['SERVER_NAME'] === 'localhost') || ($_SERVER['REMOTE_ADDR'] === '127.0.0.1')) {
     $public_file = "./public.pem";
 }
@@ -144,6 +152,13 @@ if (filter_var($url, FILTER_VALIDATE_URL) === false) {
     exit('Invalid URL');
 }
 
+// SSRF guard: scheme, allow-list and private-address checks
+$verdict = verifyProxyTarget($url);
+if (!$verdict['ok']) {
+    http_response_code($verdict['code']);
+    exit($verdict['msg']);
+}
+
 // Get the content type of the requested resource
 //$mime_type = mime_content_type($url);
 
@@ -155,6 +170,10 @@ if ($fetchMode == 2) {
     // Fetch the content from the URL using cURL
     $ch = curl_init($url);
     curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+    curl_setopt($ch, CURLOPT_FOLLOWLOCATION, false);
+    curl_setopt($ch, CURLOPT_PROTOCOLS, CURLPROTO_HTTP | CURLPROTO_HTTPS);
+    curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 10);
+    curl_setopt($ch, CURLOPT_TIMEOUT, 30);
     $content = curl_exec($ch);
     curl_close($ch);
     // Output the content
@@ -163,8 +182,8 @@ if ($fetchMode == 2) {
     // Get the contents of the URL and output it
     $content = curl_exec($ch);
 }
-// save
-$tmpfile = tempnam(".", "CORS");
+// save (never inside the web root)
+$tmpfile = tempnam(sys_get_temp_dir(), "CORS");
 file_put_contents($tmpfile,$content);
 // detect type
 $mime_type = mime_content_type($tmpfile);

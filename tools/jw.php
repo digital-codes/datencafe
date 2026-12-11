@@ -27,7 +27,7 @@ use Lcobucci\JWT\Token\UnsupportedHeaderFound;
 use Lcobucci\JWT\UnencryptedToken;
 use Lcobucci\Clock\SystemClock;
 //
-require 'vendor/autoload.php';
+require __DIR__ . '/../public/php/vendor/autoload.php';
 
 
 // Generate a new RSA key pair

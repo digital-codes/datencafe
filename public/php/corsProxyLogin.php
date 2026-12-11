@@ -30,16 +30,19 @@ require 'vendor/autoload.php';
 
 // upgrade to public key
 
-// cors proxy login
-// Define the CSV file path
-// $csv_file = 'users.csv';
-// on localhost we just force a token
-$csv_file = "/home/akugel/files/datencafe/users.csv";
-$public_file = "/home/akugel/files/datencafe/public.pem";
-$private_file = "/home/akugel/files/datencafe/private.pem";
+// cors proxy login — deployment configuration (fail safe: 500)
+if (!is_file(__DIR__ . '/config.php')) {
+    http_response_code(500);
+    exit('Proxy not configured: copy config.php.example to config.php');
+}
+$CONFIG = require __DIR__ . '/config.php';
+
+$csv_file = $CONFIG['users_csv'];
+$public_file = $CONFIG['public_pem'];
+$private_file = $CONFIG['private_pem'];
 
 // Define the jti claim for JWT
-$jti_claim = "Ureiz5Koqua8ied5ook0";
+$jti_claim = $CONFIG['jti_claim'];
 
 
 function sanitizeUsername($username) {
