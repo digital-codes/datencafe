@@ -1,18 +1,9 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, watch, nextTick } from "vue";
 
-import cytoscape from "cytoscape";
-
-
-// import extensions
-// no context menu!
-import edgehandles from "cytoscape-edgehandles";
-// register extensions
-cytoscape.use(edgehandles);
-
-import type { ElementDefinition } from "cytoscape";
-import type { Core, EventObject } from "cytoscape";
-import type { NodeSingular, EdgeSingular } from "cytoscape";
+// pipeline canvas: dataPipes wrapped in PipelineCanvas (replaces cytoscape)
+import PipelineCanvas from "@/components/PipelineCanvas.vue";
+import type { EdgeConfig, NodeConfig } from "datapipes";
 
 import { DataFrame } from "dflib";
 
@@ -20,6 +11,17 @@ import { DataFrame } from "dflib";
 import { Signals, Version, FlowSpec } from "@/services/GlobalDefs";
 import eventBus from "@/services/eventBus";
 import { StorageTypes } from "@/services/GlobalDefs";
+
+// pipeline graph mapping + design-json flow shim
+import {
+  readFlow,
+  writeFlow,
+  portsMap,
+  nodeVisuals,
+  centrePlacement,
+  edgeTypeString,
+  type PipeEdge,
+} from "@/services/pipelineGraph";
 
 // provider/subscriber
 import { PubStore } from "@/services/PubStore";
@@ -89,6 +91,8 @@ onActivated(() => {
   console.log("WF Activated");
   // called on initial mount
   // and every time it is re-inserted from the cache
+  // keep-alive round-trip (print page): re-fit the canvas to its container
+  nextTick(() => pipeline.value?.fitToContent());
 });
 
 onDeactivated(() => {
@@ -142,7 +146,7 @@ const startStory = async () => {
       alert("ERROR");
       await clearFlow();
     } else {
-      console.log("cy,nl", cy.value.json(), nodeList.value.length);
+      console.log("Story loaded, nodes:", nodeList.value.length);
     }
   } catch (e) {
     console.log("Story start failed");
@@ -159,9 +163,11 @@ const props = defineProps<{ msg: string }>();
 const emit = defineEmits(["addViz", "delViz", "pdf"]);
 
 const count = ref(0);
-const theFlow = ref(null);
-const cy = ref();
+const pipeline = ref<InstanceType<typeof PipelineCanvas> | null>(null);
 const cyLoading = ref(0); // protection for story load ?
+
+// input-port occupancy per node id (former cytoscape node data.ports map)
+const portState = ref<Record<string, Record<string, boolean>>>({});
 
 const ww = ref(800);
 const wh = ref(400);
@@ -228,219 +234,6 @@ const cfgSelectResult = ref<PopResult | null>(null);
 const cfgMixedResult = ref<PopResult | null>(null);
 const nodeResult = ref<PopResult | null>(null);
 
-const elements: ElementDefinition[] = [
-  // list of graph elements to start with
-];
-
-const style: Array<{ selector: string; style: Record<string, string> }> = [
-  // the stylesheet for the graph
-  {
-    selector: "node[name]",
-    style: {
-      label: "data(name)",
-      "text-valign": "bottom",
-      "text-halign": "center",
-      "background-fit": "contain",
-      "background-color": "#fff",
-      shape: "rectangle",
-      width: "30px",
-      height: "30px",
-      "border-width": "2px",
-    },
-  },
-  {
-    selector: "node[type.shp]",
-    style: {
-      shape: "data(type.shp)",
-    },
-  },
-  {
-    selector: "node[type.bd]",
-    style: {
-      "border-color": "data(type.bd)",
-    },
-  },
-  {
-    selector: "node[type.img]",
-    style: {
-      "background-image": "data(type.img)",
-    },
-  },
-  // adding a cleass herer seems to not work ... add later
-  {
-    selector: "edge",
-    style: {
-      width: "3",
-      "line-color": "#ccc",
-      "target-arrow-color": "#ccc",
-      "target-arrow-shape": "triangle",
-      "curve-style": "bezier",
-    },
-  },
-  {
-    // special selector if object has data attribute "type"
-    selector: "edge[type]",
-    style: {
-      label: "data(type)",
-      "font-size": "10px",
-      "text-rotation": "autorotate",
-      "text-margin-x": "0px",
-      "text-margin-y": "0px",
-    },
-  },
-  {
-    //selector: 'edge[type].dark',
-    selector: "edge[dark]",
-    style: {
-      color: "#f88",
-      "background-color": "#000",
-    },
-  },
-  // edge extension
-  {
-    selector: ".eh-preview",
-    style: {
-      opacity: "1",
-      "background-color": "red",
-      "line-color": "red",
-      "target-arrow-color": "blue",
-      "source-arrow-color": "red",
-    },
-  },
-  {
-    selector: ".eh-ghost-edge",
-    style: {
-      opacity: "0",
-      "background-color": "green",
-      "line-color": "green",
-      "target-arrow-color": "blue",
-      "source-arrow-color": "red",
-    },
-  },
-  {
-    selector: ".eh-source",
-    style: {
-      "border-width": "2",
-      "border-color": "red",
-    },
-  },
-  {
-    selector: ".eh-target",
-    style: {
-      "border-width": "2",
-      "border-color": "blue",
-    },
-  },
-];
-
-const layout = {
-  name: "preset",
-};
-
-// edge handles
-const eh = ref();
-
-// context menu
-
-//const ctxMenu = ref()
-
-const ctxOptions = {
-  // Customize event to bring up the context menu
-  // Possible options https://js.cytoscape.org/#events/user-input-device-events
-  evtType: "cxttap",
-  // List of initial menu items
-  // A menu item must have either onClickFunction or submenu or both
-  menuItems: [
-    {
-      id: "edge1",
-      content: "Connect",
-      tooltipText: "Start connection",
-      selector: "node",
-      onClickFunction: async (event: EventObject) => {
-        const { target } = event;
-        //console.log("Start edge on:",target, target._private.data.id)
-        cy.value.edgehandles("enable").disableDrawMode();
-        const nd = await cy.value.getElementById(target.data("id"));
-        nd.data("edge", "e1"); // set a source type
-        //console.log("Node:",nd)
-        cy.value.edgehandles().start(nd);
-      },
-      disabled: false,
-    },
-    {
-      id: "e-remove",
-      content: "Remove",
-      tooltipText: "Remove selected edges",
-      selector: "edge",
-      onClickFunction: async (event: EventObject) => {
-        const { target } = event;
-        console.log("Remove edge:", target);
-        const src = target.data().source;
-        const dst = target.data().target;
-        console.log("S-T:", src, dst);
-        cy.value.remove(target);
-      },
-      disabled: false,
-    },
-    {
-      id: "n-remove",
-      content: "Remove",
-      tooltipText: "Remove selected nodes",
-      selector: "node",
-      onClickFunction: async (event: EventObject) => {
-        const { target } = event;
-        await removeNode(target);
-      },
-      disabled: false,
-    },
-  ],
-  // css classes that menu items will have
-  menuItemClasses: [
-    "ctx-item",
-    // add class names to this list
-  ],
-  // css classes that context menu will have
-  contextMenuClasses: [
-    "ctx-menu",
-    // add class names to this list
-  ],
-  // Indicates that the menu item has a submenu. If not provided default one will be used
-  //submenuIndicator: { src: '/submenu-indicator-default.svg', width: 12, height: 12 }
-  submenuIndicator: {
-    src: "/assets/icon/arrow-right.svg",
-    width: "12",
-    height: 12,
-  },
-};
-
-const edgeOptions = {
-  edgeParams: function (sourceNode: NodeSingular, targetNode: NodeSingular) {
-    console.log("eparms");
-    // for edges between the specified source and target
-    // return element object to be passed to cy.add() for edge
-    return {};
-  },
-  hoverDelay: 150, // time spent hovering over a target node before it is considered selected
-  snap: true, // when enabled, the edge can be drawn by just moving close to a target node (can be confusing on compound graphs)
-  loopAllowed: false,
-  snapThreshold: 50, // the target node must be less than or equal to this many pixels away from the cursor/finger
-  snapFrequency: 15, // the number of times per second (Hz) that snap checks done (lower is less expensive)
-  noEdgeEventsInDraw: true, // set events:no to edges during draws, prevents mouseouts on compounds
-  disableBrowserGestures: true, // during an edge drawing gesture, disable browser gestures such as two-finger trackpad swipe and pinch-to-zoom
-};
-
-const extraItem = {
-  id: "n-extra",
-  content: "Extra",
-  tooltipText: "Extra",
-  selector: "node",
-  onClickFunction: (event: EventObject) => {
-    const { target } = event;
-    console.log("Extra on :", target);
-  },
-  disabled: false,
-};
-
 // FIXME maybe the reason we need this is the duplicate mounting ...
 watch(flowLoaded, async (a) => {
   console.log("loaded:", a);
@@ -455,285 +248,146 @@ watch(flowLoaded, async (a) => {
   }
 });
 
-//onMounted(async () => {
-async function flowInit() {
-  console.log("CTR:", theFlow.value);
-  cy.value = await cytoscape({
-    container: theFlow.value,
-    layout: layout,
-    style: style,
-    elements: elements,
-    // initial viewport state:
-    zoom: FlowSpec.ZOOM,
-    minZoom: FlowSpec.MINZOOM,
-    maxZoom: FlowSpec.MAXZOOM,
-    pan: { x: 0, y: 0 },
-    wheelSensitivity: 0.2,
-  });
-  if (!cy.value) {
-    console.log("cy falied");
-  } else {
-    await cy.value.center();
-    await cy.value.fit();
-    // edge handles
-    eh.value = await cy.value.edgehandles(edgeOptions);
-    // context menu
-    //ctxMenu.value = await cy.value.contextMenus(ctxOptions)
-    // append. works ... usable via show/hide
-    // await ctxMenu.value.appendMenuItem(extraItem)
-    //
-    const j = await cy.value.json();
-    console.log("JSON:", j);
-
-    // add callbacks
-    // NB: adding edges will cause temporary edge and node-add/remove event in addition to
-    // the final add
-    cy.value.on("select", "node", function (event: EventObject) {
-      const node = event.target;
-      console.log("Node " + node.id() + " was selected");
-    });
-
-    cy.value.on("unselect", "node", function (event: EventObject) {
-      const node = event.target;
-      console.log("Node " + node.id() + " was deselected");
-    });
-
-
-    // When an edge is successfully created, log the event to the console
-    cy.value.on(
-      "ehcomplete",
-      async (
-        event: EventObject,
-        sourceNode: NodeSingular,
-        targetNode: NodeSingular,
-        addedEdge: EdgeSingular
-      ) => {
-        console.log(
-          `Edge created from ${sourceNode.id()} to ${targetNode.id()}`
-        );
-        // check valid elements first
-        const t = await cy.value.getElementById(targetNode.data("id"));
-        if (t.id() === undefined) {
-          console.log("Edge cancelled1");
-          return;
-        }
-        // we have stored the edge type in the source node. copy to edge type
-        const e = await cy.value.getElementById(addedEdge.data("id"));
-        if (e.id() === undefined) {
-          console.log("Edge cancelled2");
-          return;
-        }
-        const s = await cy.value.getElementById(sourceNode.data("id"));
-        if (s.id() === undefined) {
-          console.log("Edge cancelled3");
-          return;
-        }
-        // check ports, init with first item
-        let port: any = { data: Object.keys(t.data("ports"))[0] };
-        let block = false;
-        const tp = t.data("ports");
-        //
-        const portsAvail = Object.keys(tp).filter((key) => !tp[key]);
-        console.log("Available ports:", portsAvail);
-        if ((portsAvail as any) == 0) {
-          console.log("No free ports");
-          block = true;
-        } else {
-          // check popover
-          if (Object.keys(tp).length > 1) {
-            port = await openInputSel(tp);
-            console.log("Port:", port);
-            if (port.role != "button") {
-              // FIXME throws error on removing edge
-              // doint later with block seems to be fine
-              console.log("Selection cancelled");
-              block = true;
-              //await addedEdge.remove()
-            }
-          }
-          // add edge name
-          console.log(
-            "from ",
-            s.data("name"),
-            " to ",
-            t.data("name"),
-            ", port: ",
-            port.data
-          );
-          await e.data("type", s.data("edge") + "-" + port.data);
-          await s.removeData("edge");
-          // we have a new connection from s to t. set up messaging
-          const targetIdx = nodeList.value.findIndex(
-            (item) => item.id == t.id()
-          );
-          if (targetIdx == -1) throw new Error("Invalid instance");
-          const targetInstance = nodeList.value[targetIdx];
-          const signal = Signals.UPDPREFIX + s.id();
-          await targetInstance.msgOn(Signals.UPDPREFIX + s.id(), port.data);
-          // check if data avail for source if root
-          if (providers.exists(s.id()) && providers.isLoadedRoot(s.id())) {
-            //console.log("Send signal ", Signals.UPDPREFIX + s.id())
-            await eventBus.emit(Signals.UPDPREFIX + s.id());
-          }
-          //
-        }
-
-        // test blocking
-        if (!block) {
-          // update node data
-          t.data("ports")[port.data] = true;
-          // update edge data
-          await e.data("port", port.data);
-        } else {
-          console.log("Removing edge", e.id());
-          if (e.id() !== undefined) {
-            try {
-              console.log("NOW");
-              await e.remove();
-              //await addedEdge.remove()
-              console.log("removed ...");
-            } catch (err) {
-              console.log("remove failed:", (err as Error).message);
-            }
-          }
-        }
-      }
-    );
-
-    // disable edges from endpoints (chart, table, output)
-
-    // dbltab copy of dblclick
-    // try taphold instead of dbltap. latter not working on ios?
-    // taphold alos not working
-    cy.value.on("taphold", "node", async function (event: EventObject) {
-      const pos = event.position || (event as EventObject & { cyPosition?: { x: number; y: number } }).cyPosition;
-      console.log(
-        "Node dbltap or dblclick at ",
-        pos,
-        event.target.data("id"),
-        event
-      );
-      const id = event.target.data("id");
-      const idx = nodeList.value.findIndex((e) => e.id == id);
-      if (idx == -1) throw new Error("Invalid id");
-      const instance = nodeList.value[idx];
-      const options = ["config", "remove"];
-      switch (instance.type) {
-        case NodeSpec.CHART:
-        case NodeSpec.TABLE:
-        case NodeSpec.MAP:
-        case NodeSpec.OUTPUT:
-          options.push("download");
-          break;
-        case NodeSpec.INPUT:
-          options.push("upload");
-          options.push("connect");
-          break;
-        default:
-          options.push("connect");
-      }
-      const nodeAction = await openCtxPopover(options.sort());
-      if (nodeAction.role != "button") return;
-      const nd = await cy.value.getElementById(id);
-      const { target } = event;
-      // or event.target
-      console.log("Action:", nodeAction);
-      switch (nodeAction.data) {
-        case "config":
-          console.log("Config");
-          await configNode(instance);
-          break;
-        case "upload":
-          console.log("Upload");
-          // set target
-          dataFileTarget.value = instance;
-          dataFileInput.value.click();
-          break;
-        case "download":
-          console.log("Download");
-          // we need the instance here to find sources
-          downloadData(instance);
-          break;
-        case "connect":
-          console.log("Connect");
-          await nd.data("edge", "e1"); // set a source type
-          //console.log("Node:",nd)
-          await cy.value.edgehandles().start(nd);
-          break;
-        case "remove":
-          console.log("Remove");
-          await removeNode(target);
-          break;
-        default:
-          throw new Error("Invalid CTX action: " + nodeAction.data);
-      }
-    });
-
-    cy.value.on("taphold", "edge", async function (event: EventObject) {
-      console.log("Edge taphold ", event.target.data("id"), event);
-      const id = event.target.data("id");
-      const options = ["remove"];
-      const action = await openCtxPopover(options.sort());
-      if (action.role != "button") return;
-      console.log("Action:", action);
-      const { target } = event;
-      const src = target.data().source;
-      const dst = target.data().target;
-      switch (action.data) {
-        case "remove":
-          console.log("Remove edge");
-
-          console.log("Remove edge:", target);
-          console.log("S-T:", src, dst);
-          cy.value.remove(target);
-
-          break;
-        default:
-          throw new Error("Invalid CTX action: " + action.data);
-      }
-    });
-
-    cy.value.on("dblclick", "edge", async function (event: EventObject) {
-      const pos = event.position || (event as EventObject & { cyPosition?: { x: number; y: number } }).cyPosition;
-      console.log("Edge dblclick at ", pos, event);
-    });
-    // remove handlers. remove edge will be triggered on delete node with edges
-    cy.value.on("remove", "node", function (event: EventObject) {
-      console.log("Remove node event:", event.target.data());
-    });
-    cy.value.on("remove", "edge", async function (event: EventObject) {
-      console.log("Remove edge event:", event.target.data());
-      // get port + target parameters from edge:
-      const dt = event.target.data();
-      console.log("DT:", dt);
-      const port = dt.port;
-      const dst = dt.target;
-      const src = dt.source;
-      console.log("Port,target:", port, dst);
-      if (dst == undefined || port === undefined) return;
-      // get target node
-      const destNode = cy.value.getElementById(dst);
-      if (destNode == undefined || destNode.data() === undefined) return;
-      console.log(
-        "tnode:",
-        destNode,
-        destNode.data(),
-        destNode.data().ports[port]
-      );
-      // remove port assignment
-      destNode.data().ports[port] = false;
-      console.log("tnode port new:", destNode.data().ports[port]);
-      // also remove messaging
-      console.log("Removing listener at:", dst);
-      const dstIdx = nodeList.value.findIndex((item) => item.id == dst);
-      if (dstIdx == -1) {
-        throw new Error("Dst invalid");
-      }
-      const signal = Signals.UPDPREFIX + src;
-      console.log("Singal off:", signal);
-      await nodeList.value[dstIdx].msgOff(signal);
-    });
+// canvas event wiring: the PipelineCanvas component emits the dataPipes
+// callback vocabulary; the handlers below carry the former cytoscape
+// ehcomplete/taphold/remove semantics
+async function onNodeHold(id: string) {
+  const idx = nodeList.value.findIndex((e) => e.id == id);
+  if (idx == -1) throw new Error("Invalid id");
+  const instance = nodeList.value[idx];
+  const options = ["config", "remove"];
+  switch (instance.type) {
+    case NodeSpec.CHART:
+    case NodeSpec.TABLE:
+    case NodeSpec.MAP:
+    case NodeSpec.OUTPUT:
+      options.push("download");
+      break;
+    case NodeSpec.INPUT:
+      options.push("upload");
+      options.push("connect");
+      break;
+    default:
+      options.push("connect");
   }
+  const nodeAction = await openCtxPopover(options.sort());
+  if (nodeAction.role != "button") return;
+  console.log("Action:", nodeAction);
+  switch (nodeAction.data) {
+    case "config":
+      await configNode(instance);
+      break;
+    case "upload":
+      dataFileTarget.value = instance;
+      dataFileInput.value.click();
+      break;
+    case "download":
+      downloadData(instance);
+      break;
+    case "connect":
+      pipeline.value?.startEdge(id);
+      break;
+    case "remove":
+      await removeFlowNode(id);
+      break;
+    default:
+      throw new Error("Invalid CTX action: " + nodeAction.data);
+  }
+}
+
+async function onEdgeHold(edgeId: string) {
+  const options = ["remove"];
+  const action = await openCtxPopover(options.sort());
+  if (action.role != "button") return;
+  switch (action.data) {
+    case "remove":
+      pipeline.value?.removeEdgeById(edgeId);
+      break;
+    default:
+      throw new Error("Invalid CTX action: " + action.data);
+  }
+}
+
+// former ehcomplete: the source is valid by construction (drag started on
+// it); validate the target input, bind the port and switch on messaging
+async function onEdgeTarget(p: { from: string; to: string; freeInputs: string[] }) {
+  console.log("Edge drag target:", p.from, "->", p.to, ", free inputs:", p.freeInputs);
+  const targetIdx = nodeList.value.findIndex((item) => item.id == p.to);
+  if (targetIdx == -1) throw new Error("Invalid instance");
+  const targetInstance = nodeList.value[targetIdx];
+
+  let port: string | null = null;
+  if (p.freeInputs.length == 0) {
+    alert("No free input port on " + p.to);
+  } else if (p.freeInputs.length == 1) {
+    port = p.freeInputs[0];
+  } else {
+    // several inputs: let the user choose via the Inputsel popover
+    const choice = Object.fromEntries(p.freeInputs.map((f) => [f, false]));
+    const res = await openInputSel(choice);
+    if (res.role != "button") {
+      console.log("Selection cancelled");
+    } else {
+      port = String(res.data);
+    }
+  }
+  if (port === null) return;
+
+  const edgeId = await pipeline.value?.addEdge({
+    from: p.from,
+    to: p.to,
+    toPort: port,
+    label: edgeTypeString(port),
+  });
+  if (!edgeId) {
+    console.log("Edge rejected by canvas");
+    return;
+  }
+  // port occupied + downstream listens to the upstream update signal
+  const ports = portState.value[p.to] ?? {};
+  ports[port] = true;
+  portState.value[p.to] = ports;
+  const signal = Signals.UPDPREFIX + p.from;
+  await targetInstance.msgOn(signal, port);
+  // kick data through if the source already has data (root)
+  if (providers.exists(p.from) && providers.isLoadedRoot(p.from)) {
+    await eventBus.emit(signal);
+  }
+}
+
+async function onEdgeRemoved(payload: { edges: Array<EdgeConfig> }) {
+  for (const e of payload.edges) {
+    // free the input port
+    if (e.toPort && portState.value[e.to]) {
+      portState.value[e.to][e.toPort] = false;
+    }
+    // detach messaging on the target instance
+    const dstIdx = nodeList.value.findIndex((item) => item.id == e.to);
+    if (dstIdx == -1) continue; // node already gone (removeNode flow)
+    const signal = Signals.UPDPREFIX + e.from;
+    await nodeList.value[dstIdx].msgOff(signal);
+  }
+}
+
+function onEdgeRejected(payload: { reason: string; edge: { from?: string; to?: string; toPort?: string } }) {
+  console.log("Edge rejected:", payload);
+  alert("Connection rejected: " + payload.reason);
+}
+
+function onNodeSelect(id: string | null) {
+  console.log("Node " + String(id) + " was " + (id ? "selected" : "deselected"));
+}
+
+function onEdgeCancel(from: string) {
+  console.log("Edge draw cancelled on", from);
+}
+
+function onPointerUp(payload: { node: string; edge: string }) {
+  console.log("Pointer up on", payload);
+}
+
+async function flowInit() {
+  pipeline.value?.zoomLimits(FlowSpec.MINZOOM, FlowSpec.MAXZOOM);
   // finally set init
   userStore.setFlowrdy(true);
 }
@@ -805,17 +459,12 @@ const htmlDocs = async () => {
     htm += "<article style='" + html.style.article + "'>\n";
 
     htm += "<h2 style='" + html.style.h2 + "'>Workflow</h2>\n";
-    // get flow image
-    // extent:  { x1, y1, x2, y2, w, h }.
-    await cy.value.fit();
-    //console.log("Flow aspect:",flowWidth, flowHeight, flowAspect)
-    const wf = await cy.value.png({
-      output: "base64uri",
+    // get flow image (fit to content first, as the former cy.fit + cy.png)
+    pipeline.value?.fitToContent();
+    const wf = pipeline.value?.png({
       bg: "#ffffff",
-      full: false,
-      scale: 1,
       maxWidth: 1280,
-    });
+    }) ?? "";
 
     htm +=
       "<img  style='" +
@@ -922,7 +571,7 @@ const storyClosed = () => {
 
 const openStoryPop = async () => {
   console.log("Open Pop");
-  console.log("cy,nl:", cy.value.json(), nodeList.value.length);
+  console.log("Flow loaded, nodes:", nodeList.value.length);
   storyOpen.value = true;
   popover.value = { open: true, dismiss: handleStoryDismiss };
 };
@@ -984,29 +633,19 @@ onMounted(async () => {
   eventBus.on(Signals.RESIZE, async () => {
     console.log("resize");
     await DelayTimer(200);
-    await cy.value.resize();
+    pipeline.value?.fitToContent();
   });
 
   // subscribe to nodeanimate
   eventBus.on(Signals.NODEANIMATE, async (id: string) => {
     console.log("animate", id);
     try {
-      const node = await cy.value.getElementById(id);
-      const data = await node.data();
-      const oldShp = data.type.shp;
-      node.style("shape", "star");
-
-      await DelayTimer(100);
-      setTimeout(() => { void resetShp(id, oldShp); }, 1000);
+      pipeline.value?.animateNode(id);
       console.log("Animated");
     } catch (e) {
       console.log("Node not there ...", id);
     }
   });
-  const resetShp = (id: string, shp: string) => {
-    const node = cy.value.getElementById(id);
-    node.style("shape", shp);
-  };
 
   //flowWrap.value.addEventListener("sel",()=>{console.log("sel")})
   //addEventListener("sel",flowWrap.value,(e)=>{console.log("sel",e)})
@@ -1333,79 +972,65 @@ const createEvent = async () => {
 // larger zoom size becomes smaller
 
 function panLeft() {
-  if (cy.value.pan().x > 100) {
-    cy.value.panBy({ x: -100, y: 0 });
+  if (pipeline.value!.getView().translateX > 100) {
+    pipeline.value?.pan(-100, 0);
   }
-  console.log("Extent:", cy.value.extent());
-  return cy.value.pan();
+  return pipeline.value?.getView();
 }
 function panRight() {
-  if (cy.value.pan().x < 2000) {
-    cy.value.panBy({ x: 100, y: 0 });
+  if (pipeline.value!.getView().translateX < 2000) {
+    pipeline.value?.pan(100, 0);
   }
-  console.log("Extent:", cy.value.extent());
-  return cy.value.pan();
+  return pipeline.value?.getView();
 }
 function panDown() {
-  if (cy.value.pan().y < 1000) {
-    cy.value.panBy({ x: 0, y: 100 });
+  if (pipeline.value!.getView().translateY < 1000) {
+    pipeline.value?.pan(0, 100);
   }
-  console.log("Extent:", cy.value.extent());
-  return cy.value.pan();
+  return pipeline.value?.getView();
 }
 function panUp() {
-  if (cy.value.pan().y > 100) {
-    cy.value.panBy({ x: 0, y: -100 });
+  if (pipeline.value!.getView().translateY > 100) {
+    pipeline.value?.pan(0, -100);
   }
-  console.log("Extent:", cy.value.extent());
-  return cy.value.pan();
+  return pipeline.value?.getView();
 }
 
 function zoomIn() {
-  // get panning position first
-  const p = cy.value.pan();
-  const z = cy.value.zoom();
-  if (z < FlowSpec.MAXZOOM) cy.value.zoom(Math.floor(z + 1));
-  else cy.value.zoom(FlowSpec.MAXZOOM);
-  console.log("Extent:", cy.value.extent());
-  return cy.value.zoom();
+  pipeline.value?.zoomIn();
+  return pipeline.value?.getView().scale;
 }
 function zoomOut() {
-  const z = cy.value.zoom();
-  if (z > FlowSpec.MINZOOM)
-    cy.value.zoom(Math.max(Math.floor(z - 1), FlowSpec.MINZOOM));
-  else cy.value.zoom(FlowSpec.MINZOOM);
-  console.log("Extent:", cy.value.extent());
-  return cy.value.zoom();
+  pipeline.value?.zoomOut();
+  return pipeline.value?.getView().scale;
 }
 function zoomFit() {
-  cy.value.fit();
-  console.log("Extent:", cy.value.extent());
-  return cy.value.zoom();
+  pipeline.value?.fitToContent();
+  return pipeline.value?.getView().scale;
 }
 function extent() {
-  const x = cy.value.extent();
-  console.log("Extent:", x);
-  return x;
+  return pipeline.value?.getViewRect();
 }
 
-async function removeNode(target: NodeSingular) {
-  console.log("Remove node:", target);
-  cy.value.remove(target);
-  const instance = target.data("instance");
-  if (instance.display) {
-    emit("delViz", instance.id);
-  }
-  // remove from nodelist
-  const idx = nodeList.value.findIndex((item) => item.id == instance.id);
+async function removeFlowNode(id: string) {
+  console.log("Remove node:", id);
+  // edges to/from the node drop inside the canvas; the canvas reports each
+  // via edge-removed (-> onEdgeRemoved) while the instances are still listed
+  pipeline.value?.removeNode(id);
+  const idx = nodeList.value.findIndex((item) => item.id == id);
   if (idx == -1) {
     throw new Error("Invalid instance");
+  }
+  const instance = nodeList.value[idx];
+  if (instance.display) {
+    emit("delViz", instance.id);
   }
   if (nodeList.value[idx].type == NodeSpec.GEN) {
     // stop generators
     console.log("Stopping generator on ", nodeList.value[idx].id);
     await nodeList.value[idx].stop();
   }
+  delete portState.value[id];
   nodeList.value.splice(idx, 1);
 }
 
@@ -1454,105 +1079,53 @@ async function configNode(instance: any) {
 async function newNode() {
   console.log("Add node");
   const nodeType = await openNodeSel();
-  console.log("NodeType from add node", nodeType);
-  if (nodeType != "") {
-    console.log("Type selected:", nodeType);
-    console.log("Type:", nodeTypeDefs[nodeType]);
-    // properties
-    const nodeIcon = nodeTypeDefs[nodeType].thumb;
-    const newId = "N" + String(nextNode.value++);
-    const data = {
-      //group: 'nodes',
+  if (nodeType == "") {
+    console.log("Cancelled.");
+    return;
+  }
+  console.log("Type selected:", nodeType);
+  const nodeIcon = nodeTypeDefs[nodeType].thumb;
+  const newId = "N" + String(nextNode.value++);
+  try {
+    const instance: any = await nodeFactory(newId, nodeTypeDefs[nodeType]);
+    // placement: centre of the visible graph area + small stagger
+    const view = pipeline.value?.getViewRect() ?? { x1: 0, y1: 0, w: 400, h: 300 };
+    const place = centrePlacement(view, nextInsertedX.value++);
+    const visual = nodeVisuals(instance.type);
+    const cfg: NodeConfig = {
       id: newId,
+      x: place.x,
+      y: place.y,
+      size: visual.size,
+      shape: visual.pipes,
+      borderColor: visual.border,
+      label: newId,
+      inputs: (instance.ports as string[]).map((p: string) => ({ id: p })),
     };
-    // add node
-    // first get pan dimentsions
-    const pan = cy.value.pan();
-    const xtent = cy.value.extent();
-    console.log("Pan:", pan, xtent);
-    // set x position to middle // left[], y to center
-    const xpos = xtent.x1 + xtent.w / 2 + nextInsertedX.value++ * 5;
-    const ypos = xtent.y1 + xtent.h / 2 + nextInsertedX.value++ * 5;
-    const newNode = await cy.value.add({
-      data: data,
-      position: {
-        x: xpos,
-        y: ypos,
-      },
-    });
-    // create class instance
-    try {
-      const instance: any = await nodeFactory(newId, nodeTypeDefs[nodeType]);
-      // check consent here
-      // get ports and edges from instance
-      const ports: Record<string, boolean> = {};
-      instance.ports.forEach((p: string) => {
-        ports[p] = false;
-      });
-      console.log("Ports:", ports);
-      // we don't use edges yet ...
-      const edges: Record<string, boolean> = {};
-      instance.edges.forEach((e: string) => {
-        edges[e] = false;
-      });
-      console.log("Edges:", edges);
-      // determine style (shape,color) from type
-      // good shapes: ellipse, rectange, roundrectangle, diamond
-      let shape, border;
-      switch (instance.type) {
-        case NodeSpec.CHART:
-        case NodeSpec.TABLE:
-          shape = "rectangle";
-          border = "#0f0";
-          break;
-        case NodeSpec.PROC:
-          shape = "roundrectangle";
-          border = "#000";
-          break;
-        case NodeSpec.INPUT:
-        case NodeSpec.GEN:
-          shape = "round-octagon";
-          border = "#00f";
-          break;
-        default:
-          shape = "ellipse";
-          border = "#f00";
-      }
-      // set data
-      const nodeData = {
-        name: newId,
-        ports: ports,
-        instance: {
-          id: instance.id,
-          name: instance.name,
-          type: instance.type,
-          display: instance.display | Number(false),
-        },
-        type: {
-          name: nodeType,
-          shp: shape,
-          bd: border,
-          img: "url('" + nodeIcon + "')",
-        },
-      };
-      newNode.data(nodeData);
-      console.log("New node:", newNode.data());
-      //console.log("After add node:",JSON.stringify(cy.value.json()))
-      // check if we need to create a new diagram element
-      if (instance.display) {
-        emit("addViz", nodeData.instance);
-      } else {
-        console.log("No display on ", nodeData.instance);
-      }
-      // add to list
-      nodeList.value.push(instance);
-    } catch (err) {
-      alert("Invalid instance:" + (err as Error).message);
-      clearFlow();
-      return;
+    if (nodeIcon) cfg.icon = nodeIcon;
+    pipeline.value?.addNode(cfg);
+    portState.value[newId] = Object.fromEntries(
+      (instance.ports as string[]).map((p: string) => [p, false])
+    );
+    console.log("New node:", newId);
+    // check if we need to create a new diagram element
+    const nodeData = {
+      id: instance.id,
+      name: instance.name,
+      type: instance.type,
+      display: instance.display | Number(false),
+    };
+    if (instance.display) {
+      emit("addViz", nodeData);
+    } else {
+      console.log("No display on ", nodeData);
     }
-  } else {
-    console.log("Cancelled. Removing:");
+    // add to list
+    nodeList.value.push(instance);
+  } catch (err) {
+    alert("Invalid instance:" + (err as Error).message);
+    clearFlow();
+    return;
   }
 }
 
@@ -1617,17 +1190,17 @@ async function initFlow(design: any) {
   await userStore.setCategory(design.story.category);
   await userStore.setTags(design.story.tags);
   await userStore.setText(design.story.text);
-  // set flow
+  // set flow (design-json flow shape via the compat shim, see pipelineGraph)
+  let graphEdges: PipeEdge[] = [];
   try {
-    const oldFlow = await cy.value.json();
-    //console.log("Old:", JSON.stringify(oldFlow));
-    await cy.value.json(design.flow);
+    const graph = readFlow(design.flow);
+    graphEdges = graph.edges;
+    pipeline.value?.fromJSON({
+      nodes: graph.nodes as NodeConfig[],
+      edges: graph.edges as EdgeConfig[],
+    });
     console.log("Setting flow OK");
-    const newFlow = await cy.value.json();
-    // console.log("New:", JSON.stringify(newFlow));
-    await cy.value.fit();
-    await cy.value.minZoom(FlowSpec.MINZOOM);
-    await cy.value.maxZoom(FlowSpec.MAXZOOM);
+    pipeline.value?.fitToContent();
   } catch (e) {
     console.log("Setting flow failed:", (e as Error).message);
     return false;
@@ -1659,6 +1232,33 @@ async function initFlow(design: any) {
             type: instance.type,
           });
         }
+        // visuals on the canvas (shape/border/icon from the node type) and
+        // port occupancy seeded from the imported edges
+        const visual = nodeVisuals(instance.type);
+        const thumb = nodeTypeDefs[n.classname]?.thumb;
+        if (!pipeline.value?.hasNode(n.id)) {
+          // defensive: instance without a graph node (hand-written design)
+          const view = pipeline.value?.getViewRect() ?? { x1: 0, y1: 0, w: 400, h: 300 };
+          const place = centrePlacement(view, 0);
+          const nodeCfg: NodeConfig = {
+            id: n.id, x: place.x, y: place.y, size: visual.size,
+            shape: visual.pipes, borderColor: visual.border, label: n.id,
+            inputs: (instance.ports as string[]).map((p: string) => ({ id: p })),
+          };
+          if (thumb) nodeCfg.icon = thumb;
+          pipeline.value?.addNode(nodeCfg);
+        } else {
+          const styles: Partial<NodeConfig> = {
+            shape: visual.pipes,
+            borderColor: visual.border,
+            size: visual.size,
+            label: n.id,
+            inputs: (instance.ports as string[]).map((p: string) => ({ id: p })),
+          };
+          if (thumb) styles.icon = thumb;
+          pipeline.value?.modifyNodeStyle(n.id, styles);
+        }
+        portState.value[n.id] = portsMap(instance.ports as string[], n.id, graphEdges);
         // configure
         //console.log("Config:", n.config);
         instance.config = n.config;
@@ -1719,10 +1319,9 @@ async function initFlow(design: any) {
 
 async function clearFlow() {
   console.log("Clear flow");
-  await cy.value.remove("*");
-  //await cy.value.remove("edges")
-  //await cy.value.remove("nodes")
-  await cy.value.removeData();
+  // silent canvas reset (no per-edge events; messaging is cleared below)
+  pipeline.value?.clear();
+  portState.value = {};
   // clear storage
   providers.clear();
   // remove node messaging
@@ -1754,11 +1353,11 @@ async function clearFlow() {
 
 async function screenShot() {
   console.log("Screenshot");
-  scrotData.value = await cy.value.png({
-    output: "base64uri",
+  pipeline.value?.fitToContent();
+  scrotData.value = pipeline.value?.png({
     bg: "#ffffff",
     maxWidth: 1920,
-  });
+  }) ?? "";
   await DelayTimer(100);
   await scrotDown.value.click();
 }
@@ -1782,7 +1381,38 @@ const generateFlowUrl = async () => {
   await DelayTimer(50);
   console.log("Save flow");
 
-  const flow = await cy.value.json();
+  // flow export through the design-json compat shim (deterministic shape)
+  const flowNodes = nodeList.value.map((inst) => {
+    const visual = nodeVisuals(inst.type);
+    const thumb = nodeTypeDefs[inst.classname]?.thumb ?? null;
+    const pos = pipeline.value?.nodePos(inst.id) ?? { x: 0, y: 0 };
+    return {
+      id: inst.id,
+      name: inst.name,
+      ports: portState.value[inst.id] ?? portsMap(inst.ports as string[], inst.id, pipeline.value?.getEdges() ?? []),
+      instance: {
+        id: inst.id,
+        name: inst.name,
+        type: inst.type,
+        display: inst.display | Number(false),
+      },
+      typeName: inst.classname,
+      shp: visual.shp,
+      border: visual.border,
+      icon: thumb,
+      x: pos.x,
+      y: pos.y,
+    };
+  });
+  const graphEdges = pipeline.value?.getEdges() ?? [];
+  const flowEdges = graphEdges.map((e) => ({
+    id: e.id as string,
+    source: e.from,
+    target: e.to,
+    port: e.toPort as string | undefined,
+    type: e.label ?? (e.toPort ? edgeTypeString(e.toPort) : ""),
+  }));
+  const flow = writeFlow(flowNodes, flowEdges);
   //console.log("Flow",flow)
   const nodes = [];
   for (const n of nodeList.value) {
@@ -2251,7 +1881,18 @@ const openSettings = () => {
       </div>
     </div>
 
-    <div class="flow" ref="theFlow"></div>
+    <PipelineCanvas
+      ref="pipeline"
+      class="flow"
+      @node-hold="onNodeHold"
+      @edge-hold="onEdgeHold"
+      @edge-target="onEdgeTarget"
+      @edge-cancel="onEdgeCancel"
+      @edge-removed="onEdgeRemoved"
+      @edge-rejected="onEdgeRejected"
+      @node-select="onNodeSelect"
+      @up="onPointerUp"
+    />
     <span class="flow-anchor" aria-hidden="true"></span>
   </div>
 

@@ -26,7 +26,7 @@ Framework is [Vue](https://vuejs.org/) version 3 built with [Vite](https://vite.
 
 The data engine runs on the in-house [dfLib](https://github.com/digital-codes/dflib) DataFrame (vendored tarballs under `vendor/`, pulled in during modernization phase 02; danfojs and TensorFlow.js are gone from the pipeline - tfjs survives only behind the dfConverters conversion boundary until the ML lab phase).
 
-Flow editor is [cytoscape](https://js.cytoscape.org/). Potential lightweight alternative  [vue-flow](https://vueflow.dev/). Custom/simple solution should be possible, we don't need much magic here.
+Flow editor is the in-house [dataPipes](https://github.com/digital-codes/dataPipes) canvas library (vendored tarball under `vendor/`, dependency-free), wrapped in `src/components/PipelineCanvas.vue` with the design-JSON flow compat shim in `src/services/pipelineGraph.ts` (modernization phase 04; cytoscape + cytoscape-edgehandles are fully removed). Nodes are drawn with type-specific shapes/colours and widget thumbnails, edges are created by long-press → "Verbinden" → drag to the target node, input ports keep single-occupancy, and the whole graph serialises deterministically for the design JSON.
 
 Visualizations run on [Apache ECharts](https://echarts.apache.org/en/index.html) (canvas renderer, modular `echarts/core` imports) behind the shared adapter `src/services/echarts.ts` — chart tiles are declarative configs (`src/assets/charts/*.json`) with i18n label keys and light/dark theme presets following the `--dc-*` theme tokens (modernization phase 03; Plotly/danfojs plotting was removed). Data table views are plain HTML.
 
