@@ -16,6 +16,9 @@ export class AddCols extends DcNode {
   // properties
   static _type = NodeSpec.PROC
   private updCnt = 0
+  // recursion guard for the one-shot re-run after a rebuild with restored
+  // saved selections (import path)
+  private rerunning = false
   static _display = false
   // constructor
   constructor(id: string, typeInfo: any) {
@@ -42,7 +45,7 @@ export class AddCols extends DcNode {
     DcNode.print("Signals attached:" + JSON.stringify(this.signals))
     // check if complete
     if (this.signals.length < 2) {
-      this.config.options = []
+      // defer: keep the staged choices until the second input attaches
       return
     }
     // just use first signal to trigger an update
@@ -52,6 +55,8 @@ export class AddCols extends DcNode {
   }
   // ---------------------------------------------------------
   async updated(msg: string, y?: any) {
+    const storedOptions = this.config
+      .options as Array<{ id: string; current?: unknown }>
     // update only when both ports attached
     // with 2 source we are neet to check if both are valid
     // check with "hasData"
@@ -59,7 +64,7 @@ export class AddCols extends DcNode {
     // check ports
     if (this.signals.length < 2) {
       DcNode.print("Update. Too few sources for " + this.id)
-      this.config.options = []
+      // defer: keep the stored options until the second input attaches
       return
     }
 
@@ -73,12 +78,12 @@ export class AddCols extends DcNode {
     // even if sources attached, data might not be available. check this first
     if (!DcNode.providers.hasData(sigA.signal.split("-")[1])) {
       DcNode.print("No data port A")
-      this.config.options = []
+      // defer on missing input data
       return
     }
     if (!DcNode.providers.hasData(sigB.signal.split("-")[1])) {
       DcNode.print("No data port B")
-      this.config.options = []
+      // defer on missing input data
       return
     }
     // -------
@@ -104,7 +109,7 @@ export class AddCols extends DcNode {
     // assume we need same index on both dataframes
     if (dfA.count() != dfB.count()) {
       DcNode.print("Indices not same length")
-      this.config.options = []
+      // defer: a transient row-count mismatch must not clear saved choices
       return
     }
     // we have 2 ports, save type of columns, update config
@@ -180,7 +185,25 @@ export class AddCols extends DcNode {
           }
         )
       }
+      // merge surviving saved selections after the rebuild — only
+      // still-existing options keep their stored current
+      this.restoreCurrents(storedOptions, config.options);
       this.config = config;
+      // import path: with saved selections restored the operation can run
+      // at once — one re-run (the rebuild branch otherwise cancels and the
+      // set pipeline would stay uncomputed in a legacy/spec-less document)
+      if (
+        Array.isArray(storedOptions) &&
+        storedOptions.length > 0 &&
+        !this.rerunning
+      ) {
+        this.rerunning = true;
+        try {
+          await this.updated(msg)
+        } finally {
+          this.rerunning = false
+        }
+      }
       // we're done
       DcNode.print("New config. cancel update")
       return

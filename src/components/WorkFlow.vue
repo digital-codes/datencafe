@@ -18,14 +18,23 @@ import {
   parseBridgeName,
 } from "@/services/dataBridge";
 import {
-  readFlow,
-  writeFlow,
   portsMap,
   nodeVisuals,
   centrePlacement,
   edgeTypeString,
   type PipeEdge,
 } from "@/services/pipelineGraph";
+// design document contract (0.8): validation, 0.7 migration, topological
+// node ordering and the deterministic flow section builder
+import {
+  DESIGN_VERSION,
+  validateDesign,
+  hasErrors,
+  migrateV07toV08,
+  topoOrder,
+  buildFlowSection,
+  type DesignClassInfo,
+} from "@/services/designDoc";
 
 // provider/subscriber
 import { PubStore } from "@/services/PubStore";
@@ -1167,41 +1176,83 @@ async function handleFlowUpload(event: Event) {
   await reader.readAsText(files[0]);
 }
 
+// class information for document validation: nodeTypes.json knows every
+// implemented classname (the ports live in the class constructors, so the
+// edge toPort check runs against instance.ports during instantiation)
+const designClassInfo: Record<string, DesignClassInfo> = Object.fromEntries(
+  Object.keys(nodeTypeDefs).map((k) => [k, {}])
+);
+
 async function initFlow(design: any) {
-  // FIXME version missing
-  const fields = Object.keys(design);
-  console.log("Fields:", fields);
-  if (!fields.includes("version")) throw new Error("Version missing");
-  if (design.version != Version) {
-    alert(
-      "Version mismatch: loaded " + design.version + " - current " + Version
-    );
-    throw new Error("Version mismatch");
+  // ---- validation and migration happen before anything mutates the
+  // workspace, so a refused document leaves the current design unchanged
+  let doc: any = design;
+  if (design?.version === "0.7") {
+    // one-shot in-memory migration of the cytoscape-shaped flow (phase 04
+    // format); the migrated document is never written back as 0.7
+    try {
+      doc = migrateV07toV08(design);
+      console.log("Migrated design 0.7 -> " + DESIGN_VERSION);
+    } catch (e) {
+      alert("Import failed: " + (e as Error).message);
+      return false;
+    }
   }
-  if (!fields.includes("flow")) throw new Error("Flow missing");
-  if (!fields.includes("nodes")) throw new Error("Nodes missing");
-  if (!fields.includes("data")) throw new Error("Data missing");
-  if (!fields.includes("next")) throw new Error("Next missing");
-  if (!fields.includes("story")) throw new Error("Story missing");
+  const issues = validateDesign(doc, designClassInfo);
+  if (issues.length > 0) {
+    const errors = issues.filter((i) => i.severity === "error");
+    for (const i of issues) {
+      console.log(
+        "Design " + i.severity + " [" + i.section + "]: " + i.message
+      );
+    }
+    if (errors.length > 0) {
+      alert(
+        "Import refused.\n" +
+          errors.map((e) => "[" + e.section + "] " + e.message).join("\n")
+      );
+      return false;
+    }
+  }
+  const flowEdges = doc.flow.edges as PipeEdge[];
   // set next id
-  nextNode.value = design.next;
+  nextNode.value = doc.next;
   // set story
-  await userStore.setTitle(design.story.title);
-  await userStore.setAuthor(design.story.author);
-  await userStore.setDate(design.story.date);
-  await userStore.setEmail(design.story.email);
-  await userStore.setLink(design.story.link);
-  await userStore.setCategory(design.story.category);
-  await userStore.setTags(design.story.tags);
-  await userStore.setText(design.story.text);
-  // set flow (design-json flow shape via the compat shim, see pipelineGraph)
-  let graphEdges: PipeEdge[] = [];
+  const story = doc.story;
+  await userStore.setTitle(story.title);
+  await userStore.setAuthor(story.author);
+  await userStore.setDate(story.date);
+  await userStore.setEmail(story.email);
+  await userStore.setLink(story.link);
+  await userStore.setCategory(story.category);
+  await userStore.setTags(story.tags);
+  await userStore.setText(story.text);
+  // set flow (0.8 dataPipes-native graph shape, see designDoc; stored
+  // visuals are applied, the per-node loop below re-styles known classes
+  // from the class defs)
   try {
-    const graph = readFlow(design.flow);
-    graphEdges = graph.edges;
     pipeline.value?.fromJSON({
-      nodes: graph.nodes as NodeConfig[],
-      edges: graph.edges as EdgeConfig[],
+      nodes: (doc.flow.nodes as any[]).map(
+        (n: any): NodeConfig => ({
+          id: n.id,
+          x: n.position?.x ?? 0,
+          y: n.position?.y ?? 0,
+          label: n.id,
+          size: 30, // per-node style loop applies the class-derived size
+          ...(n.visuals?.shape ? { shape: n.visuals.shape } : {}),
+          ...(n.visuals?.border ? { borderColor: n.visuals.border } : {}),
+          ...(n.visuals?.icon ? { icon: n.visuals.icon } : {}),
+        })
+      ),
+      edges: flowEdges.map(
+        (e: any): EdgeConfig => ({
+          id: e.id,
+          from: e.from,
+          to: e.to,
+          ...(e.toPort !== undefined ? { toPort: e.toPort } : {}),
+          ...(e.label !== undefined && e.label !== "" ? { label: e.label } : {}),
+        })
+      ),
     });
     console.log("Setting flow OK");
     pipeline.value?.fitToContent();
@@ -1210,7 +1261,7 @@ async function initFlow(design: any) {
     return false;
   }
   try {
-    await providers.init(design.data);
+    await providers.init(doc.data);
     console.log("Setting data OK");
   } catch (e) {
     console.log("Setting data failed:", (e as Error).message);
@@ -1218,8 +1269,12 @@ async function initFlow(design: any) {
   }
   const consentOk = await userStore.getConsent();
   try {
-    for (const n of design.nodes) {
-      // design.nodes.forEach(async (n) => {
+    // dependency-ordered instantiation: nodes that depend on the schema or
+    // data of upstream nodes are configured only after them, whatever order
+    // the document lists them in (cycle members keep document order; the
+    // deferred-configuration mechanism in the node classes keeps them safe)
+    const orderedNodes = topoOrder<any>(doc.nodes, flowEdges);
+    for (const n of orderedNodes) {
       console.log("Node:", n.id, n.classname);
       // create the class instance
       try {
@@ -1235,6 +1290,27 @@ async function initFlow(design: any) {
             name: instance.name,
             type: instance.type,
           });
+        }
+        // edges into this node must use ports the class actually declares
+        // (nodeTypes.json carries no ports, so this is the real check)
+        const incoming = flowEdges.filter((e: any) => e.to === n.id);
+        for (const e of incoming) {
+          if (
+            e.toPort !== undefined &&
+            !(instance.ports as string[]).includes(e.toPort)
+          ) {
+            throw new Error(
+              'Edge "' +
+                e.id +
+                '" uses port "' +
+                e.toPort +
+                '" which node "' +
+                n.id +
+                '" (' +
+                n.classname +
+                ") does not declare"
+            );
+          }
         }
         // visuals on the canvas (shape/border/icon from the node type) and
         // port occupancy seeded from the imported edges
@@ -1262,10 +1338,14 @@ async function initFlow(design: any) {
           if (thumb) styles.icon = thumb;
           pipeline.value?.modifyNodeStyle(n.id, styles);
         }
-        portState.value[n.id] = portsMap(instance.ports as string[], n.id, graphEdges);
-        // configure
-        //console.log("Config:", n.config);
+        portState.value[n.id] = portsMap(instance.ports as string[], n.id, incoming);
+        // configure + specs restore: the serialised specs mean the first
+        // update finds the input schema already set and does not rebuild
+        // (and thereby not reset) the saved options when nothing changed
         instance.config = n.config;
+        if (Array.isArray(n.specs)) {
+          instance.specs = n.specs;
+        }
         // a configuration loaded from the store activates the node at once
         // (visualization nodes otherwise wait for an explicit configure)
         if (n.config?.options?.length > 0) {
@@ -1284,9 +1364,8 @@ async function initFlow(design: any) {
             instance.run();
           }
         }
-        // signalling
-        //console.log("Signals:", n.sigs);
-        for (const s of n.sigs) {
+        // signalling (sigs are optional in a validated document)
+        for (const s of n.sigs ?? []) {
           //n.sigs.forEach(async (s) => {
           //console.log("Signal on for ", s);
           await instance.msgOn(s.signal, s.port);
@@ -1308,9 +1387,9 @@ async function initFlow(design: any) {
     console.log("Setting nodes failed:", (e as Error).message);
     return false;
   }
-  // finally trigger updates on root nodes
-  // FIXME we should wait until all nodes are processed ... might need a watch item
-  await DelayTimer(1000);
+  // every instantiation step above was awaited and the node list is
+  // dependency-ordered, so the old blanket DelayTimer(1000) race is gone;
+  // only the small per-root settle delays remain for event propagation
   const roots = await providers.getLoadedRoots();
   //console.log("Roots:",roots)
   for (const n of roots) {
@@ -1387,38 +1466,30 @@ const generateFlowUrl = async () => {
   await DelayTimer(50);
   console.log("Save flow");
 
-  // flow export through the design-json compat shim (deterministic shape)
+  // flow export in the 0.8 design document shape (deterministic, see
+  // designDoc): visuals follow the class defs, port occupancy is derived
+  // from the edges on import, instance info lives in the nodes section
   const flowNodes = nodeList.value.map((inst) => {
     const visual = nodeVisuals(inst.type);
     const thumb = nodeTypeDefs[inst.classname]?.thumb ?? null;
     const pos = pipeline.value?.nodePos(inst.id) ?? { x: 0, y: 0 };
     return {
       id: inst.id,
-      name: inst.name,
-      ports: portState.value[inst.id] ?? portsMap(inst.ports as string[], inst.id, pipeline.value?.getEdges() ?? []),
-      instance: {
-        id: inst.id,
-        name: inst.name,
-        type: inst.type,
-        display: inst.display | Number(false),
-      },
-      typeName: inst.classname,
-      shp: visual.shp,
-      border: visual.border,
-      icon: thumb,
       x: pos.x,
       y: pos.y,
+      visual: { shape: visual.pipes, border: visual.border, icon: thumb },
+      classname: inst.classname,
     };
   });
   const graphEdges = pipeline.value?.getEdges() ?? [];
   const flowEdges = graphEdges.map((e) => ({
     id: e.id as string,
-    source: e.from,
-    target: e.to,
-    port: e.toPort as string | undefined,
-    type: e.label ?? (e.toPort ? edgeTypeString(e.toPort) : ""),
+    from: e.from,
+    to: e.to,
+    toPort: e.toPort as string | undefined,
+    label: e.label ?? (e.toPort ? edgeTypeString(e.toPort) : ""),
   }));
-  const flow = writeFlow(flowNodes, flowEdges);
+  const flow = buildFlowSection(flowNodes, flowEdges);
   //console.log("Flow",flow)
   const nodes = [];
   for (const n of nodeList.value) {

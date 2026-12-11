@@ -10,6 +10,9 @@ import { StorageTypes } from "@/services/GlobalDefs";
 export class GrpItems extends DcNode {
   // properties
   private updCnt = 0;
+  // recursion guard for the one-shot re-run after a rebuild with restored
+  // saved selections (import path)
+  private rerunning = false;
   static _display = false;
   static _type = NodeSpec.PROC
   private plot: any = null;
@@ -52,12 +55,14 @@ export class GrpItems extends DcNode {
   }
   // --------------------------------------------------
   async updated(msg: string, y?: any) {
+    const storedOptions = this.config
+      .options as Array<{ id: string; current?: unknown }>
     this.updCnt++;
     DcNode.print("Update for " + msg + ", " + this.id + "," + JSON.stringify(this.signals))
     // check ports
     if (this.signals.length < 1) {
       DcNode.print("Update. Too few sources for " + this.id)
-      this.config.options = []
+      // defer: keep the stored options until the input attaches
       return
     }
 
@@ -89,7 +94,25 @@ export class GrpItems extends DcNode {
           current: cols[0]
         }
       ]
+      // merge the saved grouping column after the rebuild — kept only when
+      // the column still exists (import contract, phase 07)
+      this.restoreCurrents(storedOptions, config.options);
       this.config = config;
+      // import path: with saved selections restored the operation can run
+      // at once — one re-run (the rebuild branch otherwise cancels and the
+      // set pipeline would stay uncomputed in a legacy/spec-less document)
+      if (
+        Array.isArray(storedOptions) &&
+        storedOptions.length > 0 &&
+        !this.rerunning
+      ) {
+        this.rerunning = true;
+        try {
+          await this.updated(msg)
+        } finally {
+          this.rerunning = false
+        }
+      }
       // we're done
       DcNode.print("New config. cancel update")
       return

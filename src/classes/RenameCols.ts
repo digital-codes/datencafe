@@ -12,6 +12,9 @@ export class RenameCols extends DcNode {
   // properties
   static _type = NodeSpec.PROC
   private updCnt = 0
+  // recursion guard for the one-shot re-run after a rebuild with restored
+  // saved selections (import path)
+  private rerunning = false
   static _display = false
   // constructor
   constructor(id: string, typeInfo: any) {
@@ -35,7 +38,7 @@ export class RenameCols extends DcNode {
       DcNode.print("Set option:" + options[i]);
     }
     if (this.signals.length < 1) {
-     this.config.options = []
+      // defer: keep the staged choices until the input attaches
       return;
     }
     // just use first signal to trigger an update
@@ -45,14 +48,13 @@ export class RenameCols extends DcNode {
   }
   // ---------------------------------------------------------
   async updated(msg: string, y?: any) {
-    // update only when both ports attached
-    // with 2 source we are neet to check if both are valid
-    // check with "hasData"
+    const storedOptions = this.config
+      .options as Array<{ id: string; current?: unknown }>
     DcNode.print("Update for " + msg + ", " + this.id + "," + JSON.stringify(this.signals))
     // check ports
     if (this.signals.length < 1) {
       DcNode.print("Update. Too few sources for " + this.id)
-      this.config.options = []
+      // defer: keep the stored options until the input attaches
       return
     }
 
@@ -89,7 +91,25 @@ export class RenameCols extends DcNode {
           }
         )
       }
+      // merge surviving saved renames after the rebuild — a stored current
+      // is restored onto the still-existing column (free-form option rule)
+      this.restoreCurrents(storedOptions, config.options);
       this.config = config;
+      // import path: with saved selections restored the operation can run
+      // at once — one re-run (the rebuild branch otherwise cancels and the
+      // set pipeline would stay uncomputed in a legacy/spec-less document)
+      if (
+        Array.isArray(storedOptions) &&
+        storedOptions.length > 0 &&
+        !this.rerunning
+      ) {
+        this.rerunning = true;
+        try {
+          await this.updated(msg);
+        } finally {
+          this.rerunning = false;
+        }
+      }
       // we're done
       DcNode.print("New config. cancel update")
       return

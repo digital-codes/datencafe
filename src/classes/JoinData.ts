@@ -12,6 +12,9 @@ export class JoinData extends DcNode {
   // properties
   static _type = NodeSpec.PROC
   private updCnt = 0
+  // recursion guard for the one-shot re-run after a rebuild with restored
+  // saved selections (import path)
+  private rerunning = false
   static _display = false
   // constructor
   constructor(id: string, typeInfo: any) {
@@ -33,13 +36,11 @@ export class JoinData extends DcNode {
       this.config.options[i].current = options[i]
       DcNode.print("Set option:" + options[i])
     }
-    // now check the sources and make the operation
-    // both ports need to be connect, so we must have 2 signals
-    DcNode.print("Signals attached:" + JSON.stringify(this.signals))
+    // just use first signal to trigger an update
+    DcNode.print("Updating with:" + this.signals[0].signal)
     // check if complete
     if (this.signals.length < 2) {
-      this.config.options = []
-      this.specs = []
+      // defer: keep the staged choices until the second input attaches
       return
     }
     // just use first signal to trigger an update
@@ -49,6 +50,8 @@ export class JoinData extends DcNode {
   }
   // ---------------------------------------------------------
   async updated(msg: string, y?: any) {
+    const storedOptions = this.config
+      .options as Array<{ id: string; current?: unknown }>
     // update only when both ports attached
     // with 2 source we are neet to check if both are valid
     // check with "hasData"
@@ -56,7 +59,8 @@ export class JoinData extends DcNode {
     // check ports
     if (this.signals.length < 2) {
       DcNode.print("Update. Too few sources for " + this.id)
-      this.config.options = []
+      // defer: keep the stored options until the second input attaches
+      // (import contract: never clear saved choices, phase 07)
       return
     }
 
@@ -70,12 +74,12 @@ export class JoinData extends DcNode {
     // even if sources attached, data might not be available. check this first
     if (!DcNode.providers.hasData(sigA.signal.split("-")[1])) {
       DcNode.print("No data port A")
-      this.config.options = []
+      // defer on missing input data
       return
     }
     if (!DcNode.providers.hasData(sigB.signal.split("-")[1])) {
       DcNode.print("No data port B")
-      this.config.options = []
+      // defer on missing input data
       return
     }
     // -------
@@ -133,7 +137,25 @@ export class JoinData extends DcNode {
           }
         )
       }
+      // merge surviving saved selections (join keys) after the rebuild —
+      // only still-existing options keep their stored current
+      this.restoreCurrents(storedOptions, config.options);
       this.config = config;
+      // import path: with saved selections restored the operation can run
+      // at once — one re-run (the rebuild branch otherwise cancels and the
+      // set pipeline would stay uncomputed in a legacy/spec-less document)
+      if (
+        Array.isArray(storedOptions) &&
+        storedOptions.length > 0 &&
+        !this.rerunning
+      ) {
+        this.rerunning = true;
+        try {
+          await this.updated(msg)
+        } finally {
+          this.rerunning = false
+        }
+      }
       // we're done
       DcNode.print("New config. cancel update")
       return

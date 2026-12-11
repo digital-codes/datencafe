@@ -131,6 +131,15 @@ PHP proxy with a JWT role claim (`user` / `dummy`) plus an SSRF guard.
 Deployment details (config.php setup, users.csv roles, key management, allow
 list, sandboxing decision) live in [docs/realtime-source.md](docs/realtime-source.md).
 
+## Design documents
+
+The complete design (graph, node configs, store data, story metadata) is
+saved to and restored from one JSON file in the **0.8 design document
+format** — with schema validation and a one-shot migration for older 0.7
+designs. The format, its deterministic ordering rules and the
+choice-preservation contract on import are documented in
+[docs/design-json.md](docs/design-json.md) (modernization phase 07).
+
 
 ## Development
 

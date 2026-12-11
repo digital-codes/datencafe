@@ -246,6 +246,11 @@ export class DcNode {
   // rebuilt its option list (export/import contract: config must become
   // active when loaded from the store). The stored options must be captured
   // BEFORE config.options is replaced.
+  // Rules by option kind:
+  // - select (value list): restore the stored current when still an option
+  // - number: restore when within the (new) min/max range
+  // - free-form (no select, no number range): restore the stored current
+  //   when the option id (e.g. the column) still exists — the rename case
   restoreCurrents(
     storedOptions: Array<{ id: string; current?: unknown }> | undefined,
     newOptions: Array<{
@@ -255,6 +260,7 @@ export class DcNode {
       min?: unknown;
       max?: unknown;
       type?: string;
+      select?: boolean;
     }>
   ): void {
     if (!Array.isArray(storedOptions)) {
@@ -281,6 +287,10 @@ export class DcNode {
         if (!isNaN(num) && num >= min && num <= max) {
           opt.current = num;
         }
+      } else if (opt.select !== true) {
+        // free-form option (e.g. rename target): keep the stored input as
+        // long as the underlying option still exists
+        opt.current = prevVal;
       }
     }
   }
@@ -350,18 +360,18 @@ export class DcNode {
   }
   // methods
   json() {
-    // return props with config. Data fails due to wrong json method
-    // but not methods
-    //const j = JSON.stringify(this)
-    // const j = JSON.stringify({id:this.id,name:this.name,ports:this.ports,edges:this.edges,config:this.config})
-    //const j = {id:this.id,name:this.name,ports:this.ports,edges:this.edges,config:this.config,sigs:this.signals}
-    // ports and edges are fixed
+    // return props with config and specs. Data fails due to wrong json
+    // method but not methods
     const j = {
       id: this.id,
       name: this.name,
       classname: this.classname,
       config: this.config,
       sigs: this.signals,
+      // data specs (port/columns/types) let an import detect an unchanged
+      // input schema and skip the option rebuild — saved choices survive
+      // (phase 07 design exchange)
+      specs: this.specs,
     };
     DcNode.print("Object: " + JSON.stringify(j));
     return j;

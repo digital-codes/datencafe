@@ -1,5 +1,9 @@
 // gloabl definitions of types, const, enums
-export const Version = "0.7"
+
+// design document version (phase 07 bumped the format to 0.8: dataPipes
+// graph shape in `flow`; 0.7 documents are migrated on import, see
+// src/services/designDoc.ts)
+export const Version = "0.8"
 
 // dev fallback host for the same-origin PHP proxies (login, dataset CORS
 // proxy, tile proxy) when the app runs from the Vite dev server; the
