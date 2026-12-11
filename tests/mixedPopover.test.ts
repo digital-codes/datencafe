@@ -48,7 +48,8 @@ describe('CfgMixedPopover select -> close payload', () => {
     // the second va-select (dependent var)
     const selects = wrapper.findAllComponents({ name: 'VaSelect' });
     expect(selects.length).toBe(2); // two selects (clusters uses va-input)
-    await (selects[1] as any).vm.$emit('update:modelValue', 'COL3');
+    // Vuestic emits the full option object for object-shaped options
+    await (selects[1] as any).vm.$emit('update:modelValue', { text: 'COL3', value: 'COL3' });
     await flushPromises();
 
     // close like the user does

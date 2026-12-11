@@ -2,7 +2,7 @@
 
 import { DcNode } from "./DcNode";
 import { SigPort } from "./DcNode";
-import { DataSpecs, pickNumericCol } from "./DcNode";
+import { DataSpecs, pickNumericCol, normConfigValue } from "./DcNode";
 import { NodeSpec } from "@/services/GlobalDefs";
 // echarts adapter + tile config
 import { chart, ChartHandle, ChartTileConfig, histogramBins, histogramBinTick, buildHistogramSeries } from "@/services/echarts";
@@ -41,7 +41,7 @@ export class HistoPlot extends DcNode {
     // we know the config structure here, so can just use the index
     const options = JSON.parse(optionString);
     for (let i = 0; i < this.config.options.length; i++) {
-      this.config.options[i].current = options[i];
+      this.config.options[i].current = normConfigValue(options[i]);
       DcNode.print("Set option:" + options[i]);
     }
     if (this.signals.length < 1) {

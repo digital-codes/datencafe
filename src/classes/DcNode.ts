@@ -57,6 +57,23 @@ export function toCsvDownload(
   URL.revokeObjectURL(url);
 }
 
+// Vuestic va-select emits the full { text, value } option object as its
+// model value — configs store plain scalars. Normalize at every config
+// boundary (popover payload -> configure -> stored currents).
+export function normConfigValue(v: unknown): unknown {
+  if (
+    v !== null &&
+    typeof v === "object" &&
+    !Array.isArray(v) &&
+    "value" in (v as Record<string, unknown>)
+  ) {
+    const out = (v as Record<string, unknown>).value;
+    // a nested object keeps the text/value wrapping in Vuestic versions
+    return normConfigValue(out);
+  }
+  return v;
+}
+
 // Column pick for numeric-only charts (histogram, regression, clustering):
 // keep the selection when it is numeric, else fall back to the first numeric
 // column. Without this, defaults that land on a text column (e.g. randomgen
@@ -205,12 +222,17 @@ export class DcNode {
       if (prev === undefined || prev.current === undefined || prev.current === "") {
         continue;
       }
+      // normalize Vuestic {text,value} currents from older saved designs
+      const prevVal = normConfigValue(prev.current);
+      if (prevVal === undefined || prevVal === "") {
+        continue;
+      }
       if (Array.isArray(opt.value)) {
-        if (opt.value.includes(prev.current)) {
-          opt.current = prev.current;
+        if (opt.value.includes(prevVal)) {
+          opt.current = prevVal;
         }
       } else if (opt.type === "number") {
-        const num = Number(prev.current);
+        const num = Number(prevVal);
         const min = opt.min === undefined ? -Infinity : Number(opt.min);
         const max = opt.max === undefined ? Infinity : Number(opt.max);
         if (!isNaN(num) && num >= min && num <= max) {

@@ -121,6 +121,28 @@ describe('chart option payload follows the node configuration', () => {
     expect(option2.xAxis.data).toEqual([1.234, 2.345, 3.456]);
   });
 
+  it('lineplot: Vuestic {text,value} option objects (as saved by the ui) drive the x axis', async () => {
+    const { lastChartOption } = await import('@/services/echarts');
+    const node = await makeLineWithStore({
+      TCOL1: ['a', 'b', 'c'],
+      COL1: [1.2, 2.3, 3.4],
+      COL2: [4.5, 5.6, 6.7],
+      COL3: [7.8, 8.9, 9.1],
+    });
+    await node.updated('UPD-OPTSRC', 1);
+    // the popover payload the user's export shows: object-shaped currents
+    // ...closed via the popover: JSON payload with object currents
+    await node.configure(JSON.stringify([{ text: 'COL3', value: 'COL3' }]));
+    await new Promise((r) => setTimeout(r, 40));
+
+    const option: any = lastChartOption(document.getElementById(DIV));
+    expect(option.xAxis.name).toBe('COL3');
+    expect(option.xAxis.data).toEqual([7.8, 8.9, 9.1]);
+    expect(option.series.map((s: any) => s.name)).toEqual(['TCOL1', 'COL1', 'COL2']);
+    // and the node config stores the plain scalar again
+    expect(node.config.options[0].current).toBe('COL3');
+  });
+
   it('histoplot: binned bar series over the configured numeric column', async () => {
     const { HistoPlot } = await import('@/classes/HistoPlot');
     const { lastChartOption } = await import('@/services/echarts');

@@ -82,11 +82,15 @@ const choiceOptions = (idx: number): { text: string; value: string }[] => {
   return []
 }
 
-const selUpdate = async (val: string | number, id: string, idx: number) => {
-  console.log('ev',val,id,idx,vals.value)
-  vals.value[idx] = val
-  console.log('ev',val,vals.value[idx])
-  //await eventBus.emit(props.signal, {id:"close", value:String(val)} as CfgSelectParms);
+const selUpdate = async (val: unknown, id: string, idx: number) => {
+  // Vuestic emits the full { text, value } option object — store the scalar
+  const norm = (v: unknown): unknown => {
+    if (v !== null && typeof v === 'object' && 'value' in (v as Record<string, unknown>)) {
+      return norm((v as Record<string, unknown>).value)
+    }
+    return v
+  }
+  vals.value[idx] = norm(val) as string | number | undefined
 }
 
 

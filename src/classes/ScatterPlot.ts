@@ -2,7 +2,7 @@
 
 import { DcNode } from "./DcNode";
 import { SigPort } from "./DcNode";
-import { DataSpecs } from "./DcNode";
+import { DataSpecs, normConfigValue } from "./DcNode";
 import { NodeSpec } from "@/services/GlobalDefs";
 // echarts adapter + tile config
 import { chart, ChartHandle, ChartTileConfig } from "@/services/echarts";
@@ -41,7 +41,7 @@ export class ScatterPlot extends DcNode {
     // we know the config structure here, so can just use the index
     const options = JSON.parse(optionString);
     for (let i = 0; i < this.config.options.length; i++) {
-      this.config.options[i].current = options[i];
+      this.config.options[i].current = normConfigValue(options[i]);
       DcNode.print("Set option:" + options[i]);
     }
     if (this.signals.length < 1) {

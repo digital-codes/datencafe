@@ -48,9 +48,15 @@ const selectOptions = computed(() =>
     : []
 )
 
-const update = async (val: string) => {
-  //console.log('ev',val)
-  await eventBus.emit(props.signal, {id:"close", value:String(val)} as CfgSelectParms);
+const update = async (val: unknown) => {
+  // Vuestic emits the full { text, value } option object — store the scalar
+  const norm = (v: unknown): unknown => {
+    if (v !== null && typeof v === 'object' && 'value' in (v as Record<string, unknown>)) {
+      return norm((v as Record<string, unknown>).value)
+    }
+    return v
+  }
+  await eventBus.emit(props.signal, {id:"close", value:String(norm(val))} as CfgSelectParms);
 }
 
 const cancel = async () => {
