@@ -2366,6 +2366,7 @@ const openSettings = () => {
     :trigger="'none'"
     placement="bottom-start"
     :close-on-content-click="false"
+    :close-on-click-outside="false"
     anchor-selector=".flow-anchor"
     @close="cfgValueClosed"
   >
@@ -2378,6 +2379,7 @@ const openSettings = () => {
     :trigger="'none'"
     placement="bottom-start"
     :close-on-content-click="false"
+    :close-on-click-outside="false"
     anchor-selector=".flow-anchor"
     @close="cfgSelectClosed"
   >
@@ -2390,6 +2392,7 @@ const openSettings = () => {
     :trigger="'none'"
     placement="bottom-start"
     :close-on-content-click="false"
+    :close-on-click-outside="false"
     anchor-selector=".flow-anchor"
     @close="cfgMixedClosed"
   >
