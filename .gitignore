@@ -18,7 +18,7 @@ vendor/*
 !vendor/dflib-0.2.0.tgz
 !vendor/dfconverters-0.2.3.tgz
 !vendor/xlsxreader-0.1.0.tgz
-!vendor/datapipes-0.2.0.tgz
+!vendor/datapipes-0.2.1.tgz
 node_modules
 __pycache__
 

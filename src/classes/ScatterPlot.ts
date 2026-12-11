@@ -176,28 +176,10 @@ export class ScatterPlot extends DcNode {
     await this.messaging.emit(DcNode.signals.NODEANIMATE, this.id);
   }
   msgOn(x: string, y: string) {
-    // set event listener for signal
-    DcNode.print("msg ON for " + x + " on port " + y);
-    super.messaging.on(x, (y: any) => {
-      this.updated(x, y);
-    });
-    const sigs = this.signals;
-    if (sigs.find((s) => s.signal == x) === undefined) {
-      sigs.push({ signal: x, port: y } as SigPort);
-    }
-    this.signals = sigs;
-    DcNode.print("Signals now: " + JSON.stringify(this.signals));
+    this.listenSignal(x, y);
   }
   msgOff(x: string) {
-    // set event listener for signal
-    DcNode.print("msg OFF for " + x);
-    super.messaging.off(x);
-    const sigs = this.signals;
-    const idx = sigs.findIndex((s) => s.signal == x);
-    if (idx == -1) throw new Error("Invalid signal");
-    sigs.splice(idx, 1);
-    this.signals = sigs;
-    DcNode.print("Signals now: " + JSON.stringify(this.signals));
+    this.unlistenSignal(x);
   }
   async getImage() {
     if (this.plot == null) {

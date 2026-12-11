@@ -183,6 +183,49 @@ export class DcNode {
     this._name = id; // initialize with id as name
     DcNode.print("Created: " + this._id + " as " + this._name);
   }
+  // --------
+  // messaging
+  // mitt's off(type) drops the handlers of every node registered for the type
+  // ("UPD-<source>" is shared by all downstream nodes) — node classes go
+  // through listenSignal/unlistenSignal so removing one edge only detaches
+  // that node's own handler (owner fix after phase 04 testing)
+  private _signalHandlers = new Map<string, (payload?: any) => void>();
+
+  protected listenSignal(x: string, y?: string): void {
+    // replace any previous handler for this signal (single handler per node)
+    const previous = this._signalHandlers.get(x);
+    if (previous) this._messaging.off(x, previous);
+    const handler = (payload: any) => {
+      // `updated` is implemented by every concrete node class
+      (this as unknown as { updated: (msg: string, y?: any) => void }).updated(x, payload);
+    };
+    this._signalHandlers.set(x, handler);
+    this._messaging.on(x, handler);
+    const sigs = this.signals;
+    if (sigs.find((s) => s.signal == x) === undefined) {
+      sigs.push({ signal: x, port: y ?? "" } as SigPort);
+    }
+    this.signals = sigs;
+    DcNode.print("msg ON for " + x + " on port " + String(y));
+    DcNode.print("Signals now: " + JSON.stringify(this.signals));
+  }
+
+  protected unlistenSignal(x: string): void {
+    const handler = this._signalHandlers.get(x);
+    if (handler) {
+      this._messaging.off(x, handler);
+      this._signalHandlers.delete(x);
+    }
+    const sigs = this.signals;
+    const idx = sigs.findIndex((s) => s.signal == x);
+    if (idx != -1) {
+      sigs.splice(idx, 1);
+      this.signals = sigs;
+    }
+    DcNode.print("msg OFF for " + x + (handler ? "" : " (not listening)"));
+    DcNode.print("Signals now: " + JSON.stringify(this.signals));
+  }
+
   // instance methods
   // draw gate: visualization nodes without a configuration show a placeholder
   // instead of a chart built from arbitrary defaults

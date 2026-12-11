@@ -26,7 +26,7 @@
     "axios": "^1.20.0",
     "buffer": "^6.0.3",
     "chroma-js": "^2.4.2",
-    "datapipes": "file:vendor/datapipes-0.2.0.tgz",
+    "datapipes": "file:vendor/datapipes-0.2.1.tgz",
     "dfconverters": "file:vendor/dfconverters-0.2.3.tgz",
     "dflib": "file:vendor/dflib-0.2.0.tgz",
     "echarts": "6.1.0",
