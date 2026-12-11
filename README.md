@@ -140,6 +140,15 @@ designs. The format, its deterministic ordering rules and the
 choice-preservation contract on import are documented in
 [docs/design-json.md](docs/design-json.md) (modernization phase 07).
 
+## Agent assistant
+
+A chat assistant in the workbench reads the pipeline, searches open-data
+portals (CKAN keyword + BGE-M3 vector search) and edits the design through
+the app's validated node paths — with plans the learner approves, trace
+entries for every call and undoable steps. Setup (config.ini tiers, index
+build, prompts) lives in [docs/agent-assistant.md](docs/agent-assistant.md)
+(modernization phase 08).
+
 
 ## Development
 

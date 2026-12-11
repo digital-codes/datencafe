@@ -40,6 +40,11 @@ export const PubStore = defineStore({
             }
             this.items.push(item as DataSrc)
         },
+        // push a complete store item (journal undo restore: the captured
+        // item carries data/meta/root/loaded so no network fetch is needed)
+        pushItem(item: DataSrc) {
+            this.items.push(JSON.parse(JSON.stringify(item)) as DataSrc)
+        },
         remove(id?: string) {
             if (id === undefined) {
                 throw (new Error("Missing id on remove()"))

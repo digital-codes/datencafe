@@ -30,7 +30,11 @@
     },
     "data": "Open Data",
     "stories": "Stories",
-    "login": "Login"
+    "login": "Login",
+    "agent": {
+      "title": "Assistant",
+      "placeholder": "Ask a question or describe the dataset you need."
+    }
   },
   "tooltip": {
     "mode": "Dark/Light",

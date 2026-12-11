@@ -30,7 +30,11 @@
     },
     "data": "Offene Daten",
     "stories": "Geschichten",
-    "login": "Anmelden"
+    "login": "Anmelden",
+    "agent": {
+      "title": "Assistenz",
+      "placeholder": "Stell eine Frage oder beschreibe den Datensatz, den du brauchst."
+    }
   },
   "tooltip": {
     "mode": "Hell/Dunkel",

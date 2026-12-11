@@ -33,6 +33,7 @@ import {
   migrateV07toV08,
   topoOrder,
   buildFlowSection,
+  buildDesignDoc,
   type DesignClassInfo,
 } from "@/services/designDoc";
 
@@ -43,6 +44,12 @@ const providers = PubStore();
 // user store
 import { UserStore, UserInfo } from "@/services/UserStore";
 const userStore = UserStore();
+
+// change journal (phase 08): all design modifications — agent and manual —
+// traced here at the chokepoints and undoable from the agent pane
+import { useJournal, type JournalActor, type NodeSnapshot } from "@/services/journal";
+import { useDesignOps, mapCurrents, validatePort } from "@/services/designOps"; const designOps = useDesignOps();
+const journal = useJournal();
 
 // delay timer
 import { DelayTimer } from "@/services/DelayTimer";
@@ -313,21 +320,74 @@ async function onEdgeHold(edgeId: string) {
   const action = await openCtxPopover(options.sort());
   if (action.role != "button") return;
   switch (action.data) {
-    case "remove":
-      pipeline.value?.removeEdgeById(edgeId);
+    case "remove": {
+      // capture the edge before removal so undo can re-add it
+      const edge = (pipeline.value?.getEdges() ?? []).find((e) => String(e.id) === String(edgeId));
+      await pipeline.value?.removeEdgeById(edgeId);
+      if (edge) {
+        journal.recordRemoveEdge("user", {
+          id: String(edge.id),
+          from: edge.from,
+          to: edge.to,
+          toPort: edge.toPort,
+          label: edge.label,
+        });
+      }
       break;
+    }
     default:
       throw new Error("Invalid CTX action: " + action.data);
   }
+}
+
+// shared edge-wiring path: canvas edge + port occupancy + messaging + kick.
+// Used by the drag-connect flow (actor 'user'), the agent write tool
+// (actor 'agent') and the journal undo executor (actor null = no journal).
+// Returns the edge id or null when the canvas rejected the connection.
+async function wireEdge(
+  p: { from: string; to: string; toPort: string; label?: string },
+  actor: JournalActor | null = "user"
+): Promise<string | null> {
+  const targetIdx = nodeList.value.findIndex((item) => item.id == p.to);
+  if (targetIdx == -1) throw new Error("Invalid instance");
+  const targetInstance = nodeList.value[targetIdx];
+
+  const edgeId = await pipeline.value?.addEdge({
+    from: p.from,
+    to: p.to,
+    toPort: p.toPort,
+    label: p.label ?? edgeTypeString(p.toPort),
+  });
+  if (!edgeId) {
+    console.log("Edge rejected by canvas");
+    return null;
+  }
+  // port occupied + downstream listens to the upstream update signal
+  const ports = portState.value[p.to] ?? {};
+  ports[p.toPort] = true;
+  portState.value[p.to] = ports;
+  const signal = Signals.UPDPREFIX + p.from;
+  await targetInstance.msgOn(signal, p.toPort);
+  // kick data through if the source already has data (root)
+  if (providers.exists(p.from) && providers.isLoadedRoot(p.from)) {
+    await eventBus.emit(signal);
+  }
+  if (actor !== null) {
+    journal.recordConnect(actor, {
+      id: String(edgeId),
+      from: p.from,
+      to: p.to,
+      toPort: p.toPort,
+      label: p.label ?? edgeTypeString(p.toPort),
+    });
+  }
+  return String(edgeId);
 }
 
 // former ehcomplete: the source is valid by construction (drag started on
 // it); validate the target input, bind the port and switch on messaging
 async function onEdgeTarget(p: { from: string; to: string; freeInputs: string[] }) {
   console.log("Edge drag target:", p.from, "->", p.to, ", free inputs:", p.freeInputs);
-  const targetIdx = nodeList.value.findIndex((item) => item.id == p.to);
-  if (targetIdx == -1) throw new Error("Invalid instance");
-  const targetInstance = nodeList.value[targetIdx];
 
   let port: string | null = null;
   if (p.freeInputs.length == 0) {
@@ -346,26 +406,7 @@ async function onEdgeTarget(p: { from: string; to: string; freeInputs: string[] 
   }
   if (port === null) return;
 
-  const edgeId = await pipeline.value?.addEdge({
-    from: p.from,
-    to: p.to,
-    toPort: port,
-    label: edgeTypeString(port),
-  });
-  if (!edgeId) {
-    console.log("Edge rejected by canvas");
-    return;
-  }
-  // port occupied + downstream listens to the upstream update signal
-  const ports = portState.value[p.to] ?? {};
-  ports[port] = true;
-  portState.value[p.to] = ports;
-  const signal = Signals.UPDPREFIX + p.from;
-  await targetInstance.msgOn(signal, port);
-  // kick data through if the source already has data (root)
-  if (providers.exists(p.from) && providers.isLoadedRoot(p.from)) {
-    await eventBus.emit(signal);
-  }
+  await wireEdge({ from: p.from, to: p.to, toPort: port });
 }
 
 async function onEdgeRemoved(payload: { edges: Array<EdgeConfig> }) {
@@ -1025,23 +1066,44 @@ function extent() {
   return pipeline.value?.getViewRect();
 }
 
-async function removeFlowNode(id: string) {
+async function removeFlowNode(id: string, actor: JournalActor | null = "user") {
   console.log("Remove node:", id);
-  // edges to/from the node drop inside the canvas; the canvas reports each
-  // via edge-removed (-> onEdgeRemoved) while the instances are still listed
-  pipeline.value?.removeNode(id);
+  // capture the full undo snapshot BEFORE anything is torn down: instance
+  // json, referencing edges, provider item (data!) and canvas position
   const idx = nodeList.value.findIndex((item) => item.id == id);
   if (idx == -1) {
     throw new Error("Invalid instance");
   }
   const instance = nodeList.value[idx];
+  const snapshotEdges = (pipeline.value?.getEdges() ?? [])
+    .filter((e) => e.from === id || e.to === id)
+    .map((e) => ({
+      id: String(e.id),
+      from: e.from,
+      to: e.to,
+      toPort: e.toPort,
+      label: e.label,
+    }));
+  const storedItems = providers.json().filter((i: any) => i.id === id);
+  const nodeSnapshot: NodeSnapshot = {
+    json: instance.json(),
+    edges: snapshotEdges,
+    storedItem: storedItems.length > 0 ? JSON.parse(JSON.stringify(storedItems[0])) : undefined,
+    position: pipeline.value?.nodePos(id) ?? { x: 0, y: 0 },
+  };
+  if (actor !== null) {
+    journal.recordRemove(actor, nodeSnapshot);
+  }
+  // edges to/from the node drop inside the canvas; the canvas reports each
+  // via edge-removed (-> onEdgeRemoved) while the instances are still listed
+  pipeline.value?.removeNode(id);
   if (instance.display) {
     emit("delViz", instance.id);
   }
-  if (nodeList.value[idx].type == NodeSpec.GEN) {
+  if (instance.type == NodeSpec.GEN) {
     // stop generators
-    console.log("Stopping generator on ", nodeList.value[idx].id);
-    await nodeList.value[idx].stop();
+    console.log("Stopping generator on ", instance.id);
+    await instance.stop();
   }
   delete portState.value[id];
   nodeList.value.splice(idx, 1);
@@ -1054,6 +1116,8 @@ async function configNode(instance: any) {
     console.log("No config");
     return;
   }
+  // capture the pre-change options so the journal can restore them on undo
+  const prevOptions = JSON.parse(JSON.stringify(instance.config.options ?? []));
   let config: any = {};
   switch (instance.config.pop) {
     case "value":
@@ -1062,6 +1126,7 @@ async function configNode(instance: any) {
         config = JSON.parse(config.data.value);
         console.log("Updating instance with ", config);
         instance.configure(config); // value array
+        journal.recordConfigure("user", instance.id, prevOptions);
       }
       break;
     case "select":
@@ -1070,6 +1135,7 @@ async function configNode(instance: any) {
         config = config.data.value;
         console.log("Updating instance with ", config);
         instance.configure(config); // value array
+        journal.recordConfigure("user", instance.id, prevOptions);
       }
       break;
     case "mixed":
@@ -1079,6 +1145,7 @@ async function configNode(instance: any) {
         config = config.data.value;
         console.log("Updating instance with ", config);
         instance.configure(config); // value array
+        journal.recordConfigure("user", instance.id, prevOptions);
       }
       break;
     default:
@@ -1089,6 +1156,47 @@ async function configNode(instance: any) {
   //await instance.load(url)
 }
 
+// shared node-creation path: instance + canvas placement + viz + list.
+// Used by the toolbar (user) and the agent's addNode tool (agent).
+// Returns the new instance or null when the type is unknown.
+async function createFlowNode(
+  nodeType: string,
+  actor: JournalActor | null = "user",
+  position?: { x: number; y: number }
+) {
+  const newId = "N" + String(nextNode.value++);
+  const nodeIcon = nodeTypeDefs[nodeType]?.thumb;
+  const instance: any = await nodeFactory(newId, nodeTypeDefs[nodeType]);
+  const place = position ?? centrePlacement(pipeline.value?.getViewRect() ?? { x1: 0, y1: 0, w: 400, h: 300 }, nextInsertedX.value++);
+  const visual = nodeVisuals(instance.type);
+  const cfg: NodeConfig = {
+    id: newId,
+    x: place.x,
+    y: place.y,
+    size: visual.size,
+    shape: visual.pipes,
+    borderColor: visual.border,
+    label: newId,
+    inputs: (instance.ports as string[]).map((p: string) => ({ id: p })),
+  };
+  if (nodeIcon) cfg.icon = nodeIcon;
+  pipeline.value?.addNode(cfg);
+  portState.value[newId] = Object.fromEntries(
+    (instance.ports as string[]).map((p: string) => [p, false])
+  );
+  console.log("New node:", newId);
+  // check if we need to create a new diagram element
+  if (instance.display) {
+    emit("addViz", { id: instance.id, name: instance.name, type: instance.type });
+  }
+  // add to list
+  nodeList.value.push(instance);
+  if (actor !== null) {
+    journal.recordAdd(actor, newId);
+  }
+  return instance;
+}
+
 async function newNode() {
   console.log("Add node");
   const nodeType = await openNodeSel();
@@ -1097,44 +1205,8 @@ async function newNode() {
     return;
   }
   console.log("Type selected:", nodeType);
-  const nodeIcon = nodeTypeDefs[nodeType].thumb;
-  const newId = "N" + String(nextNode.value++);
   try {
-    const instance: any = await nodeFactory(newId, nodeTypeDefs[nodeType]);
-    // placement: centre of the visible graph area + small stagger
-    const view = pipeline.value?.getViewRect() ?? { x1: 0, y1: 0, w: 400, h: 300 };
-    const place = centrePlacement(view, nextInsertedX.value++);
-    const visual = nodeVisuals(instance.type);
-    const cfg: NodeConfig = {
-      id: newId,
-      x: place.x,
-      y: place.y,
-      size: visual.size,
-      shape: visual.pipes,
-      borderColor: visual.border,
-      label: newId,
-      inputs: (instance.ports as string[]).map((p: string) => ({ id: p })),
-    };
-    if (nodeIcon) cfg.icon = nodeIcon;
-    pipeline.value?.addNode(cfg);
-    portState.value[newId] = Object.fromEntries(
-      (instance.ports as string[]).map((p: string) => [p, false])
-    );
-    console.log("New node:", newId);
-    // check if we need to create a new diagram element
-    const nodeData = {
-      id: instance.id,
-      name: instance.name,
-      type: instance.type,
-      display: instance.display | Number(false),
-    };
-    if (instance.display) {
-      emit("addViz", nodeData);
-    } else {
-      console.log("No display on ", nodeData);
-    }
-    // add to list
-    nodeList.value.push(instance);
+    await createFlowNode(nodeType, "user");
   } catch (err) {
     alert("Invalid instance:" + (err as Error).message);
     clearFlow();
@@ -1215,6 +1287,9 @@ async function initFlow(design: any) {
     }
   }
   const flowEdges = doc.flow.edges as PipeEdge[];
+  // pre-import journal snapshot: the live workspace as it is right now
+  // (validation passed, nothing has been mutated yet)
+  const preImport = await captureLiveDesign();
   // set next id
   nextNode.value = doc.next;
   // set story
@@ -1398,11 +1473,14 @@ async function initFlow(design: any) {
     await eventBus.emit(signal);
     await DelayTimer(50);
   }
+  // journal: the import as ONE snapshot entry (undo clears the workspace and
+  // re-imports the captured pre-import design)
+  journal.recordImport("user", { design: preImport });
   return true;
 }
 
 
-async function clearFlow() {
+async function clearFlow(resetJournal: boolean = true) {
   console.log("Clear flow");
   // silent canvas reset (no per-edge events; messaging is cleared below)
   pipeline.value?.clear();
@@ -1434,6 +1512,10 @@ async function clearFlow() {
   // clear story
   await userStore.clearStory();
   console.log(userStore.getStory());
+  // a user-initiated clear invalidates the journal (the undone entries
+  // reference dead nodes). The journal's own undo path calls clearFlow(false),
+  // so its snapshot restore is never reset mid-undo.
+  if (resetJournal) journal.reset();
 }
 
 async function screenShot() {
@@ -1447,10 +1529,267 @@ async function screenShot() {
   await scrotDown.value.click();
 }
 
+// journal executor: the DesignExecutor implementation over the existing
+// validated WorkFlow paths. Registered at setup — the page owns the graph;
+// the journal (agent tools + undo button) calls only these operations.
+// Undo paths pass no journal-actor so inverses are never re-recorded.
+async function reAddNode(node: NodeSnapshot): Promise<boolean> {
+  try {
+    const json = node.json as any;
+    const instance: any = await nodeFactory(json.id, nodeTypeDefs[json.classname]);
+    instance.config = json.config;
+    instance.specs = json.specs ?? [];
+    if (Array.isArray(json.sigs)) {
+      for (const s of json.sigs) {
+        await instance.msgOn(s.signal, s.port);
+      }
+    }
+    if (instance.config?.options?.length > 0) {
+      instance.configured = true;
+    }
+    // visuals on the canvas at the captured position
+    const visual = nodeVisuals(instance.type);
+    const thumb = nodeTypeDefs[json.classname]?.thumb;
+    const pos = node.position ?? { x: 0, y: 0 };
+    const nodeCfg: NodeConfig = {
+      id: json.id,
+      x: pos.x,
+      y: pos.y,
+      size: visual.size,
+      shape: visual.pipes,
+      borderColor: visual.border,
+      label: json.id,
+      inputs: (instance.ports as string[]).map((p: string) => ({ id: p })),
+    };
+    if (thumb) nodeCfg.icon = thumb;
+    pipeline.value?.addNode(nodeCfg);
+    portState.value[json.id] = Object.fromEntries(
+      (instance.ports as string[]).map((p: string) => [p, false])
+    );
+    if (instance.display) {
+      emit("addViz", {
+        id: instance.id,
+        name: instance.name,
+        type: instance.type,
+      });
+    }
+    // restore the captured store item (offline: no refetch)
+    if (node.storedItem) {
+      providers.pushItem(node.storedItem as any);
+    }
+    // replay the captured edges
+    for (const e of node.edges ?? []) {
+      await wireEdge(
+        { from: e.from, to: e.to, toPort: e.toPort ?? "A", label: e.label },
+        null
+      );
+    }
+    nodeList.value.push(instance);
+    console.log("Journal: node restored:", json.id);
+    return true;
+  } catch (e) {
+    console.log("Journal: node restore failed:", (e as Error).message);
+    return false;
+  }
+}
+
+journal.registerExecutor({
+  async addNode(spec: { node: import("@/services/journal").NodeSnapshot }) {
+    return await reAddNode(spec.node);
+  },
+  async configureNode(spec: { id: string; options: unknown[] }) {
+    const inst = nodeList.value.find((n) => n.id == spec.id);
+    if (!inst) return false;
+    // restore the captured options wholesale, then run the app's own
+    // configure path (index-aligned optionString) so data recomputes
+    (inst as any).config = { ...(inst as any).config, options: JSON.parse(JSON.stringify(spec.options)) };
+    const optionString = JSON.stringify(((inst as any).config.options ?? []).map((o: any) => o.current ?? o.value ?? ""));
+    try {
+      await (inst as any).configure(optionString);
+    } catch (e) {
+      console.log("Journal: configure restore failed:", (e as Error).message);
+      return false;
+    }
+    return true;
+  },
+  async connectNode(edge: import("@/services/journal").JournalEdge) {
+    const edgeId = await wireEdge(
+      { from: edge.from, to: edge.to, toPort: edge.toPort ?? "A", label: edge.label },
+      null
+    );
+    return edgeId !== null;
+  },
+  async removeNode(spec: { id: string }) {
+    try {
+      await removeFlowNode(spec.id, null);
+      return true;
+    } catch (e) {
+      console.log("Journal: node removal failed:", (e as Error).message);
+      return false;
+    }
+  },
+  async removeEdge(spec: { id: string }) {
+    const exists = (pipeline.value?.getEdges() ?? []).some((e) => String(e.id) === String(spec.id));
+    if (!exists) return false;
+    await pipeline.value?.removeEdgeById(spec.id);
+    // canvas reports removal (-> onEdgeRemoved handles port/signalling cleanup)
+    return true;
+  },
+  async clearWorkspace(): Promise<boolean> {
+    // undo path: keep the journal (the reversal entry is appended after)
+    await clearFlow(false);
+    return true;
+  },
+  async importSnapshot(spec: { design: unknown }) {
+    const ok = await initFlow(spec.design);
+    if (!ok) {
+      // failed restore: clear to avoid a half-configured state
+      await clearFlow(false);
+      return false;
+    }
+    return true;
+  },
+});
+
+// design-operations sink for the agent tools (reads; the validated writes
+// reuse wireEdge/removeFlowNode/createFlowNode/configure with the agent
+// actor, so the journal records agent-labelled entries like manual ones)
+designOps.register({
+  async addNode(type: string, actor: JournalActor = "agent"): Promise<string | null> {
+    if (!nodeTypeDefs[type]) return null;
+    const instance: any = await createFlowNode(type, actor);
+    return instance.id;
+  },
+  async configureNode(id, currents, actor = "agent"): Promise<boolean> {
+    const instance = nodeList.value.find((n) => n.id == id);
+    if (!instance) return false;
+    const liveOptions = instance.config?.options ?? [];
+    const prevOptions = JSON.parse(JSON.stringify(liveOptions));
+    // map the agent's {optionId -> value} onto the live option list
+    const mapped = mapCurrents(liveOptions, currents);
+    if (!mapped.ok) {
+      console.log("DesignOps: invalid option for", id);
+      return false;
+    }
+    (instance as any).config = { ...(instance as any).config, options: mapped.nextOptions };
+    const optionString = JSON.stringify(mapped.nextOptions.map((o: any) => o.current ?? o.value ?? ""));
+    try {
+      await (instance as any).configure(optionString);
+    } catch (e) {
+      console.log("DesignOps: configure failed:", (e as Error).message);
+      return false;
+    }
+    journal.recordConfigure(actor, id, prevOptions);
+    return true;
+  },
+  async connectNode(from, to, toPort, actor = "agent"): Promise<string | null> {
+    // validate the port against the target class (toPort declaration check)
+    const target = nodeList.value.find((n) => n.id == to);
+    if (!target) return null;
+    const declared = (target.ports as string[]) ?? [];
+    const picked = validatePort(declared, portState.value[to], toPort);
+    if (!picked.ok || !picked.port) return null;
+    return await wireEdge({ from, to, toPort: picked.port }, actor);
+  },
+  async removeNode(id, actor = "agent"): Promise<boolean> {
+    try {
+      await removeFlowNode(id, actor);
+      return true;
+    } catch (e) {
+      console.log("DesignOps: removal failed:", (e as Error).message);
+      return false;
+    }
+  },
+  getState() {
+    return {
+      nodes: nodeList.value.map((inst: any) => ({
+        id: inst.id,
+        classname: inst.classname,
+        type: inst.type,
+        display: !!inst.display,
+        options: inst.config?.options ?? [],
+        sigs: inst.signals,
+        specs: inst.specs ?? [],
+      })),
+      edges: (pipeline.value?.getEdges() ?? []).map((e) => ({
+        id: String(e.id),
+        from: e.from,
+        to: e.to,
+        toPort: e.toPort,
+        label: e.label,
+      })),
+      journal: journal.tail(8),
+    };
+  },
+  getPreview(nodeId?: string) {
+    const items = nodeId
+      ? providers.json().filter((i: any) => i.id === nodeId)
+      : providers.json();
+    return items.slice(0, 10).map((i: any) => {
+      const rows = Array.isArray(i.data) ? i.data.slice(0, 5) : [];
+      const columns = rows.length > 0 ? Object.keys(rows[0]) : [];
+      return { id: i.id, columns, rows };
+    });
+  },
+  getCatalog() {
+    return {
+      classnames: Object.entries(nodeTypeDefs)
+        .filter(([, defs]) => (defs as any).implemented !== false)
+        .map(([id, defs]) => ({
+          id,
+          group: String((defs as any).group ?? ""),
+          display: (defs as any).display === true,
+        })),
+    };
+  },
+  getPorts(classname: string): string[] {
+    // static default ports per class (loadcsv A, joindata A/B, ...);
+    // classes export them from their constructor constants indirectly —
+    // read from a live instance when available, else from classData defaults
+    const live = nodeList.value.find((n) => n.classname === classname);
+    return live ? ((live as any).ports as string[]) : [];
+  },
+});
+
+
 // this way the computation is repeated always.
 // compute only after button click
 const downUrl = ref();
 const downName = ref("")
+
+
+// capture the live workspace as a 0.8 design document (buildFlowSection +
+// per-node json incl. specs + store + story) — used for the journal's
+// pre-import snapshot entry
+async function captureLiveDesign(): Promise<import("@/services/designDoc").DesignDocV8> {
+  const flowNodes = nodeList.value.map((inst) => {
+    const visual = nodeVisuals(inst.type);
+    const thumb = nodeTypeDefs[inst.classname]?.thumb ?? null;
+    const pos = pipeline.value?.nodePos(inst.id) ?? { x: 0, y: 0 };
+    return {
+      id: inst.id,
+      x: pos.x,
+      y: pos.y,
+      visual: { shape: visual.pipes, border: visual.border, icon: thumb },
+      classname: inst.classname,
+    };
+  });
+  const flowEdges = (pipeline.value?.getEdges() ?? []).map((e) => ({
+    id: e.id as string,
+    from: e.from,
+    to: e.to,
+    toPort: e.toPort as string | undefined,
+    label: e.label ?? (e.toPort ? edgeTypeString(e.toPort) : ""),
+  }));
+  const flow = buildFlowSection(flowNodes, flowEdges);
+  const nodes = [];
+  for (const n of nodeList.value) {
+    nodes.push(await n.json());
+  }
+  const data = await providers.json();
+  const story = await userStore.getStory();
+  return buildDesignDoc(flow, nodes, data, nextNode.value, story);
+}
 
 
 const urlComplete = ref(false);

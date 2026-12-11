@@ -1,0 +1,62 @@
+; AGENT chat proxy configuration template (phase 08).
+; Copy next to agentChat.php and fill in the real values — config.ini is
+; git-ignored and must never be committed or served.
+
+; Tier routing: user "any" or role "dummy" -> [LOCAL] (shared model, behind
+; a file lock); role "user" -> [REMOTE], optionally selecting a named
+; model entry below (the client sends the entry id as "model").
+
+[LOCAL]
+; OpenAI-compatible endpoint of the shared local model (e.g. Ollama).
+; Reference dev/test model: nemotron-3-nano:4b — small enough for slow
+; classroom hardware; the production reference is Mistral Small 3.
+; NOTE the timeout: the FIRST call after idle pays the model-load time
+; (~90 s on a slow CPU), warm calls are seconds — keep 300 s.
+url = http://127.0.0.1:11434/v1/chat/completions
+model = nemotron-3-nano:4b
+; empty if the endpoint does not need a key
+key =
+; seconds for the upstream call
+timeout = 300
+
+[REMOTE]
+; default OpenAI-compatible endpoint for fully authenticated users,
+; e.g. a hosted Mistral endpoint
+url = https://api.mistral.ai/v1/chat/completions
+model = mistral-small-latest
+key = CHANGE-ME
+timeout = 180
+
+; Additional selectable models: <id>.url / <id>.model / <id>.key /
+; <id>.tier. The client requests them by id; "tier" is 'user' by default
+; (a 'any' entry is refused for local-only accounts server-side).
+; Example:
+; gpt-oss.url = https://example-provider.example/v1/chat/completions
+; gpt-oss.model = openai/gpt-oss-120b
+; gpt-oss.key = CHANGE-ME
+; gpt-oss.tier = user
+
+[LIMITS]
+; hard caps enforced by the proxy (the client applies a softer budget)
+maxMessages = 32
+maxChars = 120000
+maxTools = 16
+
+[EMBED]
+; BGE-M3 embedding endpoint for the semantic dataset search — Ollama
+; (/api/embed, model bge-m3) or a hosted OpenAI-compatible /v1/embeddings.
+url = http://127.0.0.1:11434/api/embed
+model = bge-m3
+key =
+; seconds for the embedding call (model load is paid on the first call)
+timeout = 120
+
+[SEARCH]
+; semantic dataset-search backend, built by tools/agentIndex.py:
+;   pg   = Postgres with the pgvector extension (+ pdo_pgsql), DSN below
+;   flat = python/numpy cosine service (tools/flatSearch.py) for smaller
+;          corpora (ka-tp-scale); see --out-dir there
+backend = flat
+; dsn = pgsql:host=127.0.0.1;port=5432;dbname=datencafe
+dsn =
+flatUrl = http://127.0.0.1:9010/search

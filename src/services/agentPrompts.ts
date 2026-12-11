@@ -1,0 +1,59 @@
+// prompts loader (phase 08): every prompt the assistant sends — system
+// text, stage scripts, tool one-liners, card shapes, UI texts — comes from
+// the committed locale files (src/assets/agent/prompts.{de,en}.json).
+// Nothing prompt-related is embedded verbatim in code: code only holds
+// this loader (deep merge with English fallback) and the tool
+// implementations keyed by name.
+
+import en from "@/assets/agent/prompts.en.json";
+import de from "@/assets/agent/prompts.de.json";
+import { initTools, setToolDescriptions } from "@/services/agentTools";
+
+export type AgentLocale = "de" | "en";
+
+export interface AgentPrompts {
+  config: { maxSteps: number; maxChars: number; historyTurns: number };
+  system: string;
+  jsonFallback: string;
+  stages: Record<string, string>;
+  tools: Record<string, string>;
+  cards: Record<string, Record<string, string>>;
+  texts: {
+    noServer: string;
+    budgetStop: string;
+    writeRefused: string;
+    traceLabels: Record<string, string>;
+  };
+}
+
+// deep merge with override winning; plain values and arrays replace
+function deepMerge<T>(base: T, override: unknown): T {
+  if (Array.isArray(base) || typeof base !== "object" || base === null) {
+    return (override === undefined ? base : override) as T;
+  }
+  const out: Record<string, unknown> = { ...(base as Record<string, unknown>) };
+  for (const [k, v] of Object.entries(override ?? {})) {
+    const b = (base as Record<string, unknown>)[k];
+    out[k] = b !== undefined && typeof b === "object" && !Array.isArray(b) && typeof v === "object" && v !== null && !Array.isArray(v)
+      ? deepMerge(b, v)
+      : v;
+  }
+  return out as T;
+}
+
+const LOCALES: Record<AgentLocale, unknown> = { en, de };
+
+let initialised = false;
+
+// prompts for a locale; german is layered over english so a partial de-file
+// can never break the pane. Tool descriptions are pushed into the registry:
+// they travel to the model with the tool manifests.
+export function agentPrompts(locale: AgentLocale = "en"): AgentPrompts {
+  const merged = deepMerge(en as AgentPrompts, LOCALES[locale]);
+  if (!initialised) {
+    initTools();
+    initialised = true;
+  }
+  setToolDescriptions(merged.tools ?? {});
+  return merged;
+}

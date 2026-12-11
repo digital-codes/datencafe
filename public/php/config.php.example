@@ -21,13 +21,17 @@ return [
     // This value is a deployment secret — change it and do NOT commit it.
     'jti_claim' => 'CHANGE-ME-deployment-secret',
 
-    // Proxy host allow-list (corsProxyExec2.php only).
+    // Proxy host allow-list (corsProxyExec2.php only; the agent dataset
+    // tools use the same fallback path when a CKAN portal blocks CORS).
     // Default ['*'] allows every public host — internal/private addresses are
     // ALWAYS refused regardless of this list (loopback, RFC1918, link-local,
     // 0/8, ULA fc00::/7, fe80::/10, IPv6 loopback; redirects are not
     // followed).
-    // For a locked-down deployment pin exact hosts, e.g.:
-    //   ['transparenz.karlsruhe.de', 'data.europa.eu']
+    // For a locked-down deployment pin exact hosts, e.g. the CKAN portals
+    // configured in the agent dataset template (phase 08):
+    //   ['transparenz.karlsruhe.de',          // CKAN: ka-tp
+    //    'govdata.de', 'www.govdata.de',      // CKAN: govdata
+    //    '.karlsruhe.de']
     // Dot-prefixed entries match any subdomain: '.karlsruhe.de'.
     'allowed_hosts' => ['*'],
 ];

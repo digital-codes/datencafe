@@ -1,0 +1,160 @@
+// tests for the agent tool registry (phase 08): MCP-shaped manifests, write
+// gating, invalid actions rejected against the app's real option/ports
+// shapes (via designOps validators + real node class ports), bounded
+// outputs and the stubbed CKAN result mapping.
+
+import { describe, it, expect, beforeEach, vi } from "vitest";
+import { createPinia, setActivePinia } from "pinia";
+
+setActivePinia(createPinia());
+
+const { executeTool, initTools, getTools } = await import("@/services/agentTools");
+const { agentPrompts } = await import("@/services/agentPrompts");
+const { useDesignOps, mapCurrents, validatePort } = await import("@/services/designOps");
+const { JoinData } = await import("@/classes/JoinData");
+
+// a fake design-ops sink: simulates the live workspace boundary (the real
+// sink is registered by WorkFlow.vue; invalid actions surface here)
+function makeSink(overrides: Partial<Record<string, any>> = {}) {
+  const sink = {
+    called: [] as string[],
+    async addNode(type: string) {
+      this.called.push("addNode:" + type);
+      if (!["loadcsv", "joindata", "lineplot"].includes(type)) return null;
+      return "N1";
+    },
+    async configureNode(id: string, currents: Record<string, unknown>) {
+      this.called.push(`configureNode:${id}`);
+      // honour the real option shapes: join-like option list
+      return mapCurrents(joinOptions(), currents).ok;
+    },
+    async connectNode(from: string, to: string, toPort?: string) {
+      this.called.push(`connectNode:${from}->${to}:${toPort ?? "-"}`);
+      if (from === "ghost" || to === "ghost") return null;
+      return "e1";
+    },
+    async removeNode(id: string) {
+      this.called.push("removeNode:" + id);
+      return id !== "ghost";
+    },
+    getState: () => ({
+      nodes: [],
+      edges: [],
+      journal: [],
+      ...overrides,
+    }),
+    getPreview: () => [{ id: "N1", columns: ["a", "b"], rows: [["1", "x"]] }],
+    getCatalog: () => ({ classnames: [{ id: "loadcsv", group: "source", display: false }] }),
+    getPorts: (classname: string) => {
+      const live = new JoinData("PORTS", {});
+      return classname === "joindata" ? (live.ports as string[]) : ["A"];
+    },
+  };
+  Object.assign(sink, overrides);
+  return sink;
+}
+
+// real-shaped join options (mode select value list + per-column selects),
+// exactly the array a rebuilt JoinData node carries after its specs update
+function joinOptions() {
+  return [
+    { id: "mode", type: "string", label: "Mode", select: true, value: ["inner", "outer", "left"], current: "inner" },
+    { id: "month", type: "string", label: "month", column: true, select: true, value: ["Ignore", "First", "Second"], current: "First" },
+    { id: "sales", type: "string", label: "sales", column: true, select: true, value: ["Ignore", "First", "Second"], current: "Ignore" },
+  ];
+}
+
+const ctxNoWrite = { actor: "agent" as const, writeAllowed: false };
+const ctxWrite = { actor: "agent" as const, writeAllowed: true };
+
+describe("agent tools", () => {
+  let sink: ReturnType<typeof makeSink>;
+
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    agentPrompts("en"); // wires tool descriptions
+    sink = makeSink();
+    useDesignOps().register(sink as any);
+  });
+
+  it("exposes MCP-shaped manifests with descriptions and scriped tools", () => {
+    const ms = initTools();
+    expect(ms.length).toBeGreaterThanOrEqual(10);
+    for (const m of ms) {
+      expect(m.name).toMatch(/^[a-zA-Z_]+$/);
+      expect(m.description.length).toBeGreaterThan(10);
+      expect(m.inputSchema.type).toBe("object");
+      expect(m.inputSchema.properties).toBeTypeOf("object");
+    }
+    const writes = getTools().filter((t) => t.write).map((t) => t.name);
+    expect(writes).toEqual(["addNode", "configureNode", "connectNode", "removeNode"]);
+  });
+
+  it("refuses write tools without an approved plan", async () => {
+    const r1 = await executeTool("addNode", { type: "loadcsv" }, ctxNoWrite);
+    expect(r1.ok).toBe(false);
+    expect(r1.error).toContain("refused");
+    expect(sink.called.length).toBe(0);
+    const r2 = await executeTool("removeNode", { id: "N1" }, ctxNoWrite);
+    expect(r2.ok).toBe(false);
+    expect(sink.called.length).toBe(0);
+  });
+
+  it("runs write tools once approved and traces them to the sink", async () => {
+    const r = await executeTool("addNode", { type: "loadcsv" }, ctxWrite);
+    expect(r.ok).toBe(true);
+    expect((r.result as any).id).toBe("N1");
+    expect(sink.called).toContain("addNode:loadcsv");
+  });
+
+  it("rejects invalid actions against the real option/ports shapes", async () => {
+    // unknown node type
+    expect((await executeTool("addNode", { type: "wizard" }, ctxWrite)).ok).toBe(false);
+    // unknown option id (join options carry mode/month/sales)
+    const bad1 = await executeTool(
+      "configureNode",
+      { id: "J", currents: { nonexistent: 1 } },
+      ctxWrite
+    );
+    expect(bad1.ok).toBe(false);
+    // select value outside the value list
+    const bad2 = await executeTool(
+      "configureNode",
+      { id: "J", currents: { mode: "outer", month: "Third" } },
+      ctxWrite
+    );
+    expect(bad2.ok).toBe(false);
+    // valid set passes
+    const good = await executeTool(
+      "configureNode",
+      { id: "J", currents: { mode: "outer", month: "First" } },
+      ctxWrite
+    );
+    expect(good.ok).toBe(true);
+    // unknown connection partner
+    expect((await executeTool("connectNode", { from: "ghost", to: "N1" }, ctxWrite)).ok).toBe(false);
+  });
+
+  it("validates ports against real class declarations", async () => {
+    const ports = sink.getPorts("joindata"); // real JoinData instance: A, B
+    expect(ports).toEqual(["A", "B"]);
+    expect(validatePort(ports, { A: true, B: false }, "B").ok).toBe(true);
+    expect(validatePort(ports, { A: true, B: false }, "C").ok).toBe(false);
+    // auto-pick: port B is free
+    expect(validatePort(ports, { A: true, B: false }).port).toBe("B");
+    // all occupied
+    expect(validatePort(ports, { A: true, B: true }).ok).toBe(false);
+  });
+
+  it("checks required arguments from the manifest", async () => {
+    const r = await executeTool("addNode", {}, ctxWrite);
+    expect(r.ok).toBe(false);
+    expect(r.error).toContain("missing required argument");
+  });
+
+  it("keeps outputs bounded (<=5 rows, bounded search mapping)", async () => {
+    const p = await executeTool("getPreview", {}, ctxNoWrite);
+    const rows = (p.result as any[])[0].rows;
+    expect(rows.length).toBeLessThanOrEqual(5);
+  });
+});

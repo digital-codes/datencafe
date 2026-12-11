@@ -1,0 +1,171 @@
+// design operations seam (phase 08): WorkFlow.vue registers its validated
+// node operations here on setup — the page owns the graph, so all agent
+// tool calls (and any future non-component caller) go through this sink.
+// Writes carry a journal actor ('agent' or 'user'); journaling still
+// happens at the WorkFlow chokepoints, exactly like manual operations.
+
+import { defineStore } from "pinia";
+import type { JournalActor } from "@/services/journal";
+
+// one serialised node for getState(): id, class, display, live options,
+// listening signals and per-port data schemas (specs, phase 07)
+export interface DesignNodeState {
+  id: string;
+  classname: string;
+  type: string;
+  display: boolean;
+  options: Array<{ id: string; label?: string; current?: unknown; value?: unknown; select?: boolean; type?: string }>;
+  sigs: Array<{ signal: string; port: string }>;
+  specs: Array<{ port: string; columns: string[]; types: string[] }>;
+}
+
+export interface DesignState {
+  nodes: DesignNodeState[];
+  edges: Array<{ id: string; from: string; to: string; toPort?: string; label?: string }>;
+  journal: Array<{ actor: JournalActor; kind: string; label: string; undone: boolean }>;
+}
+
+export interface PreviewData {
+  id: string;
+  columns: string[];
+  rows: Array<Array<unknown>>;
+}
+
+// the catalogue digest the tools expose: node type groups only — option
+// schemas are learned per node via getState (they are built at runtime)
+export interface CatalogDigest {
+  classnames: Array<{ id: string; group: string; display: boolean }>;
+}
+
+export interface DesignOpsSink {
+  addNode(type: string, actor?: JournalActor): Promise<string | null>;
+  configureNode(
+    id: string,
+    currents: Record<string, unknown>,
+    actor?: JournalActor
+  ): Promise<boolean>;
+  connectNode(
+    from: string,
+    to: string,
+    toPort?: string,
+    actor?: JournalActor
+  ): Promise<string | null>;
+  removeNode(id: string, actor?: JournalActor): Promise<boolean>;
+  getState(): DesignState;
+  getPreview(nodeId?: string): PreviewData[];
+  getCatalog(): CatalogDigest;
+  getPorts(classname: string): string[];
+}
+
+// ------------------------------------------------------------- validation
+// shared pure validators so every caller (WorkFlow sink, agent tool tests)
+// rejects invalid actions against the app's real option/ports shapes.
+
+// map {optionId -> current} onto the live option list; refuses unknown
+// option ids and select values outside the option's value list
+export function mapCurrents(
+  options: Array<{ id: string; value?: unknown; current?: unknown }>,
+  currents: Record<string, unknown>
+): { ok: boolean; nextOptions: Array<Record<string, unknown>> } {
+  let ok = true;
+  const nextOptions = options.map((o) => {
+    if (currents[o.id] === undefined) return { ...o };
+    if (
+      Array.isArray(o.value) &&
+      (o.value as unknown[]).includes(currents[o.id]) === false
+    ) {
+      ok = false;
+      return { ...o };
+    }
+    return { ...o, current: currents[o.id] };
+  });
+  for (const id of Object.keys(currents)) {
+    if (!options.some((o) => o.id === id)) ok = false;
+  }
+  return { ok, nextOptions: nextOptions as Array<Record<string, unknown>> };
+}
+
+// pick/validate a connection port: a requested port must be declared; without
+// one, the first free input is picked
+export function validatePort(
+  declared: string[],
+  occupancy: Record<string, boolean> | undefined,
+  requested?: string
+): { ok: boolean; port?: string } {
+  if (requested !== undefined && requested !== null) {
+    return { ok: declared.includes(requested), port: requested };
+  }
+  const free = Object.entries(occupancy ?? {})
+    .filter(([, occupied]) => !occupied)
+    .map(([p]) => p);
+  if (free.length === 0) return { ok: false };
+  return { ok: true, port: free[0] };
+}
+
+export const useDesignOps = defineStore("designOps", {
+  state: () => ({
+    sink: null as DesignOpsSink | null,
+  }),
+  actions: {
+    register(sink: DesignOpsSink) {
+      this.sink = sink;
+    },
+    require(): DesignOpsSink {
+      if (!this.sink) {
+        throw new Error("workspace not attached (no sink registered)");
+      }
+      return this.sink;
+    },
+    // -------------------------------------------------- validated writes
+    async addNode(type: string, actor: JournalActor = "agent"): Promise<string> {
+      const id = await this.require().addNode(type, actor);
+      if (id === null) {
+        throw new Error(`unknown node type "${type}"`);
+      }
+      return id;
+    },
+    async configureNode(
+      id: string,
+      currents: Record<string, unknown>,
+      actor: JournalActor = "agent"
+    ): Promise<void> {
+      const ok = await this.require().configureNode(id, currents, actor);
+      if (!ok) {
+        throw new Error(`cannot configure node "${id}" (unknown node or invalid option)`);
+      }
+    },
+    async connectNode(
+      from: string,
+      to: string,
+      toPort?: string,
+      actor: JournalActor = "agent"
+    ): Promise<string> {
+      const id = await this.require().connectNode(from, to, toPort, actor);
+      if (id === null) {
+        throw new Error(
+          `connection rejected (unknown node, occupied port, or missing port ${toPort ?? ""})`
+        );
+      }
+      return id;
+    },
+    async removeNode(id: string, actor: JournalActor = "agent"): Promise<void> {
+      const ok = await this.require().removeNode(id, actor);
+      if (!ok) {
+        throw new Error(`cannot remove node "${id}" (unknown or protected)`);
+      }
+    },
+    // ------------------------------------------------------------- reads
+    getState(): DesignState {
+      return this.require().getState();
+    },
+    getPreview(nodeId?: string): PreviewData[] {
+      return this.require().getPreview(nodeId);
+    },
+    getCatalog(): CatalogDigest {
+      return this.require().getCatalog();
+    },
+    getPorts(classname: string): string[] {
+      return this.require().getPorts(classname);
+    },
+  },
+});

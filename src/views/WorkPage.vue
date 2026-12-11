@@ -55,6 +55,12 @@ const WorkFlowAsync = defineAsyncComponent({
   })
 });
 
+// agent pane (phase 08): collapsible bottom drawer in the flow pane;
+// covers the workpane on mobile screens
+const AgentPaneAsync = defineAsyncComponent({
+  loader: () => import('../components/agent/AgentPane.vue')
+});
+
 //import WorkFlow from '../components/WorkFlow.vue'
 
 const addViz = (item: VizItem) => {
@@ -162,6 +168,7 @@ const scrollToTop = () => {
               <WorkFlowAsync msg="Flow demo" @add-viz="addViz" @del-viz="delViz" />
             </KeepAlive>
           </div>
+          <AgentPaneAsync />
         </section>
       </div>
 

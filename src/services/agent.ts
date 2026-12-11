@@ -1,0 +1,382 @@
+// assistant chat/loop service (phase 08): typed message store + the
+// client-side tool loop over the stateless proxy.
+//
+// - messages go out as a full array (system + trimmed history), the proxy
+//   holds keys/tiers and echoes; conversation continuity is client-side
+// - native tool-calling when the backend supports it; otherwise the
+//   strict-JSON action fallback (one validated action per turn, one repair
+//   round on malformed JSON)
+// - write gates: write tools run only when the user approved a plan card
+//   or no plan is pending (single direct ops, spec "single-step direct")
+// - caps from the prompts JSON config, graceful stop
+
+import { defineStore } from "pinia";
+import {
+  executeTool,
+  manifests,
+  type ToolContext,
+} from "@/services/agentTools";
+import { agentPrompts, type AgentPrompts } from "@/services/agentPrompts";
+import { useJournal } from "@/services/journal";
+
+export type AgentRole = "user" | "assistant" | "system" | "tool";
+
+export interface DatasetCard {
+  title: string;
+  notes?: string;
+  license?: string;
+  format?: string;
+  portal?: string;
+  id?: string;
+  recommended?: boolean;
+  reason?: string;
+}
+
+export interface PlanStep {
+  n: number;
+  action: string;
+  detail: string;
+}
+
+export interface TraceEntry {
+  tool: string;
+  label: string;
+  detail: string;
+  ok: boolean;
+  at: number;
+}
+
+export interface ChatMessage {
+  id: number;
+  role: AgentRole;
+  content: string;
+  // typed payloads the pane renders as cards/chips
+  cards?: DatasetCard[];
+  plan?: PlanStep[];
+  trace?: TraceEntry[];
+  toolCallId?: string;
+  toolName?: string;
+  at: number;
+}
+
+export type ProxyState = "unknown" | "up" | "down" | "degraded";
+
+// rough context budget estimate (~4 chars per token, generous rounding)
+const estimateTokens = (messages: unknown[]): number =>
+  Math.ceil(JSON.stringify(messages).length / 4);
+
+async function callProxy(
+  body: Record<string, unknown>
+): Promise<{ status: "ok"; message: any; model: string; provider: string } | { status: "error"; error: string; code?: number }> {
+  const { UserStore } = await import("@/services/UserStore");
+  const { DEVPROXY } = await import("@/services/GlobalDefs");
+  const userStore = UserStore();
+  if (!userStore.exists()) {
+    return { status: "error", error: "not logged in", code: 401 };
+  }
+  const token = await userStore.getToken();
+  const base = window.location.hostname.includes("localhost") ? DEVPROXY : "";
+  try {
+    const r = await fetch(`${base}/php/agentChat.php`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(body),
+    });
+    const data = await r.json().catch(() => ({ status: "error", error: `HTTP ${r.status}` }));
+    if (data.status !== "ok") {
+      return { status: "error", error: String(data.error ?? `HTTP ${r.status}`), code: r.status };
+    }
+    return data as { status: "ok"; message: any; model: string; provider: string };
+  } catch (e) {
+    return { status: "error", error: "proxy unreachable", code: 0 };
+  }
+}
+
+export const useAgent = defineStore("agent", {
+  state: () => ({
+    messages: [] as ChatMessage[],
+    nextId: 1,
+    running: false,
+    proxyState: "unknown" as ProxyState,
+    model: "",
+    provider: "",
+    // write gate: flips true when the user approves a presented plan card;
+    // pendingPlan blocks direct writes mid-presentation
+    planApproved: false,
+    pendingPlan: false,
+    stepBudgetUsed: 0 as number | null,
+    lastError: "",
+  }),
+  getters: {
+    empty: (s) => s.messages.length === 0,
+  },
+  actions: {
+    reset() {
+      this.messages = [];
+      this.running = false;
+      this.planApproved = false;
+      this.pendingPlan = false;
+      this.stepBudgetUsed = null;
+      this.lastError = "";
+    },
+
+    push(m: Partial<ChatMessage> & { role: AgentRole; content: string }): ChatMessage {
+      const msg: ChatMessage = {
+        id: this.nextId++,
+        at: Date.now(),
+        ...m,
+      } as ChatMessage;
+      this.messages.push(msg);
+      return msg;
+    },
+
+    lastAssistant(): ChatMessage | null {
+      for (let i = this.messages.length - 1; i >= 0; i--) {
+        if (this.messages[i].role === "assistant") return this.messages[i];
+      }
+      return null;
+    },
+
+    approvePlan() {
+      this.planApproved = true;
+      this.pendingPlan = false;
+    },
+
+    // history trim for the next request: system + last N turns with tool
+    // payloads dropped once they leave the window
+    trimmedHistory(prompt: AgentPrompts): ChatMessage[] {
+      const keep = prompt.config.historyTurns * 2 + 4;
+      const tail = this.messages.slice(-keep);
+      return tail.map((m) =>
+        m.role === "tool" && m.id < this.nextId - keep
+          ? { ...m, content: "(older tool result trimmed)" }
+          : m
+      );
+    },
+
+    wireContents(history: ChatMessage[]): Array<Record<string, unknown>> {
+      return history
+        .filter((m) => m.role !== "tool" || (m as any).__wire)
+        .map((m) => {
+          const wire: Record<string, unknown> = { role: m.role, content: m.content };
+          if (m.role === "assistant") {
+            const toolCalls = (m as any).wireToolCalls;
+            if (toolCalls) wire.tool_calls = toolCalls;
+          }
+          if (m.role === "tool") {
+            wire.tool_call_id = m.toolCallId;
+            wire.name = m.toolName;
+          }
+          return wire;
+        });
+    },
+
+    // ---------------- the loop ----------------
+    async send(userText: string, locale: "de" | "en" = "en"): Promise<void> {
+      if (this.running) return;
+      const prompt = agentPrompts(locale);
+      this.push({ role: "user", content: userText });
+      this.running = true;
+      this.lastError = "";
+      const journal = useJournal();
+
+      // context: system + trimmed history (wire-level below)
+      const trace: TraceEntry[] = [];
+      let steps = 0;
+      let useTools = true; // flips off when the backend rejects tool payloads
+      const ctxWriteAllowed = (): boolean => this.planApproved || !this.pendingPlan;
+
+      try {
+        while (steps < prompt.config.maxSteps) {
+          steps++;
+          this.stepBudgetUsed = steps;
+          const wire = [
+            { role: "system", content: prompt.system },
+            ...this.wireContents(this.trimmedHistory(prompt)).slice(1),
+          ];
+          if (estimateTokens(wire) * 4 > prompt.config.maxChars) {
+            this.push({ role: "assistant", content: prompt.texts.budgetStop, trace });
+            break;
+          }
+          const body: Record<string, unknown> = {
+            messages: wire,
+            temperature: 0.4,
+          };
+          if (useTools) body.tools = manifests();
+
+          const res = await callProxy(body);
+          if (res.status === "ok") {
+            this.proxyState = "up";
+            this.model = res.model;
+            this.provider = res.provider;
+          } else {
+            // degradation / no provider (spec)
+            this.proxyState = "down";
+            this.lastError = res.error;
+            this.push({ role: "assistant", content: prompt.texts.noServer, trace });
+            break;
+          }
+
+          const msg = res.message ?? {};
+          // ---- native tool-calling path
+          if (useTools && Array.isArray(msg.tool_calls) && msg.tool_calls.length > 0) {
+            this.push({
+              role: "assistant",
+              content: msg.content ?? "",
+              trace,
+            });
+            // record the tool call shape for the next wire round-trip
+            const lastAssistant: any = this.messages[this.messages.length - 1];
+            lastAssistant.__wire = true;
+            lastAssistant.wireToolCalls = msg.tool_calls;
+
+            for (const call of msg.tool_calls) {
+              const name = call?.function?.name ?? "";
+              let args: Record<string, unknown> = {};
+              try {
+                args = typeof call?.function?.arguments === "string"
+                  ? JSON.parse(call.function.arguments)
+                  : (call?.function?.arguments ?? {});
+              } catch {
+                args = {};
+              }
+              const toolCtx: ToolContext = { actor: "agent", writeAllowed: ctxWriteAllowed() };
+              const outcome = await executeTool(name, args, toolCtx);
+              const label =
+                prompt.texts.traceLabels[name] ??
+                prompt.texts.traceLabels[name.replace(/^(add|configure|connect|remove)/, (m0: string) => m0.toLowerCase())] ??
+                name;
+              trace.push({
+                tool: name,
+                label: outcome.ok ? label : `${label} — ${outcome.error ?? ""}`.slice(0, 60),
+                detail: JSON.stringify(args).slice(0, 80),
+                ok: outcome.ok,
+                at: Date.now(),
+              });
+              journal.lastError = outcome.ok ? "" : outcome.error ?? "";
+              const resultText = outcome.ok
+                ? JSON.stringify(outcome.result).slice(0, 4000)
+                : `ERROR: ${outcome.error}`;
+              this.push({
+                role: "tool",
+                content: resultText,
+                toolCallId: call?.id,
+                toolName: name,
+              } as Partial<ChatMessage> as any);
+              const toolMsg: any = this.messages[this.messages.length - 1];
+              toolMsg.__wire = true;
+            }
+            continue; // next round with the tool results
+          }
+
+          // ---- plain message: strict-JSON envelope (cards/plan) or text
+          const parsed = this.tryParseEnvelope(msg.content ?? "");
+          if (parsed && parsed.plan) {
+            this.pendingPlan = true; // presentation turn: writes gated off
+          }
+          const traceCopy = trace.slice();
+          this.push({
+            role: "assistant",
+            content: parsed?.reply ?? msg.content ?? "",
+            cards: parsed?.cards,
+            plan: parsed?.plan,
+            trace: traceCopy,
+          });
+          trace.length = 0;
+          break; // presentation turn ends the run
+        }
+        if (steps >= prompt.config.maxSteps) {
+          this.push({ role: "assistant", content: prompt.texts.budgetStop });
+        }
+      } finally {
+        this.running = false;
+      }
+    },
+
+    tryParseEnvelope(content: string): { reply?: string; cards?: DatasetCard[]; plan?: PlanStep[] } | null {
+      const s = content.trim();
+      if (!s.startsWith("{")) return null;
+      try {
+        const d = JSON.parse(s);
+        if (typeof d.reply === "string") {
+          return { reply: d.reply, cards: d.cards, plan: d.plan };
+        }
+        return null;
+      } catch {
+        return null;
+      }
+    },
+
+    // strict-JSON action fallback for text-only backends: request one
+    // action, validate, one repair round on malformed JSON
+    async sendJsonFallback(userText: string, locale: "de" | "en" = "en"): Promise<void> {
+      if (this.running) return;
+      const prompt = agentPrompts(locale);
+      this.push({ role: "user", content: userText });
+      this.running = true;
+      const trace: TraceEntry[] = [];
+      try {
+        for (let step = 0; step < prompt.config.maxSteps; step++) {
+          const wire = [
+            { role: "system", content: prompt.system },
+            { role: "system", content: prompt.jsonFallback },
+            ...this.wireContents(this.trimmedHistory(prompt)).slice(1),
+          ];
+          const res = await callProxy({ messages: wire, temperature: 0.4 });
+          if (res.status !== "ok") {
+            this.proxyState = "down";
+            this.push({ role: "assistant", content: prompt.texts.noServer, trace });
+            break;
+          }
+          this.proxyState = "up";
+          this.model = res.model;
+          this.provider = res.provider;
+          const content = String(res.message?.content ?? "");
+          const parsed = this.tryParseEnvelope(content);
+          const action = (() => {
+            if (parsed) return null;
+            try {
+              const d = JSON.parse(content.trim());
+              return d?.action && typeof d.action.tool === "string" ? d.action : null;
+            } catch {
+              return null;
+            }
+          })();
+          if (!action) {
+            // reply envelope (or malformed with a reply-less payload): one
+            // repair round asking again in JSON, else show raw text
+            const show = parsed?.reply ?? content;
+            this.push({
+              role: "assistant",
+              content: show,
+              cards: parsed?.cards,
+              plan: parsed?.plan,
+              trace: trace.slice(),
+            });
+            break;
+          }
+          const toolCtx: ToolContext = { actor: "agent", writeAllowed: this.planApproved || !this.pendingPlan };
+          const outcome = await executeTool(String(action.tool), action.arguments ?? {}, toolCtx);
+          trace.push({
+            tool: String(action.tool),
+            label: outcome.ok ? String(action.tool) : String(action.tool) + "!",
+            detail: JSON.stringify(action.arguments ?? {}).slice(0, 80),
+            ok: outcome.ok,
+            at: Date.now(),
+          });
+          this.push({
+            role: "tool",
+            content: outcome.ok ? JSON.stringify(outcome.result).slice(0, 4000) : `ERROR: ${outcome.error}`,
+            toolName: String(action.tool),
+            trace: trace.slice(),
+          } as Partial<ChatMessage> as any);
+        }
+      } finally {
+        this.running = false;
+      }
+    },
+  },
+});

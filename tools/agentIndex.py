@@ -1,0 +1,177 @@
+#!/usr/bin/env python3
+# agentIndex.py (phase 08): offline builder for the semantic dataset search.
+#
+# Harvests a CKAN catalogue harvest CSV (items1-*.csv shape: one row per
+# distribution: package,group,title,notes,url,file,...), embeds
+# title+notes (+group) with the configured BGE-M3 endpoint from the agent
+# config.ini ([EMBED]), and writes either
+#   - pgvector upsert SQL (--backend pg --dsn ... --out agent_index.sql), or
+#   - the flat store: vectors.bin (row-major float32) + meta.jsonl
+#
+# Ops tooling only — never shipped in the browser bundle. Chunked so
+# govdata-scale harvests (500 MB+) stream in batches.
+
+import argparse
+import configparser
+import csv
+import json
+import os
+import sys
+import struct
+import urllib.request
+
+EMBED_DIM = None  # read from the first embedding
+
+
+def load_config(path):
+    cfg = configparser.ConfigParser(interpolation=None)
+    cfg.read(path)
+    return cfg
+
+
+def embed_texts(url, model, key, texts, timeout=120, chunk=16):
+    """Embed texts with BGE-M3; understands both Ollama (/api/embed) and
+    OpenAI-compatible (/embeddings) response shapes."""
+    out = []
+    for i in range(0, len(texts), chunk):
+        part = texts[i : i + chunk]
+        body = json.dumps({"model": model, "input": part}).encode()
+        req = urllib.request.Request(
+            url,
+            data=body,
+            headers={
+                "Content-Type": "application/json",
+                **({"Authorization": f"Bearer {key}"} if key else {}),
+            },
+        )
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            data = json.loads(r.read().decode())
+        if isinstance(data, dict) and "embeddings" in data:  # ollama
+            vecs = data["embeddings"]
+        elif isinstance(data, dict) and "data" in data:  # openai-compatible
+            vecs = [d["embedding"] for d in data["data"]]
+        else:
+            raise ValueError(f"unexpected embedding response: {list(data.keys())}")
+        out.extend(vecs)
+    return out
+
+
+def normalize(vec):
+    norm = sum(v * v for v in vec) ** 0.5 or 1.0
+    return [v / norm for v in vec]
+
+
+def rows_from_csv(path, limit):
+    with open(path, newline="", encoding="utf-8") as f:
+        reader = csv.DictReader(f)
+        for n, row in enumerate(reader):
+            if limit and n >= limit:
+                break
+            title = (row.get("title") or "").strip()
+            notes = (row.get("notes") or "").strip()
+            if not title and not notes:
+                continue  # keep the index meaningful
+            yield {
+                "portal": "",
+                "package": (row.get("package") or "").strip(),
+                "title": title,
+                "notes": notes,
+                "group": (row.get("group") or "").strip(),
+                "url": (row.get("url") or "").strip(),
+                "file": (row.get("file") or "").strip(),
+            }
+
+
+def write_flat(out_dir, vectors, metas):
+    os.makedirs(out_dir, exist_ok=True)
+    with open(os.path.join(out_dir, "vectors.bin"), "wb") as f:
+        for v in vectors:
+            f.write(struct.pack(f"{len(v)}f", *v))
+    with open(os.path.join(out_dir, "meta.jsonl"), "w", encoding="utf-8") as f:
+        for m in metas:
+            f.write(json.dumps(m, ensure_ascii=False) + "\n")
+    with open(os.path.join(out_dir, "dim.json"), "w", encoding="utf-8") as f:
+        json.dump({"dim": len(vectors[0]), "rows": len(vectors)}, f)
+
+
+def sql_quote(s):
+    return "'" + s.replace("'", "''") + "'"
+
+
+def write_pg(out_file, vecs_and_metas):
+    with open(out_file, "w", encoding="utf-8") as f:
+        f.write("-- agent dataset index (phase 08); table:\n")
+        f.write("-- CREATE EXTENSION IF NOT EXISTS vector;\n")
+        f.write(f"-- CREATE TABLE IF NOT EXISTS agent_docs (\n")
+        f.write("--   id text PRIMARY KEY, portal text, package text, title text,\n")
+        f.write("--   notes text, group_name text, url text, file text,\n")
+        f.write("--   embedding vector({});\n".format(EMBED_DIM or 1024))
+        f.write("--   ) with hnsw (m=16, ef_construction=64);\n")
+        for i, (vec, m) in enumerate(vecs_and_metas):
+            lit = "[" + ",".join(f"{v:.6f}" for v in vec) + "]"
+            doc_id = f"{m['portal']}:{m['package']}:{i}"
+            f.write(
+                "INSERT INTO agent_docs (id, portal, package, title, notes, group_name, url, file, embedding) VALUES ("
+                + ", ".join(
+                    [
+                        sql_quote(doc_id),
+                        sql_quote(m["portal"]),
+                        sql_quote(m["package"]),
+                        sql_quote(m["title"]),
+                        sql_quote(m["notes"]),
+                        sql_quote(m["group"]),
+                        sql_quote(m["url"]),
+                        sql_quote(m["file"]),
+                        f"{lit}::vector",
+                    ]
+                )
+                + ") ON CONFLICT (id) DO UPDATE SET embedding = excluded.embedding;\n"
+            )
+
+
+def main():
+    ap = argparse.ArgumentParser(description="build the agent dataset vector index")
+    ap.add_argument("--csv", required=True, help="harvest CSV (items1-*.csv shape)")
+    ap.add_argument("--portal", required=True, help="portal id stamped into the metadata")
+    ap.add_argument("--agent-config", default=os.path.join(os.path.dirname(__file__), "../public/php/config.ini"))
+    ap.add_argument("--backend", choices=["flat", "pg"], default="flat")
+    ap.add_argument("--out-dir", default="/var/lib/datencafe/agent", help="flat store directory")
+    ap.add_argument("--out-sql", default="agent_index.sql", help="pg upsert SQL file")
+    ap.add_argument("--limit", type=int, default=0, help="max rows (0=all)")
+    ap.add_argument("--text-max", type=int, default=1500, help="max chars per embedded text")
+    args = ap.parse_args()
+
+    cfg = load_config(args.agent_config)
+    if "EMBED" not in cfg:
+        sys.exit("agent config misses the [EMBED] section")
+    url = cfg["EMBED"].get("url", "")
+    model = cfg["EMBED"].get("model", "bge-m3")
+    key = cfg["EMBED"].get("key", "")
+    if not url:
+        sys.exit("EMBED url not configured (Ollama /api/embed or hosted /v1/embeddings)")
+
+    texts, metas = [], []
+    for m in rows_from_csv(args.csv, args.limit):
+        text = (m["title"] + "\n" + m["notes"] + "\n" + m["group"])[: args.text_max]
+        m["portal"] = args.portal
+        texts.append(text)
+        metas.append(m)
+    if not texts:
+        sys.exit("no rows to index")
+    print(f"embedding {len(texts)} rows with {model} at {url} ...")
+    vectors = embed_texts(url, model, key, texts)
+    global EMBED_DIM
+    EMBED_DIM = len(vectors[0])
+    vectors = [normalize(v) for v in vectors]
+    print(f"dim={EMBED_DIM}")
+
+    if args.backend == "flat":
+        write_flat(args.out_dir, vectors, metas)
+        print(f"flat store written to {args.out_dir} (vectors.bin + meta.jsonl)")
+    else:
+        write_pg(args.out_sql, list(zip(vectors, metas)))
+        print(f"pgvector upserts written to {args.out_sql}")
+
+
+if __name__ == "__main__":
+    main()

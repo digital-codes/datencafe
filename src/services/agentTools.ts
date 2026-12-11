@@ -1,0 +1,393 @@
+// agent tool registry (phase 08): the tools a small model can call, each
+// with an MCP-shaped manifest {name, description, inputSchema} and a
+// validated implementation over the app's own paths (designOps sink) or
+// the phase-05 fetch stack (direct -> same-origin corsProxy).
+//
+// Prompt text comes from the prompts JSON loader (spec: nothing verbatim
+// in code) — the descriptions are injected via setToolDescriptions().
+// Write tools are gated: execute() refuses them without writeAllowed.
+
+import { useDesignOps } from "@/services/designOps";
+import testFetch from "@/services/TestFetch";
+import { sniffDelimiter, parseCsv } from "@/services/csvParse";
+import datasetTemplate from "@/../public/assets/datasets.template.json";
+
+export interface ToolManifest {
+  name: string;
+  description: string;
+  inputSchema: {
+    type: "object";
+    properties: Record<string, unknown>;
+    required?: string[];
+  };
+}
+
+export interface ToolContext {
+  actor: "agent";
+  // writes only run after an approved plan (or a single-op direct run)
+  writeAllowed: boolean;
+}
+
+type ToolHandler = (args: Record<string, unknown>, ctx: ToolContext) => Promise<unknown>;
+
+export interface Tool {
+  name: string;
+  description: string;
+  inputSchema: ToolManifest["inputSchema"];
+  write: boolean;
+  execute: ToolHandler;
+}
+
+// portal configuration (committed template, filled per deployment): CKAN
+// base urls + curated recommendation entries
+export interface DatasetTemplate {
+  portals: Array<{ id: string; name: string; url: string; api?: string; type?: string }>;
+  recommended: Array<Record<string, unknown>>;
+}
+
+export function loadDatasetTemplate(): DatasetTemplate {
+  return datasetTemplate as DatasetTemplate;
+}
+
+// ------------------------------------------------------------- read stack
+
+// direct -> same-origin corsProxy (phase-05 pattern; the manual bridge is
+// a node-load concern, not a tool concern). Returns text or throws.
+async function fetchText(url: string): Promise<string> {
+  const direct = await testFetch(url, "csv");
+  if (direct.success) return direct.data as string;
+  const proxied = await testFetch(url, "csv", true);
+  if (proxied.success) return proxied.data as string;
+  throw new Error(`fetch failed for ${url}`);
+}
+
+async function fetchJson(url: string): Promise<any> {
+  const direct = await testFetch(url, "json");
+  if (direct.success) return direct.data;
+  const proxied = await testFetch(url, "json", true);
+  if (proxied.success) return proxied.data;
+  throw new Error(`fetch failed for ${url}`);
+}
+
+// agent search endpoint (same origin; JWT like the other /php endpoints)
+async function callAgentSearch(payload: Record<string, unknown>): Promise<any> {
+  const { UserStore } = await import("@/services/UserStore");
+  const userStore = UserStore();
+  if (!userStore.exists()) throw new Error("not logged in");
+  const token = await userStore.getToken();
+  const base = window.location.hostname.includes("localhost")
+    ? (await import("@/services/GlobalDefs")).DEVPROXY
+    : "";
+  const r = await fetch(`${base}/php/agentSearch.php`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(payload),
+  });
+  if (!r.ok) throw new Error(`agentSearch ${r.status}`);
+  return await r.json();
+}
+
+const truncate = (s: unknown, n: number) =>
+  String(s ?? "").length > n ? String(s).slice(0, n) + "…" : String(s ?? "");
+
+// --------------------------------------------------------- CKAN backends
+
+async function ckanSearch(query: string, opts: { rows?: number; tags?: string[]; portal?: string; semantic?: boolean }) {
+  const tpl = loadDatasetTemplate();
+  const portal =
+    tpl.portals.find((p) => p.id === (opts.portal ?? "")) ?? tpl.portals[0];
+  if (!portal) throw new Error("no dataset portal configured");
+  if (opts.semantic) {
+    try {
+      // server-side BGE-M3 vector search (design D6), bounded like Solr
+      const r = await callAgentSearch({
+        query,
+        portal: portal.id,
+        rows: opts.rows ?? 6,
+        tags: opts.tags ?? [],
+      });
+      const results: Array<Record<string, unknown>> = (r as any).results ?? [];
+      return results.map((row: Record<string, unknown>) => ({ ...row, search: "vector" }));
+    } catch (e) {
+      // degrade to keyword search with a note (spec: graceful)
+      const results = await ckanKeywordSearch(portal, query, opts);
+      return results.map((row: Record<string, unknown>) => ({
+        ...row,
+        note: "vector search unavailable, keyword fallback",
+      }));
+    }
+  }
+  return ckanKeywordSearch(portal, query, opts);
+}
+
+async function ckanKeywordSearch(
+  portal: { id: string; name: string; url: string; api?: string },
+  query: string,
+  opts: { rows?: number; tags?: string[] }
+) {
+  const params = new URLSearchParams();
+  params.set("q", query);
+  params.set("rows", String(Math.min(Math.max(opts.rows ?? 6, 1), 25)));
+  if (opts.tags && opts.tags.length > 0) {
+    params.set("fq", "tags:" + opts.tags.map((t) => `"${t}"`).join(" OR "));
+  }
+  const data = await fetchJson(`${portal.url}${portal.api ?? "/api/3/action"}/package_search?${params}`);
+  if (!data?.success) throw new Error("CKAN search refused");
+  return (data.result?.results ?? []).slice(0, 10).map((d: any) => ({
+    portal: portal.id,
+    id: d.name,
+    title: truncate(d.title, 120),
+    notes: truncate(d.notes, 200),
+    license: d.license_id ?? "",
+    resources: d.num_resources ?? 0,
+  }));
+}
+
+// ------------------------------------------------------------ tool set
+
+export function buildTools(): Tool[] {
+  const ops = useDesignOps;
+  return [
+    {
+      name: "getCatalog",
+      description: "",
+      write: false,
+      inputSchema: { type: "object", properties: {} },
+      execute: async () => ops().getCatalog(),
+    },
+    {
+      name: "getState",
+      description: "",
+      write: false,
+      inputSchema: { type: "object", properties: {} },
+      execute: async () => ops().getState(),
+    },
+    {
+      name: "getPreview",
+      description: "",
+      write: false,
+      inputSchema: {
+        type: "object",
+        properties: { nodeId: { type: "string", description: "node id (default: all)" } },
+      },
+      execute: async (args) => ops().getPreview(args.nodeId ? String(args.nodeId) : undefined),
+    },
+    {
+      name: "peek_dataset",
+      description: "",
+      write: false,
+      inputSchema: {
+        type: "object",
+        properties: { url: { type: "string" } },
+        required: ["url"],
+      },
+      execute: async (args) => {
+        const url = String(args.url ?? "");
+        if (!/^https?:\/\//.test(url)) throw new Error("invalid resource url");
+        const text = await fetchText(url);
+        const delim = sniffDelimiter(text.slice(0, 4000));
+        const rows = parseCsv(text, { delimiter: delim });
+        if (rows.length === 0) throw new Error("resource has no rows");
+        const header = rows[0];
+        const sample = rows.slice(1, 4);
+        // infer dtypes from the sample (number else string)
+        const types = header.map((_, c) => {
+          const vals = sample.map((r) => r[c]);
+          const nums = vals.filter((v) => v !== "" && !isNaN(Number(v)));
+          return nums.length === vals.filter((v) => v !== "").length && nums.length > 0
+            ? "number"
+            : "string";
+        });
+        return { url, delimiter: delim, columns: header, types, rows: sample.slice(0, 3) };
+      },
+    },
+    {
+      name: "search_datasets",
+      description: "",
+      write: false,
+      inputSchema: {
+        type: "object",
+        properties: {
+          query: { type: "string" },
+          rows: { type: "number" },
+          tags: { type: "array", items: { type: "string" } },
+          portal: { type: "string", description: "portal id from datasets template" },
+          semantic: { type: "boolean", description: "server-side BGE-M3 vector search" },
+        },
+        required: ["query"],
+      },
+      execute: async (args) =>
+        ckanSearch(String(args.query ?? ""), {
+          rows: args.rows ? Number(args.rows) : undefined,
+          tags: Array.isArray(args.tags) ? (args.tags as string[]) : undefined,
+          portal: args.portal ? String(args.portal) : undefined,
+          semantic: args.semantic === true,
+        }),
+    },
+    {
+      name: "get_dataset",
+      description: "",
+      write: false,
+      inputSchema: {
+        type: "object",
+        properties: {
+          id: { type: "string", description: "CKAN dataset name" },
+          portal: { type: "string" },
+        },
+        required: ["id"],
+      },
+      execute: async (args) => {
+        const tpl = loadDatasetTemplate();
+        const portal = tpl.portals.find((p) => p.id === (args.portal ? String(args.portal) : "")) ?? tpl.portals[0];
+        if (!portal) throw new Error("no dataset portal configured");
+        const data = await fetchJson(
+          `${portal.url}${portal.api ?? "/api/3/action"}/package_show?id=${encodeURIComponent(String(args.id ?? ""))}`
+        );
+        if (!data?.success) throw new Error("CKAN package_show refused");
+        const d = data.result ?? {};
+        return {
+          portal: portal.id,
+          id: d.name,
+          title: truncate(d.title, 120),
+          notes: truncate(d.notes, 300),
+          distributions: (d.resources ?? []).slice(0, 8).map((r: any) => ({
+            title: truncate(r.name ?? r.description, 100),
+            format: r.format ?? "",
+            url: r.url ?? "",
+          })),
+        };
+      },
+    },
+    {
+      name: "addNode",
+      description: "",
+      write: true,
+      inputSchema: {
+        type: "object",
+        properties: { type: { type: "string", description: "node classname from getCatalog" } },
+        required: ["type"],
+      },
+      execute: async (args) => {
+        const id = await ops().addNode(String(args.type ?? ""));
+        return { id };
+      },
+    },
+    {
+      name: "configureNode",
+      description: "",
+      write: true,
+      inputSchema: {
+        type: "object",
+        properties: {
+          id: { type: "string" },
+          currents: { type: "object", description: "optionId -> value" },
+        },
+        required: ["id", "currents"],
+      },
+      execute: async (args) => {
+        await ops().configureNode(String(args.id ?? ""), (args.currents ?? {}) as Record<string, unknown>);
+        return { ok: true };
+      },
+    },
+    {
+      name: "connectNode",
+      description: "",
+      write: true,
+      inputSchema: {
+        type: "object",
+        properties: {
+          from: { type: "string" },
+          to: { type: "string" },
+          toPort: { type: "string" },
+        },
+        required: ["from", "to"],
+      },
+      execute: async (args) => {
+        const id = await ops().connectNode(
+          String(args.from ?? ""),
+          String(args.to ?? ""),
+          args.toPort ? String(args.toPort) : undefined
+        );
+        return { id };
+      },
+    },
+    {
+      name: "removeNode",
+      description: "",
+      write: true,
+      inputSchema: {
+        type: "object",
+        properties: { id: { type: "string" } },
+        required: ["id"],
+      },
+      execute: async (args) => {
+        await ops().removeNode(String(args.id ?? ""));
+        return { ok: true };
+      },
+    },
+  ];
+}
+
+// runtime registry: manifests get their prompt text from the locale files
+let tools: Tool[] = [];
+
+export function initTools(): ToolManifest[] {
+  if (tools.length === 0) {
+    tools = buildTools();
+  }
+  return manifests();
+}
+
+export function manifests(): ToolManifest[] {
+  return getTools().map((t) => ({
+    name: t.name,
+    description: t.description,
+    inputSchema: t.inputSchema,
+  }));
+}
+
+export function setToolDescriptions(descriptions: Record<string, string>) {
+  for (const t of tools) {
+    t.description = descriptions[t.name] ?? t.description;
+  }
+}
+
+export function getTools(): Tool[] {
+  if (tools.length === 0) initTools();
+  return tools;
+}
+
+// one validated call from the chat loop; write tools refuse without an
+// approved plan (spec: invalid actions leave the graph unchanged)
+export async function executeTool(
+  name: string,
+  args: Record<string, unknown>,
+  ctx: ToolContext
+): Promise<{ ok: boolean; result?: unknown; error?: string }> {
+  const tool = getTools().find((t) => t.name === name);
+  if (!tool) {
+    return { ok: false, error: `unknown tool "${name}"` };
+  }
+  if (tool.write && !ctx.writeAllowed) {
+    return {
+      ok: false,
+      error: `refused: "${name}" modifies the design and needs an approved plan`,
+    };
+  }
+  // required-argument check against the manifest
+  const missing = (tool.inputSchema.required ?? []).filter(
+    (k) => args[k] === undefined
+  );
+  if (missing.length > 0) {
+    return { ok: false, error: `missing required argument(s): ${missing.join(", ")}` };
+  }
+  try {
+    const result = await tool.execute(args, ctx);
+    return { ok: true, result };
+  } catch (e) {
+    return { ok: false, error: String((e as Error)?.message ?? e) };
+  }
+}

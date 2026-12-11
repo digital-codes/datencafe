@@ -1,0 +1,333 @@
+<script setup lang="ts">
+// agent pane (phase 08): collapsible bottom-docked drawer in the workpane —
+// scrollable message list, typed cards, per-call trace entries, input,
+// undo button, model/tier badge and mode chip. On narrow screens the drawer
+// covers the workpane (own screen without leaving the app).
+// All labels/prompts come from the prompts JSON loader (spec contract).
+
+import { computed, ref, nextTick, watch } from "vue";
+import { useI18n } from "vue-i18n";
+import { useAgent } from "@/services/agent";
+import { useJournal } from "@/services/journal";
+import { agentPrompts } from "@/services/agentPrompts";
+import { UserStore } from "@/services/UserStore";
+
+const userStore = UserStore();
+const agent = useAgent();
+const journal = useJournal();
+const i18n = useI18n();
+
+const open = ref(false);
+const input = ref("");
+const listEl = ref<HTMLElement | null>(null);
+
+const locale = computed<"de" | "en">(() =>
+  i18n.locale.value.startsWith("de") ? "de" : "en"
+);
+const texts = computed(() => agentPrompts(locale.value).texts);
+
+// identification: model + tier from the last proxy round-trip
+const badge = computed(() => {
+  if (!agent.model) {
+    return locale.value === "de" ? "Assistenz (nicht verbunden)" : "assistant (not connected)";
+  }
+  const tier = userStore.exists() ? userStore.getRole() : "any";
+  return `${agent.model} · ${tier}`;
+});
+
+const modeChip = computed(() =>
+  userStore.expert
+    ? locale.value === "de"
+      ? "Einzel-Prüfung"
+      : "per-step review"
+    : locale.value === "de"
+      ? "direkt"
+      : "direct"
+);
+
+const disabled = computed(() => agent.proxyState === "down" || !userStore.exists());
+
+const scrollBottom = () => {
+  nextTick(() => {
+    listEl.value?.scrollTo({ top: listEl.value.scrollHeight, behavior: "smooth" });
+  });
+};
+watch(() => agent.messages.length, scrollBottom);
+watch(open, (isOpen) => {
+  if (isOpen) scrollBottom();
+});
+
+const send = () => {
+  const text = input.value.trim();
+  if (!text || agent.running) return;
+  input.value = "";
+  agent.send(text, locale.value);
+};
+
+// card interactions inject the canned answer as a normal user message
+const chooseCard = (index: number) => {
+  agent.send(locale.value === "de" ? `Ich nehme Nr. ${index}` : `I take #${index}`, locale.value);
+};
+const approvePlan = () => {
+  agent.approvePlan();
+  agent.send(locale.value === "de" ? "Soll ich bauen? Ja, baue den Plan." : "Shall I build it? Yes, build the plan.", locale.value);
+};
+const undoStep = () => {
+  journal.undo("user").then((ok) => {
+    if (ok) {
+      agent.push({
+        role: "assistant",
+        content: locale.value === "de" ? "Letzte Änderung zurückgenommen." : "Last change undone.",
+      });
+    }
+  });
+};
+</script>
+
+<template>
+  <section class="agentPane" :class="{ collapsed: !open, fullscreen: open }">
+    <header class="agentHead" @click="open = !open">
+      <span class="title">
+        <font-awesome-icon aria-hidden="true" :icon="['fas', 'robot']" />
+        {{ i18n.t("titles.agent.title") }}
+      </span>
+      <span class="spacer" />
+      <span class="badge">{{ badge }}</span>
+      <span class="chip">{{ modeChip }}</span>
+      <button
+        v-if="open"
+        class="ghost"
+        :disabled="agent.running || !journal.canUndo"
+        :title="journal.canUndo ? `undo: ${journal.tip?.label ?? ''}` : ''"
+        :aria-label="'undo'"
+        @click.stop="undoStep"
+      >
+        <font-awesome-icon aria-hidden="true" :icon="['fas', 'arrow-rotate-left']" />
+      </button>
+      <button class="ghost" :aria-label="'toggle'" @click.stop="open = !open">
+        {{ open ? "▾" : "▴" }}
+      </button>
+    </header>
+
+    <div v-if="disabled" class="agentOffline">{{ texts.noServer }}</div>
+
+    <div v-if="open" ref="listEl" class="agentList">
+      <p v-if="agent.empty" class="placeholder">{{ i18n.t("titles.agent.placeholder") }}</p>
+      <template v-for="m in agent.messages" :key="m.id">
+        <!-- trace chips: every tool call / write (educational transparency) -->
+        <div v-if="m.trace?.length" class="trace">
+          <span
+            v-for="(t, ti) in m.trace"
+            :key="ti"
+            class="trace-chip"
+            :class="{ fail: !t.ok }"
+            :title="`${t.tool}: ${t.detail}`"
+          >
+            {{ t.label }}
+          </span>
+        </div>
+        <div v-if="m.role !== 'tool'" class="msg" :class="m.role">
+          <div class="body">{{ m.content }}</div>
+          <!-- dataset choice cards -->
+          <div v-if="m.cards?.length" class="cards">
+            <button
+              v-for="(c, ci) in m.cards"
+              :key="ci"
+              class="card"
+              :class="{ recommended: c.recommended }"
+              @click="chooseCard(ci + 1)"
+            >
+              <b>{{ c.recommended ? "★ " : "" }}{{ c.title }}</b>
+              <span v-if="c.notes">{{ c.notes }}</span>
+              <span class="meta">{{ [c.license, c.format, c.portal].filter(Boolean).join(" · ") }}</span>
+            </button>
+          </div>
+          <!-- plan card with approval -->
+          <div v-if="m.plan?.length" class="plan">
+            <ol>
+              <li v-for="s in m.plan" :key="s.n">{{ s.detail }}</li>
+            </ol>
+            <button v-if="!agent.planApproved && !agent.running" class="approve" @click="approvePlan">
+              {{ locale === "de" ? "Plan freigeben" : "Approve plan" }}
+            </button>
+          </div>
+        </div>
+      </template>
+      <p v-if="agent.stepBudgetUsed" class="budget">{{ texts.budgetStop }}</p>
+    </div>
+
+    <div v-if="open" class="agentInput">
+      <textarea
+        v-model="input"
+        rows="2"
+        :disabled="agent.running || disabled"
+        :placeholder="locale === 'de' ? 'Frag die Assistenz …' : 'Ask the assistant …'"
+        @keydown.enter.exact.prevent="send"
+      />
+      <va-button :disabled="agent.running || disabled || !input.trim()" aria-label="send" @click="send">
+        <font-awesome-icon aria-hidden="true" :icon="['fas', 'paper-plane']" />
+      </va-button>
+    </div>
+  </section>
+</template>
+
+<style scoped>
+.agentPane {
+  border-top: 1px solid var(--dc-border);
+  background: var(--dc-bg, #fff);
+  display: flex;
+  flex-direction: column;
+  max-height: 45vh;
+}
+.agentPane.fullscreen {
+  position: static;
+}
+@media (max-width: 900px) {
+  .agentPane.fullscreen {
+    position: fixed;
+    inset: auto 0 0 0;
+    max-height: 85vh;
+    background: var(--va-background-primary);
+    box-shadow: 0 -4px 18px rgba(0, 0, 0, 0.25);
+  }
+}
+.agentPane.collapsed {
+  max-height: 2.4rem;
+  overflow: hidden;
+}
+.agentHead {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.3rem 0.6rem;
+  cursor: pointer;
+  min-height: 2.4rem;
+}
+.agentHead .title {
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+.agentHead .spacer {
+  flex: 1;
+}
+.badge,
+.chip,
+.ghost {
+  font-size: 0.72rem;
+  border: 1px solid var(--dc-border);
+  border-radius: 999px;
+  padding: 0.05rem 0.5rem;
+  background: transparent;
+  color: inherit;
+}
+.ghost {
+  cursor: pointer;
+}
+.ghost[disabled] {
+  opacity: 0.4;
+  cursor: default;
+}
+.agentOffline {
+  padding: 0.4rem 0.8rem;
+  font-size: 0.8rem;
+  color: #a33;
+}
+.agentList {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0.3rem 0.8rem;
+  min-height: 6rem;
+}
+.placeholder,
+.budget {
+  font-size: 0.8rem;
+  opacity: 0.6;
+}
+.trace {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin: 0.15rem 0;
+}
+.trace-chip {
+  font-size: 0.68rem;
+  border-radius: 999px;
+  border: 1px solid var(--dc-border);
+  padding: 0 0.45rem;
+  opacity: 0.85;
+}
+.trace-chip.fail {
+  color: #a33;
+  border-color: #a33;
+}
+.msg {
+  display: flex;
+  flex-direction: column;
+  margin: 0.3rem 0;
+  font-size: 0.85rem;
+  white-space: pre-wrap;
+}
+.msg.user .body {
+  align-self: flex-end;
+  background: var(--dc-surface-light, #eef);
+  border-radius: 8px 8px 2px 8px;
+  padding: 0.35rem 0.6rem;
+  max-width: 85%;
+}
+.msg.assistant .body {
+  align-self: flex-start;
+  border-radius: 8px 8px 8px 2px;
+  padding: 0.35rem 0.6rem;
+  max-width: 90%;
+}
+.cards,
+.plan {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin: 0.3rem 0;
+  align-self: flex-start;
+  max-width: 90%;
+}
+.card,
+.approve {
+  text-align: left;
+  border: 1px solid var(--dc-border);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  padding: 0.35rem 0.6rem;
+  font-size: 0.8rem;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+.card.recommended {
+  border-color: var(--dc-accent, #2f6f4f);
+}
+.card .meta {
+  font-size: 0.68rem;
+  opacity: 0.7;
+}
+.approve {
+  align-self: flex-start;
+  font-weight: 600;
+}
+.agentInput {
+  display: flex;
+  gap: 0.4rem;
+  padding: 0.4rem 0.6rem;
+  border-top: 1px solid var(--dc-border);
+}
+.agentInput textarea {
+  flex: 1;
+  resize: none;
+  font: inherit;
+  border: 1px solid var(--dc-border);
+  border-radius: 6px;
+  padding: 0.3rem 0.5rem;
+  background: transparent;
+  color: inherit;
+}
+</style>
