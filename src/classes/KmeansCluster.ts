@@ -303,7 +303,13 @@ export class KmeansCluster extends DcNode {
       tooltip: { trigger: tileConfig.tooltip },
       legend: { bottom: 0, type: "scroll" },
       grid: { left: "10%", right: "5%", top: "15%", bottom: "15%", containLabel: true },
-      xAxis: { type: "value", name: xName },
+      xAxis: {
+        type: "value",
+        name: xName,
+        nameLocation: "middle",
+        nameGap: 30,
+        axisLabel: { hideOverlap: true },
+      },
       yAxis: { type: "value", name: yName },
       series,
     };

@@ -88,6 +88,9 @@ describe('chart option payload follows the node configuration', () => {
     expect(option.xAxis.type).toBe('category');
     expect(option.xAxis.data).toEqual(['a', 'b', 'c']); // TCOL1 categories
     expect(option.xAxis.name).toBe('TCOL1');
+    // name is middle-anchored so it never clips at the right canvas edge
+    expect(option.xAxis.nameLocation).toBe('middle');
+    expect(option.xAxis.axisLabel.hideOverlap).toBe(true);
     // series = everything except x, float32 columns keep the toFixed(2) format
     expect(option.series.map((s: any) => s.name)).toEqual(['COL1', 'COL2']);
     expect(option.series[0].type).toBe('line');
@@ -143,10 +146,16 @@ describe('chart option payload follows the node configuration', () => {
     expect(option.series).toHaveLength(1);
     expect(option.series[0].type).toBe(histoTile.series.type); // 'bar'
     expect(option.series[0].data.length).toBeGreaterThan(0);
-    expect(option.series[0].data.reduce((s: number, d: any) => s + d[1], 0)).toBe(8);
+    // counts land in value[1]; ticks are short midpoints; ranges for tooltips
+    expect(
+      option.series[0].data.reduce((s: number, d: any) => s + d.value[1], 0)
+    ).toBe(8);
+    expect(option.series[0].data[0].value[2]).toMatch(/^\[\d+\.\d+, \d+\.\d+\)$/);
     expect(option.xAxis.name).toBe('COL1');
-    // bin labels are the category axis
-    expect(option.xAxis.data).toEqual(option.series[0].data.map((d: any) => d[0]));
+    // the category axis carries the midpoint ticks
+    expect(option.xAxis.data).toEqual(
+      option.series[0].data.map((d: any) => d.value[0])
+    );
   });
 
   it('stored config currents survive the specs-driven rebuild (restoreCurrents)', async () => {

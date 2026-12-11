@@ -297,18 +297,33 @@ export function histogramBins(values: ArrayLike<number>): HistogramBin[] {
   }));
 }
 
-// category label for histogram bars, e.g. "[1.00, 2.00)"
+// full range label for histogram bars, e.g. "[1.00, 2.00)" — used in the
+// tooltip where there is room; the axis ticks carry the shorter midpoint
 export function histogramBinLabel(bin: HistogramBin): string {
   return `[${bin.from.toFixed(2)}, ${bin.to.toFixed(2)})`;
 }
 
+// short tick label for the category axis: the bin midpoint keeps the ticks
+// separable even for wide ranges
+export function histogramBinTick(bin: HistogramBin): string {
+  const mid = (bin.from + bin.to) / 2;
+  // match the data precision: more decimals for narrow bins
+  const span = bin.to - bin.from;
+  const digits = span < 1 ? 2 : span < 10 ? 1 : 0;
+  return mid.toFixed(digits);
+}
+
+// bar series with midpoint ticks on the axis and the full bin range as an
+// extra element for the tooltip (params.data[2])
 export function buildHistogramSeries(name: string, bins: HistogramBin[]): BarSeriesOption {
   return {
     name,
     type: "bar",
-    data: bins.map((bin) => [histogramBinLabel(bin), bin.count]),
-    barCategoryGap: "0%",
-  };
+    data: bins.map((bin) => ({
+      value: [histogramBinTick(bin), bin.count, histogramBinLabel(bin)],
+    })),
+    barCategoryGap: "10%",
+  } as unknown as BarSeriesOption;
 }
 
 // ---------------------------------------------------------------------------

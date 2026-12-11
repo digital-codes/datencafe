@@ -5,7 +5,7 @@ import { SigPort } from "./DcNode";
 import { DataSpecs, pickNumericCol } from "./DcNode";
 import { NodeSpec } from "@/services/GlobalDefs";
 // echarts adapter + tile config
-import { chart, ChartHandle, ChartTileConfig, histogramBins, histogramBinLabel, buildHistogramSeries } from "@/services/echarts";
+import { chart, ChartHandle, ChartTileConfig, histogramBins, histogramBinTick, buildHistogramSeries } from "@/services/echarts";
 import i18n from "@/i18n";
 import histoTile from "@/assets/charts/histogram.json";
 
@@ -153,10 +153,23 @@ export class HistoPlot extends DcNode {
 
     const option = {
       title: { text: i18n.global.t(tileConfig.titleKey), left: "center" },
-      tooltip: { trigger: tileConfig.tooltip },
+      // full bin range for each bar, e.g. "[23.40, 24.50): 5"
+      tooltip: {
+        trigger: tileConfig.tooltip,
+        formatter: (p: any) =>
+          Array.isArray(p.data) ? `${p.data[2]}: ${p.data[1]}` : String(p.value),
+      },
       legend: { bottom: 0, type: "scroll" },
       grid: { left: "10%", right: "5%", top: "15%", bottom: "15%", containLabel: true },
-      xAxis: { type: "category", name: cols[xIdx], data: bins.map(histogramBinLabel) },
+      xAxis: {
+        type: "category",
+        name: cols[xIdx],
+        // middle-anchored name stays inside the grid (no right-edge clipping)
+        nameLocation: "middle",
+        nameGap: 28,
+        axisLabel: { hideOverlap: true },
+        data: bins.map(histogramBinTick),
+      },
       yAxis: { type: "value", name: i18n.global.t(tileConfig.ylabelKey) },
       series,
     };

@@ -70,17 +70,16 @@ describe('histogramBins', () => {
     expect(histogramBinLabel({ from: 1, to: 2, count: 7 })).toBe('[1.00, 2.00)');
   });
 
-  it('buildHistogramSeries maps bins to [label, count] data', () => {
+  it('buildHistogramSeries carries midpoint ticks + the bin range for the tooltip', () => {
     const series = buildHistogramSeries('Grades', [
       { from: 1, to: 2, count: 3 },
-      { from: 2, to: 3, count: 5 },
+      { from: 2, to: 3.5, count: 5 },
     ]);
     expect(series.name).toBe('Grades');
     expect(series.type).toBe('bar');
-    expect(series.data).toEqual([
-      ['[1.00, 2.00)', 3],
-      ['[2.00, 3.00)', 5],
-    ]);
+    // tick = bin midpoint (short, separable), extra element = full range
+    expect(series.data?.[0]).toEqual({ value: ['1.5', 3, '[1.00, 2.00)'] });
+    expect(series.data?.[1]).toEqual({ value: ['2.8', 5, '[2.00, 3.50)'] });
   });
 });
 
