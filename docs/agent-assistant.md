@@ -64,6 +64,18 @@ Text-only backends: the client requests a strict-JSON action envelope one
 call at a time (prompts key `jsonFallback`), validates, and uses one repair
 round on malformed JSON.
 
+## Serving the /php endpoints in deployment and local tests
+
+Deployed (Apache): the app serves `/php/*` same-origin; `public/php/.htaccess`
+denies `*.ini`, `*.pem`, `*.csv` — real keys in `config.ini` are never
+downloadable. During `npm run dev` (Vite) the client falls back to
+`DEVPROXY` (`http://localhost:9000`) — make sure that host actually serves
+`public/php` (e.g. `php -S ...:9000`, phase-05 setup). Testing against the
+built app on a plain `php -S` (e.g. `:9005`): browse via the **machine
+hostname, not `localhost`**, so the client uses same-origin `/php/*`
+(`php -S` ignores `.htaccess` — keep real keys out of the local
+`config.ini`).
+
 ## Vector index: generate, locate, use in testing
 
 Vector data is **never committed** — builders and services are in the repo,

@@ -1,0 +1,5 @@
+# never serve configuration/secret material (phase 05 + 08): config.php is
+# executed (blank output), .ini/.pem/.csv would leak verbatim
+<FilesMatch "(\.ini|\.pem|\.csv)$">
+    Require all denied
+</FilesMatch>
