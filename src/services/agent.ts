@@ -13,7 +13,7 @@
 import { defineStore } from "pinia";
 import {
   executeTool,
-  manifests,
+  openAITools,
   type ToolContext,
 } from "@/services/agentTools";
 import { agentPrompts, type AgentPrompts } from "@/services/agentPrompts";
@@ -240,7 +240,7 @@ export const useAgent = defineStore("agent", {
             messages: wire,
             temperature: 0.4,
           };
-          if (useTools) body.tools = manifests();
+          if (useTools) body.tools = openAITools();
 
           const res = await callProxy(body);
           if (res.status === "ok") {

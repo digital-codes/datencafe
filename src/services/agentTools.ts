@@ -349,6 +349,22 @@ export function manifests(): ToolManifest[] {
   }));
 }
 
+// OpenAI-compatible wire format (Ollama /v1, hosted endpoints): MCP-shaped
+// manifests internal to the app, translated per request
+export function openAITools(): Array<{
+  type: "function";
+  function: { name: string; description: string; parameters: ToolManifest["inputSchema"] };
+}> {
+  return manifests().map((m) => ({
+    type: "function" as const,
+    function: {
+      name: m.name,
+      description: m.description,
+      parameters: m.inputSchema,
+    },
+  }));
+}
+
 export function setToolDescriptions(descriptions: Record<string, string>) {
   for (const t of tools) {
     t.description = descriptions[t.name] ?? t.description;

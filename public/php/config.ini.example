@@ -43,9 +43,11 @@ maxChars = 120000
 maxTools = 16
 
 [EMBED]
-; BGE-M3 embedding endpoint for the semantic dataset search — Ollama
-; (/api/embed, model bge-m3) or a hosted OpenAI-compatible /v1/embeddings.
-url = http://127.0.0.1:11434/api/embed
+; BGE-M3 embedding endpoint for the semantic dataset search — OpenAI-
+; compatible /v1/embeddings (Ollama serves it; hosted IONOS alike).
+; agentSearch.php/agentIndex.py also accept Ollama's native /api/embed
+; responses, so both urls work.
+url = http://127.0.0.1:11434/v1/embeddings
 model = bge-m3
 key =
 ; seconds for the embedding call (model load is paid on the first call)

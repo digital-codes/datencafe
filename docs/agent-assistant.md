@@ -40,8 +40,8 @@ digital-codes/ragExample/search (vector service).
 - `[LIMITS]` — `maxMessages`, `maxChars`, `maxTools` (server-side hard
   caps; the client applies a softer budget from the prompts JSON).
 - `[EMBED]` — `url`, `model`, `key`, `timeout`: BGE-M3 endpoint for
-  semantic search (Ollama `/api/embed` with `bge-m3`, or a hosted
-  OpenAI-compatible `/v1/embeddings`).
+  semantic search — OpenAI-compatible `/v1/embeddings` (Ollama serves it;
+  hosted IONOS alike), Ollama's native `/api/embed` also accepted.
 - `[SEARCH]` — `backend` (`pg` with `dsn`, or `flat` with `flatUrl`).
 
 Auth reuses the datencafe JWT (same `config.php` keys/jti mechanics as
@@ -58,7 +58,9 @@ Stages per prompts JSON: **search → scope → plan → build → review** — 
 model presents dataset/plan cards and ends its turn; the user confirms;
 each tool call appears as a trace chip. Tool manifests are MCP-shaped
 (`{name, description, inputSchema}`) so they can be lifted to MCP servers
-later without redesign.
+later without redesign; on the wire they are translated to the
+OpenAI-compatible function format (`{"type":"function","function":{...}}`)
+per request — endpoints like Ollama's /v1 refuse MCP shapes verbatim.
 
 Text-only backends: the client requests a strict-JSON action envelope one
 call at a time (prompts key `jsonFallback`), validates, and uses one repair
