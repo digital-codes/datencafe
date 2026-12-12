@@ -20,7 +20,13 @@ import {
 } from "@/services/agentTools";
 import { agentPrompts, type AgentPrompts } from "@/services/agentPrompts";
 import { useJournal } from "@/services/journal";
+import { useDesignOps } from "@/services/designOps";
 import { DEVPROXY } from "@/services/GlobalDefs";
+
+// write tools change the design structure — the next chat request then
+// carries a debugStatus dump (nodes/edges/configs; no data rows) for the
+// optional server-side debug log (config.ini [DEBUG])
+const WRITE_TOOLS = new Set(["addNode", "configureNode", "connectNode", "removeNode"]);
 
 export type AgentRole = "user" | "assistant" | "system" | "tool";
 
@@ -120,6 +126,8 @@ export const useAgent = defineStore("agent", {
     pendingPlan: false,
     stepBudgetUsed: 0 as number | null,
     lastError: "",
+    statusDirty: false,
+    lastJournalLen: 0,
   }),
   getters: {
     empty: (s) => s.messages.length === 0,
@@ -195,6 +203,7 @@ export const useAgent = defineStore("agent", {
       for (const c of extracted) {
         const toolCtx: ToolContext = { actor: "agent", writeAllowed };
         const outcome = await executeTool(c.tool, c.arguments, toolCtx);
+        if (outcome.ok && WRITE_TOOLS.has(c.tool)) this.statusDirty = true;
         const label =
           prompt.texts.traceLabels[c.tool] ??
           c.tool;
@@ -272,7 +281,6 @@ export const useAgent = defineStore("agent", {
       this.push({ role: "user", content: userText });
       this.running = true;
       this.lastError = "";
-      const journal = useJournal();
 
       // login gate: reachable servers still need a user token — surface the
       // login affordance message instead of a silent 401
@@ -291,6 +299,12 @@ export const useAgent = defineStore("agent", {
       let useTools = true; // flips off when the backend rejects tool payloads
       const repairCap = 2; // unusable tool calls tolerated before stopping
       let repairs = 0;
+      const journal = useJournal();
+      if (journal.entries.length !== this.lastJournalLen) {
+        // manual or agent design changes since the last request
+        this.statusDirty = true;
+        this.lastJournalLen = journal.entries.length;
+      }
       const ctxWriteAllowed = (): boolean => this.planApproved || !this.pendingPlan;
 
       try {
@@ -303,6 +317,15 @@ export const useAgent = defineStore("agent", {
             temperature: 0.4,
           };
           if (useTools) body.tools = openAITools();
+          if (this.statusDirty) {
+            try {
+              const st = useDesignOps().getState();
+              body.debugStatus = { nodes: st.nodes, edges: st.edges }; // no data rows
+            } catch {
+              /* no sink (serverless) — skip the attachment */
+            }
+            this.statusDirty = false;
+          }
 
           const res = await callProxy(body);
           if (res.status === "ok") {
@@ -352,6 +375,7 @@ export const useAgent = defineStore("agent", {
               }
               const toolCtx: ToolContext = { actor: "agent", writeAllowed: ctxWriteAllowed() };
               const outcome = await executeTool(name, args, toolCtx);
+              if (outcome.ok && WRITE_TOOLS.has(name)) this.statusDirty = true;
               const label =
                 prompt.texts.traceLabels[name] ??
                 prompt.texts.traceLabels[name.replace(/^(add|configure|connect|remove)/, (m0: string) => m0.toLowerCase())] ??

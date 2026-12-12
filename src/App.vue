@@ -212,7 +212,10 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   min-width: 0;
+  /* fix height 
   min-height: 100vh;
+  */
+  height: 100vh;
 }
 
 .page-host {

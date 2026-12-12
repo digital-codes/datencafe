@@ -53,3 +53,8 @@ tools/ws/python/potd.txt
 public/php/config.php
 public/php/config.ini
 public/php/*.log
+
+# test vectors and similar
+tools/meta.jsonl
+tools/vectors.bin
+
