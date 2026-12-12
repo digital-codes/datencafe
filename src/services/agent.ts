@@ -740,8 +740,17 @@ export const useAgent = defineStore("agent", {
       }
     },
 
-    tryParseEnvelope(content: string): { reply?: string; cards?: DatasetCard[]; plan?: PlanStep[] } | null {
+    // markdown fences around JSON ("```json {…} ```") are common model
+    // output — unwrap before envelope parsing (live test: the plan card
+    // arrived fenced and never rendered)
+    stripJsonFence(content: string): string {
       const s = content.trim();
+      const m = s.match(/^```[a-zA-Z]*\s*([\s\S]*?)\s*```$/);
+      return m ? m[1].trim() : s;
+    },
+
+    tryParseEnvelope(content: string): { reply?: string; cards?: DatasetCard[]; plan?: PlanStep[] } | null {
+      const s = this.stripJsonFence(content);
       if (!s.startsWith("{")) return null;
       try {
         const d = JSON.parse(s);
@@ -815,7 +824,7 @@ export const useAgent = defineStore("agent", {
             }
             if (parsed) return null;
             try {
-              const d = JSON.parse(content.trim());
+              const d = JSON.parse(this.stripJsonFence(content));
               return d?.action && typeof d.action.tool === "string" ? d.action : null;
             } catch {
               return null;

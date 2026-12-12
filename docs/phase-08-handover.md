@@ -184,7 +184,25 @@ hand-over now live here on `main`.
      pendingPlan, gated to actual cards), and a second-write refusal
      teaches the model ONCE per run (hidden planReminder) to present the
      remaining steps as that card. Regression test: markdown-only plan +
-     "ok" stays locked; card + chip click unlocks. NOTE: reload wipes
+     "ok" stays locked; card + chip click unlocks.
+     FENCED envelopes handled (owner live test: the model wrapped the plan
+     card in a Markdown fence): stripJsonFence unwraps fences in
+     tryParseEnvelope AND the jsonFallback action path, so fenced plan
+     cards render and fenced actions execute.
+20. SESSION-REPLAY TEST (owner demand 'you test and I verify'):
+    tests/agentSession.test.ts replays a realistic conversation against the
+    REAL run loop and asserts the visible outcomes only: greeting before
+    the first query, catalog anchor on the wire, fenced plan card pending,
+    typed text without the chip unlocks nothing, chip click runs the
+    build (salvo cap enforced), HTTP-200 backend-failure wrapper -> busy
+    note with junk kept out of history, identical-read spam -> honest
+    stop, never a budget chat message. Future incidents become a replay
+    step here instead of a live test.
+     FENCED envelopes handled (owner live test: the model wrapped the plan
+     card in a ```json fence): stripJsonFence unwraps markdown fences in
+     tryParseEnvelope AND the jsonFallback action path, so fenced plan
+     cards render and fenced actions execute. Pinned in
+     tests/agentLoop.test.ts. NOTE: reload wipes
      canvas/journal (session-scoped
      by design) — anything visible after a reload was built inside the
      current session; there is no cross-session persistence.

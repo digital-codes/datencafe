@@ -310,3 +310,48 @@ describe("plan approval (chip or typed ok)", () => {
     expect(String(toolMsgs.at(-1)?.content)).toContain('"ok":true');
   });
 });
+
+describe("fenced JSON envelopes (```json wrapper)", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+  });
+
+  it("a FENCED plan card is parsed (pendingPlan set)", async () => {
+    const { useDesignOps } = await import("@/services/designOps");
+    useDesignOps().register({
+      addNode: async () => null, configureNode: async () => false,
+      connectNode: async () => null, removeNode: async () => false,
+      removeEdge: async () => false,
+      getState: () => ({ nodes: [], edges: [], journal: [] }),
+      getPreview: () => [], getCatalog: () => ({ classnames: [] }), getPorts: () => [],
+    } as any);
+    const { UserStore } = await import("@/services/UserStore");
+    const us = UserStore();
+    vi.spyOn(us as any, "jwtVerify").mockResolvedValue(true);
+    us.$patch({ token: "t", key: "k" } as any);
+
+    const { useAgent } = await import("@/services/agent");
+    const agent = useAgent();
+    vi.stubGlobal("fetch", vi.fn(async () => ({
+      ok: true, status: 200,
+      json: async () => ({
+        status: "ok", model: "m", provider: "p",
+        message: {
+          role: "assistant",
+          content: [
+            "```json",
+            JSON.stringify({ reply: "Plan bereit", plan: [
+              { n: 1, action: "addNode", detail: "loadcsv" },
+            ]}),
+            "```",
+          ].join("\n"),
+          tool_calls: null,
+        },
+      }),
+    })));
+    await agent.send("weiter", "de");
+    expect(agent.pendingPlan).toBe(true);
+    // the fenced strips leave no fence text in the chat
+    expect(agent.messages.map((m) => String(m.content)).join(" ")).not.toContain("```");
+  });
+});
