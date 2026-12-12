@@ -46,6 +46,7 @@ export interface UserInfo {
   flowrdy?: boolean // flow has been loaded
   flowIds?: string[] // flow ids,
   appId?:string
+  agentTasks?: string[] // the user's agent queries of THIS session/story
 }
 
 const clr = {
@@ -69,6 +70,7 @@ const clr = {
   storyLoading: false,
   flowrdy: false,
   flowIds: [] as string[],
+  agentTasks: [] as string[],
 };
 
 export const UserStore = defineStore({
@@ -90,9 +92,24 @@ export const UserStore = defineStore({
       this.flowIds = clr1.flowIds;
       this.appId = self.crypto.randomUUID();
       this.storyLoading = clr1.storyLoading;
+      this.agentTasks = []; // session-shaped: no agent tasks without a live session
       this.clearStory()
       //self.crypto.randomUUID().then(value => this.appId = value);
 
+    },
+    // story (agent assistance): the user queries of the session go into the
+    // story as agentTasks (list); reset on app load / project erase / login
+    addAgentTask(q = "") {
+      const s = String(q ?? "").trim();
+      if (s === "") return;
+      if (!Array.isArray(this.agentTasks)) this.agentTasks = [];
+      this.agentTasks.push(s.slice(0, 500)); // query bound: stories stay small
+      if (this.agentTasks.length > 50) {
+        this.agentTasks.splice(0, this.agentTasks.length - 50);
+      }
+    },
+    resetAgentTasks() {
+      this.agentTasks = [];
     },
     clearStory() {
       console.log("clear story");
@@ -126,6 +143,7 @@ export const UserStore = defineStore({
         const loc = window.location.hostname
         await localStorage.setItem(PreFixes.LSLOCPREFIX,loc)
         console.log("LS set")
+        this.resetAgentTasks(); // new login boundary: fresh story tasks
       }
     },
     setLang(lang = clr.lang) {
@@ -312,7 +330,11 @@ export const UserStore = defineStore({
         tags: state.tags,
         category: state.category,
         text: state.text,
+        agentTasks: state.agentTasks ?? [],
       };
+    },
+    getAgentTasks: (state) => () => {
+      return state.agentTasks ?? [];
     },
     exists: (state) => () => {
       return state.token !== "";

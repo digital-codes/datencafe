@@ -150,6 +150,14 @@ hand-over now live here on `main`.
     after app load/login without a getCatalog round-trip and without the
     inventory-dump answer; getCatalog stays available for fresh reads.
     Pinned in tests/agentLoop.test.ts (174 suite).
+15. STORY (agentTasks): every user query lands in the data story as
+    agentTasks (session list, 50-entry cap, 500 chars/query) — printed in
+    the story html (pdf) as "Agent tasks"; carried in exported design
+    documents via story.agentTasks; RESET on app load (empty session),
+    project erase (clearFlow) / design import (new project context) and
+    on every successful login (the logout clear() covers logout). The
+    tasks are never localStorage-persisted on their own (session-shaped,
+    stories outlive them via the exported document).
 
 ## Suggested next session order
 

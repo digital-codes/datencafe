@@ -491,6 +491,18 @@ const htmlDocs = async () => {
     htm += "</ul>\n";
     htm += "</p style='" + html.style.p + "'>" + story.text + "</>\n";
 
+    // story (agent assistance): the queries that led to this pipeline
+    const agentTasks: string[] = story.agentTasks ?? [];
+    if (agentTasks.length > 0) {
+      htm += "<h2 style='" + html.style.h2 + "'>Agent tasks</h2>\n";
+      htm += "<ul style='" + html.style.ul + "'>\n";
+      for (let t = 0; t < agentTasks.length; t++) {
+        htm +=
+          "<li style='" + html.style.li + "'>" + (t + 1) + ". " + agentTasks[t] + "</li>\n";
+      }
+      htm += "</ul>\n";
+    }
+
     // add meta rsources
     htm += "<h2 style='" + html.style.h2 + "'>Resouce Information</h2>\n";
     htm += "<ul style='" + html.style.ul + "'>\n";
@@ -1322,6 +1334,8 @@ async function initFlow(design: any) {
   await userStore.setCategory(story.category);
   await userStore.setTags(story.tags);
   await userStore.setText(story.text);
+  userStore.resetAgentTasks(); // project switch: the story tasks reset (the imported file keeps its own list)
+
   // set flow (0.8 dataPipes-native graph shape, see designDoc; stored
   // visuals are applied, the per-node loop below re-styles known classes
   // from the class defs)
@@ -1502,6 +1516,7 @@ async function initFlow(design: any) {
 
 async function clearFlow(resetJournal: boolean = true) {
   console.log("Clear flow");
+  userStore.resetAgentTasks(); // project erased: the story tasks reset
   // silent canvas reset (no per-edge events; messaging is cleared below)
   pipeline.value?.clear();
   portState.value = {};

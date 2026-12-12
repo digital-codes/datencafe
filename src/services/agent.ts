@@ -410,6 +410,13 @@ export const useAgent = defineStore("agent", {
       if (this.running) return;
       const prompt = agentPrompts(locale);
       this.push({ role: "user", content: userText });
+      try {
+        // story (agentTasks): every user query lands in the session story
+        const { UserStore } = await import("@/services/UserStore");
+        UserStore().addAgentTask(userText);
+      } catch {
+        /* store unavailable (persistence out of scope) */
+      }
       this.running = true;
       this.lastError = "";
 
