@@ -1,0 +1,89 @@
+# visualization Specification
+
+## Purpose
+
+Defines how datencafe visualises data — chart, table and map nodes and their
+image export — so that learners can turn data flows into readable plots, maps
+and tables and take the result away as an image.
+
+## Requirements
+
+### Requirement: Chart rendering with ECharts
+Plot nodes SHALL render using Apache ECharts, replacing Plotly, and SHALL
+support at least line, bar, scatter and histogram charts driven by the node's
+input DataFrame.
+
+#### Scenario: Render a plot
+- **WHEN** a plot node receives a DataFrame and a column mapping
+- **THEN** the corresponding ECharts chart is drawn in the node's display area
+
+#### Scenario: Update on data change
+- **WHEN** the input DataFrame changes
+- **THEN** the chart updates to reflect the new data without a full page reload
+
+#### Scenario: Legacy renderer removed
+- **WHEN** the runtime dependency manifest is reviewed
+- **THEN** `plotly.js-dist-min` is absent and ECharts is used instead
+
+### Requirement: Canvas renderer
+Charts SHALL be rendered using the ECharts canvas renderer so that raster image
+export is possible in all supported browsers, including mobile WebViews.
+
+#### Scenario: Canvas backend
+- **WHEN** a chart is initialised
+- **THEN** it uses the canvas renderer (not SVG)
+
+### Requirement: Chart image export
+The application SHALL allow exporting a chart as a raster image, produced from
+the ECharts canvas renderer, without requiring a server.
+
+#### Scenario: Export chart as PNG
+- **WHEN** the user requests an image of a chart
+- **THEN** a PNG of the current chart is produced client-side and offered for download
+
+#### Scenario: Export after update
+- **WHEN** the underlying data has changed since the last render
+- **THEN** the exported image reflects the current (re-rendered) chart
+
+### Requirement: Table view of data
+The application SHALL provide a tabular view of a node's data in addition to the
+chart view.
+
+#### Scenario: Show table
+- **WHEN** the user opens the table view of a node with data
+- **THEN** the rows and columns of that node's DataFrame are shown
+
+#### Scenario: Empty node
+- **WHEN** the node has produced no data yet
+- **THEN** the view shows an empty state rather than an error
+
+### Requirement: Map rendering with a mapping library
+The map node SHALL render with a mapping library (Leaflet) using raster tile
+layers, instead of ECharts, which cannot render raster-tile basemaps. GeoJSON
+points, lines and polygons from the node's input SHALL be drawn over the base map.
+
+#### Scenario: Render GeoJSON
+- **WHEN** a map node receives a GeoJSON FeatureCollection
+- **THEN** its points, lines and polygons are drawn on a raster-tile base map
+
+#### Scenario: Tile source
+- **WHEN** the map initialises
+- **THEN** it uses a configurable raster tile source (public tiles, or the tile proxy when logged in)
+
+#### Scenario: Map image export
+- **WHEN** the user exports a map as an image
+- **THEN** a composited raster image of the map (base tiles + overlay) is produced client-side
+
+### Requirement: Configurable chart templates
+Chart, table and map tiles SHALL be driven by a declarative configuration
+(per-tile config plus translation text), so that a new visualisation can be
+added by configuration rather than new bespoke code, following the
+`klimaDashboard` template pattern, and SHALL follow the app theme.
+
+#### Scenario: Add a tile by configuration
+- **WHEN** a new chart or map tile is added
+- **THEN** it is defined by a config file and its translations, without new chart-rendering code
+
+#### Scenario: Themed visualisation
+- **WHEN** the app theme switches between light and dark
+- **THEN** the tiles adopt the matching chart theme

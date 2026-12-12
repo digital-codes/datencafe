@@ -1,0 +1,49 @@
+schema: spec-driven
+
+context: |
+  datencafe is an educational web tool for teaching fundamental data science
+  with open data: users build visual data pipelines (load -> clean -> transform
+  -> visualise) by wiring nodes on a canvas. It is a teaching aid first;
+  performance is not a primary goal, flexibility and clarity are.
+
+  Current state (after modernization phase 01 was applied on the datencafe
+  fork; see docs/phase-01-notes.md for outcomes and hand-over recommendations):
+  - Vue 3 + TypeScript SPA built with Vite 8 and Vuestic UI 1.10, packaged for
+    mobile with Capacitor 8 (appId digital.codes.datencafe); vue-router, i18n
+    (de/en) and vitest with a strict TypeScript 5.9 setup. The former Ionic 6
+    + Vue CLI + Capacitor 4 stack is gone.
+  - Excel import runs on the in-house xlsxreader (vendored tarball); a SheetJS
+    tarball remains only as danfojs's transitive dependency.
+  - Pipeline canvas built with cytoscape.js + cytoscape-edgehandles.
+  - Data operations use the danfojs browser build (imported from source) and
+    TensorFlow.js for ML.
+  - Cross-origin dataset loading has two mechanisms: (a) a same-origin PHP
+    proxy (corsProxy*/tileProxy) guarded by a JWT login, and (b) a manual
+    download-then-upload bridge driven by an eventBus "IFRAME" signal whose
+    upload side is a stub.
+  - The whole design (flow graph + node configs + store data + story metadata)
+    is exported as one JSON file and re-imported.
+
+  Companion repositories (same GitHub account, digital-codes), meant to replace
+  the heavy third-party libraries:
+  - dflib          simple TypeScript DataFrame (no runtime deps)
+  - dfConverters   DataFrame <-> tf.Tensor / image conversions
+  - xlsxReader     dependency-light .xlsx parser (jszip only)
+  - dataPipes      dependency-free canvas graph/drawing library
+  - simpleDraw     reference app for dataPipes
+  - mpyctlapp      reference app for the target stack (Vite + Vuestic UI +
+                   Capacitor 8)
+
+  Constraints:
+  - Keep the tool usable as a static site with no server (offline/manual file
+    transfer) AND with the optional login+proxy path when a server is present.
+  - Minimise and pin third-party dependencies; prefer the companion libraries.
+  - Documents in German; code and technical specs in English.
+
+rules:
+  proposal:
+    - State explicitly what is out of scope.
+  design:
+    - Record the migration order and which third-party dependencies are removed.
+  tasks:
+    - Every task must name the repository or path it touches.

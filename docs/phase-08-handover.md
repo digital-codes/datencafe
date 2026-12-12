@@ -1,0 +1,74 @@
+# Hand-over: agent assistant (phase 08) — next session
+
+Written 2026-12-12 after the live-test hardening round. All work is
+committed on the datencafe fork (`main` @ `fc5fcfd`) and mirrored to
+`~/repos/remotes/*.git`. Updated 2026-12-12 after repo consolidation:
+all six repos (this workspace incl., datencafe, dfLib, dfConverters,
+dataPipes, xlsxReader) work on `main`; GitHub `origin` fully pushed —
+datencafe `main` @ `fc5fcfd` (clean ff from `770c01e`) plus phase
+branches `split-01-shell-and-mobile`, `split-02-data-engine` (dfLib,
+dfConverters), `split-04-graph-editor` (dataPipes), all at tips
+identical to `main`. The OpenSpec root and planning docs moved 2026-12-12
+from the separate planning workspace (`~/projects/datencafe-upgrade`,
+retained as a frozen local archive) into this repo — planning and
+hand-over now live here on `main`.
+
+## State of the change
+
+- `split-08-agent-assistant`: proposal/spec/design/tasks complete and
+  applied (15/15), plus five live-test hardening rounds beyond the task
+  list (all committed as split-08 fix commits).
+- Full suite: **156 tests / 20 files green**, vue-tsc clean, bundle
+  1472 kB WorkFlow + 4.7 kB AgentPane (lazy). Real-API suite exists:
+  `tests/realProvider.test.ts` (env `AGENT_API_BASE`, `AGENT_TEST_MODEL`,
+  `AGENT_API_TEST_FORCE=1`).
+- Deployed test env (other machine): php on :9000 serving `dist/` + php —
+  the client goes same-origin when the browser URL host is NOT
+  `localhost`; `DEVPROXY:9000` is only the vite-dev localhost fallback.
+
+## What works (verified live)
+
+- Chat loop: native tool_calls (nemotron), tagged tool calls
+  (`<toolcall>`), fenced/bare JSON, prose-chatter JSON — extracted and
+  executed; unusable calls → 2 repair rounds → honest `modelNoise` stop
+  (budget message only for real step caps).
+- Tool-refusal retry: HTTP-400-tool-refusing models (granite4.2, llama.cpp
+  without templates) automatically continue without tools.
+- Journal + undo-by-step incl. manual edits; budget trimming instead of
+  budget stop (the stale-history wedge is fixed).
+- Auth: `accessLib.php` (basedir.txt + access.ini + users.csv
+  name/bcrypt/role/minutes; config.php fallback); FORCECHECK verified.
+- `[DEBUG]` file logging: requests/responses/queries + client
+  `debugStatus` (nodes/edges/configs, no data) — file must live outside
+  the web root (enforced).
+- Vector search: keyword path live; semantic path verified against real
+  Ollama BGE-M3 (/v1/embeddings) + flat backend (ka-tp sample).
+
+## Known limits / open items for the next session
+
+1. **Small-model quality is the bottleneck** (no good results with
+   nemotron-mini/granite-4b on CPU): tool-capable models (Mistral Small,
+   bigger granite/qwen with tool templates) or the hosted IONOS endpoint
+   are the practical path; the client-side repair/extraction layers are
+   finished but cannot compensate for model ability.
+2. **Cross-port deployments** (app on :80, php on :9000) need a
+   configurable client proxy base — small follow-up change, not specced.
+3. Plan-card UX and the two review-mode refinements (`UserStore.expert`
+   per-step review) are implemented but not yet exercised live — first
+   thing to test with a tool-capable model.
+4. One intermittent timing flake in the full parallel test suite (green on
+   rerun) predates phase 08 — worth isolating before phase 09.
+5. Security debt (tfjs-node chain) intentionally parked in `split-06`.
+6. RESOLVED 2026-12-12: `origin` push complete — datencafe `main` (clean
+   ff) and the phase branches of all companion libs are on GitHub, all
+   identical to local `main`; mirrors in sync.
+
+## Suggested next session order
+
+1. Live test with a tool-capable model: staged flow (search → scope →
+   plan → approve → build → review) plus journal undo of the build.
+2. Rebuild the full ka-tp vector index (`tools/agentIndex.py`, ~30–60 min
+   on CPU) and test semantic `search_datasets` end-to-end in the pane.
+3. Decide on the cross-port proxy base follow-up; then `split-06`
+   (design/tasks still pending) or `split-01` residue (15/16) cleanup and
+   archive reviews.
