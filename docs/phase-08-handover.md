@@ -144,12 +144,19 @@ hand-over now live here on `main`.
      index.html serves old hashed chunks. dist/.htaccess (synced to
      public/) now sets Cache-Control no-cache for index.html; hard-refresh
      once after redeploying.
-14. CATALOG PRE-WARM (owner request): the bounded node digest rides the
-    SYSTEM content of every request (texts.catalogAnchor + system rule
-    "no inventory narration") — the FIRST query is plannable immediately
-    after app load/login without a getCatalog round-trip and without the
-    inventory-dump answer; getCatalog stays available for fresh reads.
-    Pinned in tests/agentLoop.test.ts (174 suite).
+ 14. CATALOG PRE-WARM (owner request): the bounded node digest rides the
+     SYSTEM content of every request (texts.catalogAnchor + system rule
+     "no inventory narration") — the FIRST query is plannable immediately
+     after app load/login without a getCatalog round-trip and without the
+     inventory-dump answer; getCatalog stays available for fresh reads.
+     Pinned in tests/agentLoop.test.ts (174 suite).
+ 15. ROOT CAUSE of the missing node type (owner DOM dump): the request
+     targeted the node-ACTIONS popover (CtxPopover: Aktionen →
+     Einstellen/Verbinden/Löschen) — the head line had only landed in the
+     three Cfg* popovers. CtxPopover now carries the same head
+     ("label (classname) · Gruppe"; the edge menu shows "Kante (<id>)").
+     Temp diagnostics removed. Pinned in tests/popoverHead.test.ts
+     (183 suite).
 15. STORY (agentTasks): every user query lands in the data story as
     agentTasks (session list, 50-entry cap, 500 chars/query) — printed in
     the story html (pdf) as "Agent tasks"; carried in exported design
