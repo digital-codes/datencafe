@@ -40,7 +40,10 @@ if (!is_file(__DIR__ . '/config.php')) {
     http_response_code(500);
     exit('Proxy not configured: copy config.php.example to config.php');
 }
-$CONFIG = require __DIR__ . '/config.php';
+require_once __DIR__ . '/accessLib.php';
+$__FILES = accessFiles();
+$CONFIG['jti_claim'] = $__FILES['jti'];
+$CONFIG['public_pem'] = $__FILES['public'];
 
 // agent configuration (config.ini.example; fail safe: 500)
 if (!is_file(__DIR__ . '/config.ini')) {
@@ -314,9 +317,19 @@ if ($useLocal) {
     }
 }
 agentLog("user=$user role=$role provider=$provider model=" . $cfg['model'] . ' messages=' . count($messages));
+if (isset($data['debugStatus'])) {
+    // design status BEFORE the call (nodes/edges/configs — no data rows)
+    debugLog("status user=$user design=" . json_encode($data['debugStatus']));
+}
+debugLog("request user=$user provider=$provider model=" . $cfg['model'] . ' messages=' . json_encode($messages));
 $response = remoteQuery($cfg, $body, $timeoutSec);
 if ($useLocal) {
     releaseLock('agent');
+}
+if ($response['status'] === 'ok') {
+    debugLog("response model=" . $cfg['model'] . ' message=' . json_encode($response['message']));
+} else {
+    debugLog("response FAILED: " . ($response['error'] ?? '') . ' ' . substr((string) ($response['detail'] ?? ''), 0, 400));
 }
 
 if ($response['status'] !== 'ok') {

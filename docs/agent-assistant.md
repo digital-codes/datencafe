@@ -23,6 +23,43 @@ digital-codes/ragExample/search (vector service).
 | pane | `src/components/agent/AgentPane.vue` (slot: `src/views/WorkPage.vue`) |
 | designed datasets template | `public/assets/datasets.template.json` |
 
+## Auth: access.ini, basedir, users.csv (rag_demo model)
+
+All `/php` endpoints resolve auth through `accessLib.php`:
+
+1. `basedir.txt` next to the php files (one line) points at the deployment
+   working dir **outside the web root** (default `/var/www/files/`);
+2. `access.ini` in that basedir: `JTI` (token id secret) and
+   `FORCECHECK=1` (forbids the localhost `./`-dev file fallback and the
+   automatic LOCALHOST demo login);
+3. `users.csv` in the basedir: `name,<bcrypt>[,role[,tokenMinutes]]` —
+   role drives the tier (`user` vs `dummy`/`any`), the optional column 4
+   caps the token lifetime (default 240 min, max 1440);
+4. `public.pem`/`private.pem` in the basedir;
+5. existing deployments keep working: `config.php` values are used when
+   the access.ini/basedir files are absent.
+
+Committed template: `public/php/access.ini.example` (runtime access.ini is
+git-ignored; keep it in the basedir).
+
+## Debug file logging
+
+`config.ini` gains a `[DEBUG]` section — off by default:
+
+```ini
+[DEBUG]
+debug = true
+logfile = /var/log/datencafe/agent.log   ; must be OUTSIDE the web root
+```
+
+When enabled, `agentChat.php` and `agentSearch.php` append to `logfile`:
+every request (user, provider, model, full `messages` array), every
+upstream response (or failure), portal queries with result titles — and
+for every request after a **design change**, the `debugStatus` the client
+attaches: nodes (id/classname/options), edges, journal tail — **no data
+rows**. The browser sends that field automatically when the design changed
+since the last chat request; in-web-root log paths are refused.
+
 ## Proxy configuration
 
 `public/php/config.ini.example` → copy to `public/php/config.ini`

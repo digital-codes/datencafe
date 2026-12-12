@@ -1,0 +1,15 @@
+; AGENT auth and debug configuration (phase 08 hand-over round) —
+; rag_demo-style: basedir.txt + access.ini + users.csv. Copy access.ini into
+; the basedir (see basedir.txt next to the php endpoints; default
+; /var/www/files/) and fill in real values — this example is committed, the
+; runtime file must never be served or committed.
+
+; JTI secret shared by token issuing and validation (like config.php's
+; jti_claim — either file provides it; access.ini wins).
+JTI="CHANGE-ME-deployment-secret"
+
+; FORCECHECK=1 forbids the localhost ./-file fallback (dev convenience):
+; localhost callers are forced to the basedir files, and the automatic
+; LOCALHOST demo login in corsProxyLogin.php is refused.
+; Uncomment on production deployments.
+; FORCECHECK=1

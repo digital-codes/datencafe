@@ -34,7 +34,10 @@ if (!is_file(__DIR__ . '/config.php')) {
     http_response_code(500);
     exit('Proxy not configured: copy config.php.example to config.php');
 }
-$CONFIG = require __DIR__ . '/config.php';
+require_once __DIR__ . '/accessLib.php';
+$__FILES = accessFiles();
+$CONFIG['jti_claim'] = $__FILES['jti'];
+$CONFIG['public_pem'] = $__FILES['public'];
 
 if (!is_file(__DIR__ . '/config.ini')) {
     http_response_code(500);
@@ -95,6 +98,7 @@ if (!$authHeader) {
     exit('Unauthorized');
 }
 authCheck(str_replace('Bearer ', '', $authHeader));
+require_once __DIR__ . '/accessLib.php';
 
 $data = json_decode(file_get_contents('php://input'), true);
 $query = (string) ($data['query'] ?? '');
@@ -103,6 +107,7 @@ if ($query === '') {
     http_response_code(400);
     exit(json_encode(['status' => 'error', 'error' => 'missing query']));
 }
+debugLog("search user=" . (isset($data['portal']) ? $data['portal'] : '') . " query=" . $query);
 
 // ---- 1. embed the query (BGE-M3)
 function embedQuery(string $url, string $model, string $key, string $query, int $timeout): array
@@ -205,6 +210,7 @@ if ($backend === 'pg') {
 }
 
 // ---- 3. bounded answer (card-shaped for the chat pane)
+debugLog("search backend=$backend results=" . count($results) . " titles=" . json_encode(array_slice(array_map(fn($r) => $r['title'] ?? '', $results), 0, 3)));
 $results = array_slice($results, 0, $rows);
 foreach ($results as &$r) {
     $r["notes"] = function_exists("mb_substr") ? mb_substr((string) ($r["notes"] ?? ""), 0, 200) : substr((string) ($r["notes"] ?? ""), 0, 200);

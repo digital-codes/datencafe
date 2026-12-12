@@ -28,21 +28,19 @@ use Lcobucci\JWT\Validation\Constraint\SignedWith;
 require 'vendor/autoload.php';
 
 
-// deployment configuration (see config.php.example; fail safe: 500)
-if (!is_file(__DIR__ . '/config.php')) {
+// deployment configuration: accessLib (access.ini/basedir, config.php as
+// fallback); fail safe: 500
+require_once __DIR__ . '/accessLib.php';
+$__FILES = accessFiles();
+if ($__FILES['jti'] === '' || !is_file($__FILES['public'])) {
     http_response_code(500);
-    exit('Proxy not configured: copy config.php.example to config.php');
+    exit('Proxy not configured: provide access.ini (basedir) or config.php');
 }
-$CONFIG = require __DIR__ . '/config.php';
 require __DIR__ . '/proxyGuard.php';
 
 // Define the jti claim for JWT
-$jti_claim = $CONFIG['jti_claim'];
-
-$public_file = $CONFIG['public_pem'];
-if (($_SERVER === null) || ($_SERVER['SERVER_NAME'] === 'localhost') || ($_SERVER['REMOTE_ADDR'] === '127.0.0.1')) {
-    $public_file = "./public.pem";
-}
+$jti_claim = $__FILES['jti'];
+$public_file = $__FILES['public'];
 $publicKey = file_get_contents($public_file);
 
 function parseToken($token)

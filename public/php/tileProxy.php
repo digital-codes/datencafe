@@ -28,13 +28,11 @@ use Lcobucci\JWT\Validation\Constraint\SignedWith;
 require 'vendor/autoload.php';
 
 
-$CONFIG = require __DIR__ . '/config.php';
+require_once __DIR__ . '/accessLib.php';
+$__FILES = accessFiles();
 // Define the jti claim for JWT
-$jti_claim = $CONFIG['jti_claim'];
-$public_file = $CONFIG['public_pem'];
-if (($_SERVER === null) || ($_SERVER['SERVER_NAME'] === 'localhost') || ($_SERVER['REMOTE_ADDR'] === '127.0.0.1')) {
-    $public_file = "./public.pem";
-}
+$jti_claim = $__FILES['jti'];
+$public_file = $__FILES['public'];
 $publicKey = file_get_contents($public_file);
 
 

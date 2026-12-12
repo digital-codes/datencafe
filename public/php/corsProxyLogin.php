@@ -30,19 +30,21 @@ require 'vendor/autoload.php';
 
 // upgrade to public key
 
-// cors proxy login — deployment configuration (fail safe: 500)
-if (!is_file(__DIR__ . '/config.php')) {
+// cors proxy login — auth resolution via accessLib.php (phase 08: rag_demo
+// style basedir.txt + access.ini + users.csv; config.php remains the
+// fallback for existing deployments). Fail safe: 500.
+require_once __DIR__ . '/accessLib.php';
+if (!is_file(accessFiles()['access']) && !is_file(__DIR__ . '/config.php')) {
     http_response_code(500);
-    exit('Proxy not configured: copy config.php.example to config.php');
+    exit('Proxy not configured: provide access.ini (basedir) or config.php');
 }
-$CONFIG = require __DIR__ . '/config.php';
-
-$csv_file = $CONFIG['users_csv'];
-$public_file = $CONFIG['public_pem'];
-$private_file = $CONFIG['private_pem'];
+$__FILES = accessFiles();
+$csv_file = $__FILES['csv'];
+$public_file = $__FILES['public'];
+$private_file = $__FILES['private'];
 
 // Define the jti claim for JWT
-$jti_claim = $CONFIG['jti_claim'];
+$jti_claim = $__FILES['jti'];
 
 
 function sanitizeUsername($username) {
@@ -122,7 +124,7 @@ function checkToken($token,$publicKey) {
 }
 
 // https://lcobucci-jwt.readthedocs.io/en/4.3.0/issuing-tokens/  
-function makeToken($username, $role = "user") {
+function makeToken($username, $role = "user", $durationMinutes = 240) {
   global $public_file, $private_file, $jti_claim;
 
   //echo("Files: " . $public_file . PHP_EOL);
@@ -150,7 +152,7 @@ function makeToken($username, $role = "user") {
       // Configures the time that the token can be used (nbf claim)
       ->canOnlyBeUsedAfter($now->modify('-1 hour'))  // client should use UTC but not guaranteed
       // Configures the expiration time of the token (exp claim)
-      ->expiresAt($now->modify('+4 hour'))
+      ->expiresAt($now->modify("+{$durationMinutes} minutes"))
       // Configures a new claim, called "uid"
       ->withClaim('uid', $username)
       // user tier (phase 05): "user" for real accounts, "dummy" for the
@@ -170,9 +172,14 @@ function login() {
     // check if we are running on localhost. forced login then
     //echo("Server:" . ($_SERVER === null)?"null":"x" . PHP_EOL);
     if (($_SERVER === null) || ($_SERVER['SERVER_NAME'] === 'localhost') || ($_SERVER['REMOTE_ADDR'] === '127.0.0.1')) {
-      $csv_file = "./users.csv";    
-      $public_file = "./public.pem";
-      $private_file = "./private.pem";
+      // forced demo session only when FORCECHECK is not set (accessLib)
+      if (!empty(accessIni()['FORCECHECK'])) {
+        http_response_code(401);
+        exit(json_encode(array("error" => "FORCECheck: localhost demo login disabled")));
+      }
+      $csv_file = accessFiles()['csv'];
+      $public_file = accessFiles()['public'];
+      $private_file = accessFiles()['private'];
       $token = makeToken("LOCALHOST", "dummy"); // forced localhost login is a demo session
 
       $publicKey = file_get_contents($public_file);
@@ -217,7 +224,11 @@ function login() {
         if ($data[0] === $username && password_verify($password, $data[1])) {
             // third column (optional) carries the user tier; default "user"
             $role = isset($data[2]) && $data[2] !== "" ? trim($data[2]) : "user";
-            $token = makeToken($username, $role);
+            $duration = 240; // default token life: 4 hours (phase 05 window)
+            if (isset($data[3]) && $data[3] !== '' && (int) $data[3] > 0) {
+              $duration = min((int) $data[3], 1440); // cap 24 hours
+            }
+            $token = makeToken($username, $role, $duration);
             $publicKey = file_get_contents($public_file);
             checkToken($token,$publicKey); // throws on error here 
             echo json_encode(array("token" => $token,"key" => $publicKey));
