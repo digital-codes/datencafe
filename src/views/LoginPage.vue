@@ -16,9 +16,9 @@
               <form @submit.prevent="submitForm">
                 <va-input
                   v-model="form.username"
-                  type="email"
+                  type="text"
                   class="field"
-                  :label="$t('login.email')"
+                  :label="$t('login.user')"
                 />
                 <va-input
                   v-model="form.password"
@@ -81,7 +81,7 @@ const submitForm = async () => {
   const requestOptions = {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(form.value)
+    body: JSON.stringify({ ...form.value, username: form.value.username.trim() })
   }
   const urls = ["/php/corsProxyLogin.php", DEVPROXY + "/php/corsProxyLogin.php"]
   for (let i = 0; i < urls.length; i++) {

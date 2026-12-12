@@ -96,7 +96,7 @@
   "login": {
     "titel": "Login",
     "register": "Registration by invitation only",
-    "email": "E-Mail",
+    "user": "User name",
     "pwd": "Password",
     "submit": "Submit",
     "good": "You are logged in",

@@ -96,7 +96,7 @@
   "login": {
     "titel": "Anmelden",
     "register": "Registrierung nur mit Einladung",
-    "email": "E-Mail",
+    "user": "Benutzername",
     "pwd": "Passwort",
     "submit": "Absenden",
     "good": "Sie sind angemeldet",
