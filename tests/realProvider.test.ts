@@ -8,7 +8,11 @@
 // therefore DETECTS capability instead of assuming it.
 //
 // Configuration via env (all optional):
-//   AGENT_API_BASE   default http://127.0.0.1:11434 (no /v1 suffix)
+//   AGENT_API_BASE   default http://127.0.0.1:11434 (no /v1 suffix);
+//                    hosted OpenAI-compatible roots like .../v1/openai are
+//                    used verbatim (paths appended without a second /v1)
+//   AGENT_API_KEY    optional bearer (hosted endpoints); value stays in the
+//                    environment, never in the repo
 //   AGENT_TEST_MODEL default: capability-probed pick from /v1/models
 //   AGENT_API_TEST_FORCE=1  run even when the probe cannot confirm models
 // The suite SKIPS itself when the endpoint is unreachable, so CI without a
@@ -56,17 +60,25 @@ let reachable = false;
 let model = "";
 let toolSupport = "unknown"; // native | text | unsupported | unknown
 
+const v1 = BASE.includes("/v1/") ? "" : "/v1"; // hosted roots may carry /v1 already
+const AUTH: Record<string, string> = process.env.AGENT_API_KEY
+  ? { Authorization: `Bearer ${process.env.AGENT_API_KEY}` }
+  : {};
+
 async function apiModels(): Promise<string[]> {
-  const r = await fetch(`${BASE}/v1/models`, { signal: AbortSignal.timeout(10000) });
+  const r = await fetch(`${BASE}${v1}/models`, {
+    signal: AbortSignal.timeout(10000),
+    headers: AUTH,
+  });
   if (!r.ok) return [];
   const d = await r.json();
   return (d?.data ?? []).map((m: any) => m.id);
 }
 
 async function chat(body: Record<string, unknown>, timeoutMs = 240000): Promise<any> {
-  const r = await fetch(`${BASE}/v1/chat/completions`, {
+  const r = await fetch(`${BASE}${v1}/chat/completions`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...AUTH },
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(timeoutMs),
   });

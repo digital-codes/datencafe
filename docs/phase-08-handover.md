@@ -263,3 +263,14 @@ hand-over now live here on `main`.
      nodes / 3 edges). Multi-round builds model the loop's salvo cap (3
      tool calls per turn). Variant tolerance: any valid implementation of
      the target counts (the test asserts the contract, not one transcript).
+ 24. TESTING-RECORDS protocol (owner rule, permanent): never claim testing
+     that did not run — every claim states the command, scope and result;
+     suites excluded from a run are named. Real-API records 2026-12-12:
+     local Ollama nemotron — intermittent (one HTTP 500 tool-call wrapper
+     failure mid-run, green on rerun); deepinfra Nemotron 3.5 Lightning —
+     tests/realProvider.test.ts 3/3 green in 8.2 s (toolSupport "text",
+     the extraction layers carried the round trip). Credentials live ONLY
+     in the git-ignored public/php/config.ini (runtime) and the test env
+     (AGENT_API_KEY) — never in the repo (owner rule). Test harness:
+     realProvider now supports AGENT_API_BASE roots with a hosted /v1
+     infix + AGENT_API_KEY bearer (no literals).

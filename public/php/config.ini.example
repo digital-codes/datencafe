@@ -21,7 +21,11 @@ timeout = 300
 
 [REMOTE]
 ; default OpenAI-compatible endpoint for fully authenticated users,
-; e.g. a hosted Mistral endpoint
+; e.g. a hosted Mistral endpoint — or a hosted Nemotron (owner fallback
+; when the local model's tool performance lags; toolSupport "text" is
+; handled by the client extraction layers):
+; url = https://api.deepinfra.com/v1/openai/chat/completions
+; model = nvidia/NVIDIA-Nemotron-3.5-Lightning
 url = https://api.mistral.ai/v1/chat/completions
 model = mistral-small-latest
 key = CHANGE-ME
