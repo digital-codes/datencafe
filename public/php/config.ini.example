@@ -62,3 +62,12 @@ backend = flat
 ; dsn = pgsql:host=127.0.0.1;port=5432;dbname=datencafe
 dsn =
 flatUrl = http://127.0.0.1:9010/search
+
+[DEBUG]
+; file logging for agentChat.php/agentSearch.php (off by default): requests
+; (user, provider, model, messages), upstream responses/failures, search
+; queries with result titles, client debugStatus (nodes/edges/journal, no
+; data rows). logfile must be an absolute path OUTSIDE the web root —
+; in-web-root paths are refused; default is <basedir>/agent.log.
+debug = false
+; logfile = /var/log/datencafe/agent.log

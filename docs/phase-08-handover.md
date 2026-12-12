@@ -25,6 +25,14 @@ hand-over now live here on `main`.
 - Deployed test env (other machine): php on :9000 serving `dist/` + php —
   the client goes same-origin when the browser URL host is NOT
   `localhost`; `DEVPROXY:9000` is only the vite-dev localhost fallback.
+- Web bundle for deployment (note for future sessions, 2026-12-12): after
+  `npm run build`, zip from the **repo root** with the `dist/` prefix
+  preserved — `zip -rq datencafe-web-dist.zip dist` (1,010 files incl.
+  `dist/php/` + vendor + both `.htaccess`). Result: repo-root
+  `datencafe-web-dist.zip` (git-ignored, ~16 MB). Deploy = unzip onto the
+  php-served web root; runtime secrets (`config.ini`, `access.ini`,
+  `users.csv`, `*.pem`) stay out of it and are deny-listed by
+  `dist/php/.htaccess`.
 
 ## What works (verified live)
 
