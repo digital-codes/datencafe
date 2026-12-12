@@ -43,6 +43,7 @@ describe("agent recipes (skills layer)", () => {
     expect(list.map((r) => r.id)).toContain("filter-by-data-class");
     expect(list.map((r) => r.id)).toContain("random-demo-with-trend");
     expect(list.map((r) => r.id)).toContain("dataset-stats-table");
+    expect(list.map((r) => r.id)).toContain("geojson-wrapped-in-json");
   });
 
   it("get_recipe returns the full ordered steps; unknown ids self-correct", async () => {
@@ -74,6 +75,18 @@ describe("agent recipes (skills layer)", () => {
     // the pairing rule: datainfo always ships WITH its table output
     expect(stats.result!.steps.join(" ")).toContain("tableplot");
     expect(stats.result!.notes).toContain("SAME plan");
+
+    const geo = (await executeTool("get_recipe", { id: "geojson-wrapped-in-json" }, ctx)) as {
+      ok: boolean;
+      result?: { steps: string[]; notes: string };
+    };
+    expect(geo.ok).toBe(true);
+    // the routing rule: FeatureCollection -> loadgeo (loadjson refuses it),
+    // and the extension check is replaced by a content check
+    const marker = geo.result!.steps.map((s) => s.toLowerCase()).join(" ");
+    expect(marker).toContain('"type": "featurecollection"');
+    expect(marker).toContain("loadgeo");
+    expect(marker).toContain("pointmap");
 
     const bad = (await executeTool("get_recipe", { id: "nope" }, ctx)) as {
       ok: boolean;

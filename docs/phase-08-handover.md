@@ -113,6 +113,10 @@ hand-over now live here on `main`.
     Recipe #3 "dataset-stats-table": datainfo (Datenbeschreibung) is a
     pass-through — its describe-statistics output must always flow into a
     tableplot (added together in one plan); node info texts updated.
+    Recipe #4 "geojson-wrapped-in-json": karlsruhe-style portals wrap
+    GeoJSON FeatureCollections in .json files — peek_dataset first, route
+    FeatureCollections to loadgeo (loadjson refuses them), CRS 25832 ->
+    WGS84 handled, pointmap is the display; >1000 features are truncated.
 
 ## Suggested next session order
 

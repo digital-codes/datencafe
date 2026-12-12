@@ -44,6 +44,21 @@
         "Prüfe mit getPreview am tableplot-Knoten und melde die Spalten-Statistiken (oder warum sie für nicht-numerische Spalten NaN sind)."
       ],
       "notes": "Die Ausgabespalten von datainfo entsprechen den Eingabespalten; nicht-numerische Spalten erhalten NaN-Statistikzeilen. Die Tabelle immer im selben Plan miterzeugen — beide Knoten bilden eine Einheit."
+    },
+    {
+      "id": "geojson-wrapped-in-json",
+      "title": "Geo-Daten in .json-Dateien (FeatureCollection-Pruefung -> loadgeo)",
+      "summary": "Manche Portale (z. B. Transparenzportal Karlsruhe) verpacken GeoJSON-FeatureCollections in .json-Dateien. Wenn eine Karte/Geometrie wahrscheinlich ist, pruefe das JSON, bevor du den Loader waehlst.",
+      "goal": "Der richtige Loader fuer Geodaten: loadgeo fuer FeatureCollections (auch unter .json), damit die Kartendarstellung ueber pointmap mit korrekten Koordinaten funktioniert.",
+      "steps": [
+        "Hinweise auf Karte/Geometrie/Georeferenz (Karte, Stadtteil, Grenzen, shapes, pointmap-Absicht) sind das Signal, die Ressource VOR der Planung zu pruefen.",
+        "Rufe peek_dataset auf die Kandidaten-Ressource: wenn der Text \"type\": \"FeatureCollection\" oder \"features\" zeigt, ist die Datei eine GeoJSON-FeatureCollection - auch wenn die Endung .json ist.",
+        "Wenn es eine FeatureCollection ist: addNode 'loadgeo' (NIEMALS loadjson - der JSON-Loader lehnt FeatureCollections mit 'Use GeoJson loader' ab) und configureNode {url: <Ressource>, license: <Lizenz>, attribution: <Quelle>}.",
+        "loadgeo erledigt den Rest selbst: die Dateiendung ist egal, CRS EPSG:25832 wird nach WGS84 transformiert, mehr als 1000 Features werden abgeschnitten.",
+        "Verbinde die loadgeo-Ausgabe mit 'pointmap' fuer die Kartendarstellung; pruefe mit getState pointmap (Feld-Optionen erscheinen nach Anschluss).",
+        "Melde, welcher Loader gewaehlt wurde und die FeatureCollection-Fakten (Feature-Felder, CRS-Behandlung, max. 1000 Features)."
+      ],
+      "notes": "Die Dateiendung entscheidet nicht - der Inhalt. Eine FeatureCollection ueber loadcsv/loadjson ist eine Sackgasse (Alert/Verweigerung). Normales JSON geht wie gewohnt an loadjson."
     }
   ]
 }

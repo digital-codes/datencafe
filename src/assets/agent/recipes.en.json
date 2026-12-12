@@ -44,6 +44,21 @@
         "Verify with getPreview on the tableplot node and report the per-column stats (or why they are NaN for non-numeric columns)."
       ],
       "notes": "datainfo's output columns mirror the input columns; non-numeric columns get NaN statistic rows. Always add the table in the SAME plan — the two nodes form one unit."
+    },
+    {
+      "id": "geojson-wrapped-in-json",
+      "title": "Geo data in .json files (FeatureCollection check -> loadgeo)",
+      "summary": "Some portals (e.g. Transparenzportal Karlsruhe) wrap GeoJSON FeatureCollections in .json files. When a map/geometry need is likely, check the JSON before choosing the loader.",
+      "goal": "The correct loader is used for geo data: loadgeo for FeatureCollections (even under .json), so map display via pointmap works with correct coordinates.",
+      "steps": [
+        "Treat map/geometry/geo-reference hints (Karte, Stadtteil, Grenzen, shapes, pointmap intent) as a signal to check the resource BEFORE planning the loader.",
+        "Call peek_dataset on the candidate resource URL: if the sample text shows \"type\": \"FeatureCollection\" or \"features\" markers, the file is a GeoJSON FeatureCollection even if the extension is .json.",
+        "If it IS a FeatureCollection: addNode 'loadgeo' (NEVER loadjson - the JSON loader refuses FeatureCollections with 'Use GeoJson loader') and configureNode {url: <resource>, license: <license id>, attribution: <source>}.",
+        "loadgeo handles the details silently: file extension does not matter, CRS EPSG:25832 coordinates are transformed to WGS84, and more than 1000 features are truncated.",
+        "Connect the loadgeo output to 'pointmap' for the map display; check with getState pointmap (field options appear after connect).",
+        "Report which loader was chosen and the FeatureCollection facts (feature fields, CRS handling, count at most 1000)."
+      ],
+      "notes": "The extension is irrelevant - the content decides. A FeatureCollection routed to loadcsv/loadjson is a dead end (alert/refusal). Non-geo JSON goes to loadjson as usual."
     }
   ]
 }
