@@ -44,7 +44,14 @@ function makeSink(overrides: Partial<Record<string, any>> = {}) {
       ...overrides,
     }),
     getPreview: () => [{ id: "N1", columns: ["a", "b"], rows: [["1", "x"]] }],
-    getCatalog: () => ({ classnames: [{ id: "loadcsv", group: "source", display: false }] }),
+    getCatalog: () => ({
+      classnames: [
+        { id: "loadcsv", group: "source", display: false },
+        { id: "lineplot", group: "display", display: true },
+        { id: "tableplot", group: "display", display: true },
+        { id: "joindata", group: "processing", display: false },
+      ],
+    }),
     getPorts: (classname: string) => {
       const live = new JoinData("PORTS", {});
       return classname === "joindata" ? (live.ports as string[]) : ["A"];
@@ -108,8 +115,11 @@ describe("agent tools", () => {
   });
 
   it("rejects invalid actions against the real option/ports shapes", async () => {
-    // unknown node type
-    expect((await executeTool("addNode", { type: "wizard" }, ctxWrite)).ok).toBe(false);
+    // unknown node type: the error names valid ids (self-correction loop)
+    const rUnknown = await executeTool("addNode", { type: "linechart" }, ctxWrite);
+    expect(rUnknown.ok).toBe(false);
+    expect(rUnknown.error).toContain("valid ids:");
+    expect(rUnknown.error).toContain("lineplot"); // the model learns the fix
     // unknown option id (join options carry mode/month/sales)
     const bad1 = await executeTool(
       "configureNode",

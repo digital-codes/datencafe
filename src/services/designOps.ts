@@ -120,7 +120,12 @@ export const useDesignOps = defineStore("designOps", {
     async addNode(type: string, actor: JournalActor = "agent"): Promise<string> {
       const id = await this.require().addNode(type, actor);
       if (id === null) {
-        throw new Error(`unknown node type "${type}"`);
+        // self-correction loop: name the valid ids so the model can retry
+        const ids = this.require()
+          .getCatalog()
+          .classnames.map((c) => c.id)
+          .join(", ");
+        throw new Error(`unknown node type "${type}" — valid ids: ${ids}`);
       }
       return id;
     },
