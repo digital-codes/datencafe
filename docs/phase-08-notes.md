@@ -84,3 +84,29 @@ flow and journal-backed undo.
 - History is client-side only (reload clears); if persistence is wanted,
   add a journal/messages serialisation to the design document — protocol
   change requires spec work (out of phase 08 scope).
+
+## Installation provenance (git-package-sources change, 2026-12-12)
+
+Resolution table — package → tag → locked commit (all GitHub, semver
+ranged over tags; lockfile pins the same commits):
+
+| package | version | tag | locked commit |
+|---|---|---|---|
+| dflib | 0.2.0 | v0.2.0 | ddb49400423cfc938925ee7e1e0d2ce |
+| datapipes | 0.2.1 | v0.2.1 | 2ba6336ad4ccc176507f087a46d |
+| dfconverters | 0.2.3 | v0.2.3 | 97dd08ed33352bd37cbfbaa67b4d5 |
+| xlsxreader | 0.1.0 | v0.1.0 | 8fae2a4fbdb4a26a45bfaf5201ca |
+
+- npm 12 policy notes: project `.npmrc` carries `allow-git=root`; the
+  git dependencies' `prepare` builds are approved in `package.json`
+  `allowScripts` (pinned to repo commits — approve-scripts format). The
+  user-level `allow-scripts` entry POISONS npm's child git-clone
+  preparation installs (EALLOWSCRIPTS loop) — it had to go.
+- dfconverters fix upstream: devDependencies' `dflib: file:../dfLib`
+  broke git-clone installs (no sibling in the temp dir) — devDep now
+  resolves from the dflib tag; tag v0.2.3 re-pointed (no library code
+  change). Composer.lock digest at switch: 1d3795059b3cc291.
+- Web bundle: `npm run bundle` (build + fresh zip, php vendor excluded);
+  php smoke needs `composer install` in public/php first (mbstring
+  platform quirk on this machine: `--ignore-platform-req=ext-mbstring`)
+  — verified: fresh vendor + login round trip on the harness.

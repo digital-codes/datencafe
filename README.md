@@ -24,9 +24,9 @@ Visit the prototye to get more information on idea and current implementation st
 
 Framework is [Vue](https://vuejs.org/) version 3 built with [Vite](https://vite.dev/), UI kit is [Vuestic UI](https://ui.vuestic.dev/). The former Ionic 6 shell was replaced in the modernization phase 01 (Vite toolchain, Vuestic layout/theme, vue-router, vitest). Documents (text content) are in German, code and specs in English.
 
-The data engine runs on the in-house [dfLib](https://github.com/digital-codes/dflib) DataFrame (vendored tarballs under `vendor/`, pulled in during modernization phase 02; danfojs and TensorFlow.js are gone from the pipeline - tfjs survives only behind the dfConverters conversion boundary until the ML lab phase).
+The data engine runs on the in-house [dfLib](https://github.com/digital-codes/dflib) DataFrame (npm-installed from their GitHub repositories since the phase-08 round; danfojs and TensorFlow.js are gone from the pipeline - tfjs survives only behind the dfConverters conversion boundary until the ML lab phase).
 
-Flow editor is the in-house [dataPipes](https://github.com/digital-codes/dataPipes) canvas library (vendored tarball under `vendor/`, dependency-free), wrapped in `src/components/PipelineCanvas.vue` with the design-JSON flow compat shim in `src/services/pipelineGraph.ts` (modernization phase 04; cytoscape + cytoscape-edgehandles are fully removed). Nodes are drawn with type-specific shapes/colours and widget thumbnails, edges are created by long-press → "Verbinden" → drag to the target node, input ports keep single-occupancy, and the whole graph serialises deterministically for the design JSON.
+Flow editor is the in-house [dataPipes](https://github.com/digital-codes/dataPipes) canvas library (npm-installed from its GitHub repository, dependency-free), wrapped in `src/components/PipelineCanvas.vue` with the design-JSON flow compat shim in `src/services/pipelineGraph.ts` (modernization phase 04; cytoscape + cytoscape-edgehandles are fully removed). Nodes are drawn with type-specific shapes/colours and widget thumbnails, edges are created by long-press → "Verbinden" → drag to the target node, input ports keep single-occupancy, and the whole graph serialises deterministically for the design JSON.
 
 Visualizations run on [Apache ECharts](https://echarts.apache.org/en/index.html) (canvas renderer, modular `echarts/core` imports) behind the shared adapter `src/services/echarts.ts` — chart tiles are declarative configs (`src/assets/charts/*.json`) with i18n label keys and light/dark theme presets following the `--dc-*` theme tokens (modernization phase 03; Plotly/danfojs plotting was removed). Data table views are plain HTML.
 
@@ -36,7 +36,7 @@ Orange3 [widget symbols](https://orangedatamining.com/widget-catalog/) are used 
 
 **XLSX**
 
-Excel files are opened by the in-house [xlsxReader](https://github.com/digital-codes/xlsxReader) library (JSZip + browser XML only; consumed locally from `vendor/xlsxreader-0.1.0.tgz`). The SheetJS `xlsx` package is fully removed from the app and its dependency tree.
+Excel files are opened by the in-house [xlsxReader](https://github.com/digital-codes/xlsxReader) library (JSZip + browser XML only). The SheetJS `xlsx` package is fully removed from the app and its dependency tree.
 
 
 ### Data Processing 
@@ -162,6 +162,23 @@ to real MCP skills) in [docs/agent-skills.md](docs/agent-skills.md).
  3. Run dev server (hot module replacement)
  > npm run dev
  4. Open Browser at http://localhost:5173/ 
+
+### Dependency provenance
+
+The companion libraries (dfLib, dataPipes, dfConverters, xlsxReader) are
+npm-installed **from their GitHub repositories** with semver ranges over
+pushed version tags (`github:digital-codes/<repo>#semver:~0.x`) — no
+`file:` sources, no vendor tarballs; the lockfile pins the resolved
+commits. Upgrades = merge the library release, bump the range. Note
+npm 12+: git sources need `allow-git=root` (project `.npmrc`) and the
+approved `prepare` builds are listed under `allowScripts` in
+`package.json` (pinned to the repo commits). dfconverters declares
+dflib as a peer dependency (`>=0.2.0`) — satisfied by datencafe's own
+pin. Fallback if a tag cannot exist: pin the exact commit sha.
+Server-side PHP dependencies are composer-managed: `public/php/vendor`
+is never in git or the web bundle — deployments run `composer install`
+(against the committed lock) before smoke-testing, and the bundle step
+is `npm run bundle` (builds + zips, excluding `dist/php/vendor`).
 
 ### Quality gates
 

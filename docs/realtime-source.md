@@ -46,7 +46,10 @@ Backend actions to seed login (deployment checklist):
 4. `access.ini` in the basedir: a `JTI` token id (public — it is embedded
    in the JWT payload; the private key is the secret) and
    `FORCECHECK=1` on production deployments.
-5. `composer install` in `public/php/` (lcobucci/jwt).
+5. `composer install` in `public/php/` (lcobucci/jwt) — **precondition
+   before any php smoke test**: `vendor/` is git-ignored AND excluded
+   from the web bundle; a deployment recreates it from the committed
+   `composer.lock`.
 6. Smoke: POST login → decode the JWT middle segment → `uid`/`role` as
    expected; wrong password → 401. (Verified locally in phase 05: matrix
    dummy/user/401/forced-localhost — see phase notes.)
@@ -66,7 +69,8 @@ Caveats:
 ## Proxy deployment (`public/php/`)
 
 1. `composer install` inside `public/php/` (lcobucci/jwt under `vendor/`,
-   git-ignored).
+   git-ignored, recreated from the committed `composer.lock`; NEVER
+   shipped: the web bundle excludes `dist/php/vendor`).
 2. Basedir + `access.ini`: write `basedir.txt` (one line, the deployment
    dir outside the web root) and put `access.ini` (a `JTI` token id,
    `FORCECHECK=1` for production) plus `users.csv`/`.pem` keys there —
