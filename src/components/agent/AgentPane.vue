@@ -187,7 +187,7 @@ const undoStep = () => {
             <ol>
               <li v-for="s in m.plan" :key="s.n">{{ s.detail }}</li>
             </ol>
-            <button v-if="!agent.planApproved && !agent.running" class="approve" @click="approvePlan">
+            <button v-if="agent.pendingPlan && !agent.planApproved && !agent.running" class="approve" @click="approvePlan">
               {{ locale === "de" ? "Plan freigeben" : "Approve plan" }}
             </button>
           </div>

@@ -485,6 +485,7 @@ export const useAgent = defineStore("agent", {
       const writes = { direct: 0 };
       const writeAllowedNow = (): boolean =>
         this.planApproved || (!this.pendingPlan && writes.direct === 0);
+      let planReminded = false;
       let stopNoted = false;
       const pushStopNote = () => {
         if (stopNoted) return;
@@ -621,6 +622,23 @@ export const useAgent = defineStore("agent", {
               };
               const outcome = await executeTool(name, args, toolCtx);
               if (outcome.ok && isWrite && !this.planApproved) writes.direct++;
+              if (
+                !outcome.ok &&
+                String(outcome.error ?? "").includes("needs an approved plan") &&
+                !this.planApproved &&
+                !this.pendingPlan
+              ) {
+                // teach the fix once: a TEXTUAL plan never unlocks the gate —
+                // the model must present the plan card (JSON envelope)
+                if (!planReminded) {
+                  planReminded = true;
+                  this.push({
+                    role: "user",
+                    content: prompt.texts.planReminder,
+                    hidden: true,
+                  } as Partial<ChatMessage> as any);
+                }
+              }
               if (outcome.ok && WRITE_TOOLS.has(name)) this.statusDirty = true;
               consecErrors = outcome.ok ? 0 : consecErrors + 1;
               const label =

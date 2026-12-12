@@ -8,6 +8,7 @@ import { createPinia, setActivePinia } from "pinia";
 
 setActivePinia(createPinia());
 const { repeatGuard } = await import("@/services/agent");
+const { agentPrompts } = await import("@/services/agentPrompts");
 
 describe("read-repeat guard", () => {
   it("allows the same deterministic read up to SAME_CALL_CAP, then refuses", () => {
@@ -219,5 +220,93 @@ describe("greeting + budget footer marker", () => {
     const blob = agent.messages.map((m) => m.content).join("\n");
     expect(blob).not.toContain("ich halte hier an");
     expect(blob).not.toContain("Ich halte hier an");
+  });
+});
+
+describe("plan approval (chip or typed ok)", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+  });
+
+  function relay(toolCalls: Array<any>, content = "") {
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        status: "ok", model: "m", provider: "p",
+        message: { role: "assistant", content, tool_calls: toolCalls.length ? toolCalls : null },
+      }),
+    };
+  }
+  const tc = (id: string, name: string, args: string) => ([
+    { id, type: "function", function: { name, arguments: args } },
+  ]);
+
+  it("no message unlocks writes — only the plan-card chip (approvePlan)", async () => {
+    setActivePinia(createPinia());
+    const { useDesignOps } = await import("@/services/designOps");
+    useDesignOps().register({
+      addNode: async () => "N9",
+      configureNode: async () => true,
+      connectNode: async () => "E-9",
+      removeNode: async () => true,
+      removeEdge: async () => true,
+      getState: () => ({ nodes: [], edges: [], journal: [] }),
+      getPreview: () => [],
+      getCatalog: () => ({ classnames: [] }),
+      getPorts: () => [],
+    } as any);
+    const { UserStore } = await import("@/services/UserStore");
+    const userStore = UserStore();
+    vi.spyOn(userStore as any, "jwtVerify").mockResolvedValue(true);
+    userStore.$patch({ token: "test-token", key: "test-key" } as any);
+
+    const { useAgent } = await import("@/services/agent");
+    const agent = useAgent();
+
+    // run 1: direct write ok, connect refused -> hidden plan reminder
+    const seq1 = [
+      relay(tc("1", "addNode", '{"type":"loadcsv"}')),
+      relay(tc("2", "connectNode", '{"from":"N1","to":"N2"}')),
+    ];
+    let i = 0;
+    vi.stubGlobal("fetch", vi.fn(async () => seq1[Math.min(i++, seq1.length - 1)]));
+    await agent.send("lade csv", "de");
+    expect(agent.pendingPlan).toBe(false);
+    const blob = agent.messages.map((m) => String(m.content)).join(" ");
+    expect(blob).toContain(agentPrompts("de").texts.planReminder);
+
+    // run 2: the user types "ok" WITHOUT a plan card — nothing unlocks, the
+    // write stays refused ("no"/"do something else" must be equally inert)
+    vi.stubGlobal("fetch", vi.fn(async () => relay(tc("3", "connectNode", '{"from":"N1","to":"N2"}'))));
+    await agent.send("ok", "de");
+    expect(agent.pendingPlan).toBe(false);
+    expect(agent.planApproved).toBe(false);
+
+    // run 3: the model presents a REAL plan card (JSON envelope)
+    vi.stubGlobal("fetch", vi.fn(async () => ({
+      ok: true, status: 200,
+      json: async () => ({
+        status: "ok", model: "m", provider: "p",
+        message: {
+          role: "assistant",
+          content: JSON.stringify({ reply: "Mein Plan", plan: [
+            { n: 1, action: "addNode", detail: "barplot" },
+          ]}),
+          tool_calls: null,
+        },
+      }),
+    })));
+    await agent.send("weiter", "de");
+    expect(agent.pendingPlan).toBe(true);
+    expect(agent.planApproved).toBe(false); // chip is the only approval
+
+    // the chip click (approvePlan) then unlocks the next run
+    agent.approvePlan();
+    vi.stubGlobal("fetch", vi.fn(async () =>
+      relay(tc("4", "configureNode", '{"id":"N1","currents":{"url":"https://x"}}'))));
+    await agent.send("ok", "de");
+    const toolMsgs = agent.messages.filter((m) => m.role === "tool");
+    expect(String(toolMsgs.at(-1)?.content)).toContain('"ok":true');
   });
 });

@@ -24,6 +24,7 @@ export interface AgentPrompts {
     noServer: string;
     backendBusy: string;
     stopNote: string;
+    planReminder: string;
     loginNeeded: string;
     connected: string;
     budgetStop: string;
