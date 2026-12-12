@@ -32,6 +32,7 @@ export interface AgentPrompts {
     modelNoise: string;
     stateAnchor: string;
     catalogAnchor: string;
+    greeting: string;
     toolErrorStop: string;
     traceLabels: Record<string, string>;
   };

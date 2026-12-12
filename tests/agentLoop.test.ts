@@ -145,3 +145,79 @@ describe("write policy (2nd write needs an approved plan)", () => {
     expect(agent.messages.filter((m) => m.role === "tool").length).toBe(2);
   });
 });
+
+describe("greeting + budget footer marker", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+  });
+
+  it("greets once per session, then never again", async () => {
+    const { useAgent } = await import("@/services/agent");
+    const { agentPrompts } = await import("@/services/agentPrompts");
+    const agent = useAgent();
+    const prompt = agentPrompts("de");
+    expect(agent.greet("de")).toBe(true);
+    expect(agent.messages.length).toBe(1);
+    expect(agent.messages[0].role).toBe("assistant");
+    expect(agent.messages[0].content).toBe(prompt.texts.greeting);
+    expect(agent.greet("de")).toBe(false); // second call is a no-op
+  });
+
+  it("marks truncated runs via budgetTruncated (no chat note)", async () => {
+    const { useDesignOps } = await import("@/services/designOps");
+    useDesignOps().register({
+      addNode: async () => "N1",
+      configureNode: async () => true,
+      connectNode: async () => null,
+      removeNode: async () => true,
+      removeEdge: async () => true,
+      getState: () => ({ nodes: [], edges: [], journal: [] }),
+      getPreview: () => [],
+      getCatalog: () => ({ classnames: [] }),
+      getPorts: () => [],
+    } as any);
+    const { UserStore } = await import("@/services/UserStore");
+    const userStore = UserStore();
+    vi.spyOn(userStore as any, "jwtVerify").mockResolvedValue(true);
+    userStore.$patch({ token: "test-token", key: "test-key" } as any);
+
+    // 24 DISTINCT read rounds (different nodeId args: writes would hit the
+    // 2-write policy refusals, identical reads the repeat guard) -> the run
+    // truncates at maxSteps
+    let round = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        round += 1;
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            status: "ok", model: "m", provider: "p",
+            message: {
+              role: "assistant",
+              content: "",
+              tool_calls: [
+                {
+                  id: "c" + round,
+                  type: "function",
+                  function: {
+                    name: "getPreview",
+                    arguments: JSON.stringify({ nodeId: "source node " + round }),
+                  },
+                },
+              ],
+            },
+          }),
+        };
+      })
+    );
+    const { useAgent } = await import("@/services/agent");
+    const agent = useAgent();
+    await agent.send("errre ich was", "en");
+    expect(agent.budgetTruncated).toBe(true);
+    const blob = agent.messages.map((m) => m.content).join("\n");
+    expect(blob).not.toContain("ich halte hier an");
+    expect(blob).not.toContain("Ich halte hier an");
+  });
+});

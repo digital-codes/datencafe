@@ -42,7 +42,7 @@
     "noServer": "The assistant needs the datencafe server (proxy) and none is reachable. The workbench works without it.",
     "stopNote": "Run stopped by you — the design stays as it is; journal undo can roll back applied steps.",
     "backendBusy": "The model backend timed out (its own retries exhausted). Nothing was changed in the design — wait a moment and send the request again, or switch to a smaller model in the tier settings.",
-    "budgetStop": "I stopped here — this run reached its step/time budget. You can continue with 'continue' or adjust the request.",
+    "budgetStop": "Step budget reached — run stopped.",
     "writeRefused": "I cannot write yet — a build needs your approval of the plan first.",
     "traceLabels": {
       "search": "searched the portal",
@@ -60,7 +60,8 @@
     "modelNoise": "This model repeatedly produced unusable tool calls. Try a tool-capable model (e.g. Mistral Small, nemotron) or rephrase the request as plain text.",
     "toolErrorStop": "The tool calls keep failing, so I am stopping this run — nothing beyond the trace was applied. You can undo steps in the journal.",
     "stateAnchor": "CURRENT DESIGN STATE (the only valid node/edge ids — never reuse ids remembered from earlier turns):",
-    "catalogAnchor": "NODE CATALOG (building blocks; use only these ids — per-node details via getState):"
+    "catalogAnchor": "NODE CATALOG (building blocks; use only these ids — per-node details via getState):",
+    "greeting": "Hi! I'm the datencafe assistant. Ask me for open data (portals like Karlsruhe or govdata), or say what you want to compute or display — I'll suggest nodes and a plan you approve step by step."
   },
   "jsonFallback": "You are running without native tool support. Reply ONLY with one JSON object per turn: {\"action\": {\"tool\": \"<name>\", \"arguments\": {...}}} to call exactly one tool, or {\"reply\": \"<text>\"} when you present results or a plan to the user. Never output both and never output anything outside the JSON object."
 }

@@ -11,7 +11,7 @@
     "noServer": "Die Assistenz braucht den datencafe-Server (Proxy), und keiner ist erreichbar. Die Werkbank funktioniert auch ohne sie.",
     "stopNote": "Lauf von dir gestoppt — das Design bleibt unverändert; über das Journal kannst du Schritte rückgängig machen.",
     "backendBusy": "Das Modell-Backend hat ein Timeout (eigene Wiederholungen erschöpft). Am Design wurde nichts geändert — warte einen Moment und schicke die Anfrage erneut, oder wechsle in den Tier-Einstellungen auf ein kleineres Modell.",
-    "budgetStop": "Ich halte hier an — dieser Lauf hat sein Schritt-/Zeitbudget erreicht. Du kannst mit 'weiter' fortfahren oder die Anfrage anpassen.",
+    "budgetStop": "Schritt-Budget erreicht — Lauf gestoppt.",
     "writeRefused": "Ich darf noch nicht schreiben — ein Bau braucht zuerst deine Freigabe des Plans.",
     "traceLabels": {
       "search": "Portal durchsucht",
@@ -29,7 +29,8 @@
     "modelNoise": "Dieses Modell hat wiederholt unbrauchbare Werkzeugaufrufe geliefert. Nimm ein tool-fähiges Modell (z. B. Mistral Small, nemotron) oder formuliere die Anfrage als Text.",
     "toolErrorStop": "Die Werkzeugaufrufe schlagen wiederholt fehl, daher beende ich diesen Durchlauf — angewendet ist nur, was in der Ablaufverfolgung sichtbar ist. Über das Journal kannst du Schritte rückgängig machen.",
     "stateAnchor": "AKTUELLER DESIGN-ZUSTAND (die einzigen gültigen Knoten-/Kanten-IDs — niemals IDs aus älteren Nachrichten wiederverwenden):",
-    "catalogAnchor": "KNOTEN-KATALOG (Bausteine; nutze nur diese ids — Details je Knoten via getState):"
+    "catalogAnchor": "KNOTEN-KATALOG (Bausteine; nutze nur diese ids — Details je Knoten via getState):",
+    "greeting": "Hallo! Ich bin die datencafe-Assistenz. Frag mich nach offenen Daten (Portale wie Karlsruhe oder govdata) oder sag, was du berechnen oder darstellen möchtest — ich schlage Knoten und einen Plan vor, den du Schritt für Schritt bestätigst."
   },
   "jsonFallback": "Du läufst ohne native Werkzeug-Unterstützung. Antworte pro Zug NUR mit einem JSON-Objekt: {\"action\": {\"tool\": \"<Name>\", \"arguments\": {...}}} für genau einen Werkzeugaufruf, oder {\"reply\": \"<Text>\"}, wenn du der Nutzerseite Ergebnisse oder einen Plan präsentierst. Nie beides zusammen und nie etwas außerhalb des JSON-Objekts.",
   "tools": {

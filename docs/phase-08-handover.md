@@ -180,6 +180,14 @@ hand-over now live here on `main`.
      mocked-relay run. NOTE: reload wipes canvas/journal (session-scoped
      by design) — anything visible after a reload was built inside the
      current session; there is no cross-session persistence.
+ 21. GREETING + budget-marker removal (owner): after app load / login with
+     a valid token the pane greets INSTANTLY (agent.greet() — deterministic
+     locale text from prompts texts.greeting, once per session, no model
+     round-trip; the catalog is pre-warmed anyway). The "Ich halte hier
+     an" chat note is GONE: truncated runs set budgetTruncated and the
+     pane shows a small footer line ("Schritt-Budget erreicht - Lauf
+     gestoppt") instead; budgetStop text shortened. Pinned in
+     tests/agentLoop.test.ts (greet-once + truncation marker, 193 suite).
  20. RECIPE #6 "drop-or-rename-columns" (owner live test): renamecols does
      BOTH — mapping a column to an empty string DROPS it (RenameCols.ts
      dropCols path); recipe + corrected nodeTypes info texts (de/en).

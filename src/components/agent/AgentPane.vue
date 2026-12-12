@@ -5,7 +5,7 @@
 // covers the workpane (own screen without leaving the app).
 // All labels/prompts come from the prompts JSON loader (spec contract).
 
-import { computed, ref, nextTick, watch } from "vue";
+import { computed, ref, nextTick, watch, onMounted } from "vue";
 import { useI18n } from "vue-i18n";
 import { useAgent } from "@/services/agent";
 import { useJournal } from "@/services/journal";
@@ -71,6 +71,15 @@ const scrollBottom = () => {
 };
 watch(() => agent.messages.length, scrollBottom);
 watch(() => agent.messages.filter((m) => m.hidden).length, scrollBottom);
+
+// greeting (owner rule): start immediately after app load / login when a
+// valid token exists — deterministic locale text, no model round-trip
+const tryGreet = () => {
+  if (!userStore.exists()) return;
+  agent.greet(locale.value === "de" ? "de" : "en");
+};
+watch(() => userStore.exists(), tryGreet, { immediate: false });
+onMounted(() => tryGreet());
 
 const send = () => {
   const text = input.value.trim();
@@ -184,7 +193,7 @@ const undoStep = () => {
           </div>
         </div>
       </template>
-      <p v-if="agent.stepBudgetUsed" class="budget">{{ texts.budgetStop }}</p>
+      <p v-if="agent.budgetTruncated" class="budget">{{ texts.budgetStop }}</p>
     </div>
 
     <div v-if="open" class="agentInput">

@@ -196,6 +196,8 @@ export const useAgent = defineStore("agent", {
     lastJournalLen: 0,
     stopRequested: false,
     runController: null as AbortController | null,
+    greeted: false,
+    budgetTruncated: false,
   }),
   getters: {
     empty: (s) => s.messages.length === 0,
@@ -421,6 +423,15 @@ export const useAgent = defineStore("agent", {
       this.runController?.abort();
     },
 
+    // instant greeting after app load / login (valid token, pane mounted):
+    // deterministic locale text, NO model round-trip (catalog pre-warmed)
+    greet(locale: "de" | "en" = "de"): boolean {
+      if (this.greeted || !this.empty) return false;
+      this.push({ role: "assistant", content: agentPrompts(locale).texts.greeting });
+      this.greeted = true;
+      return true;
+    },
+
     // ---------------- the loop ----------------
     async send(userText: string, locale: "de" | "en" = "en"): Promise<void> {
       if (this.running) return;
@@ -449,6 +460,7 @@ export const useAgent = defineStore("agent", {
 
       // context: system + trimmed history (wire-level below)
       const trace: TraceEntry[] = [];
+      this.budgetTruncated = false;
       let steps = 0;
       let useTools = true; // flips off when the backend rejects tool payloads
       this.stopRequested = false;
@@ -699,17 +711,9 @@ export const useAgent = defineStore("agent", {
           pushStopNote();
         }
         if (steps >= prompt.config.maxSteps) {
-          // the note only belongs to a TRUNCATED run: when the last step
-          // already produced a complete assistant turn, a trailing
-          // "budget reached" is just noise (live test annoyance)
-          const last = this.messages[this.messages.length - 1];
-          const finishedTurn =
-            !!last &&
-            last.role === "assistant" &&
-            String((last as any).content ?? "").trim() !== "";
-          if (!finishedTurn) {
-            this.push({ role: "assistant", content: prompt.texts.budgetStop });
-          }
+          // NO chat message: the pane footer carries a short marker only
+          // when a run was truly truncated (owner: drop the annoying note)
+          this.budgetTruncated = true;
         }
       } finally {
         this.runController = null;
