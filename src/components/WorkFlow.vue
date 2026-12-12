@@ -1144,6 +1144,7 @@ function nodeHead(instance: any): string {
 async function configNode(instance: any) {
   console.log("Node config:", instance.id);
   console.log("Config:", instance.config);
+  console.log("Head:", nodeHead(instance)); // TEMP diagnosis (popover head line)
   if (instance.config.pop === undefined) {
     console.log("No config");
     return;
