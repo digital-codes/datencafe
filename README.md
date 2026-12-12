@@ -128,7 +128,7 @@ The app loads external datasets in three steps (direct fetch → login+proxy →
 manual download/upload bridge with `datencafe-<nodeId>-<name>` naming), keeps
 its WebSocket realtime source configurable per node, and runs the same-origin
 PHP proxy with a JWT role claim (`user` / `dummy`) plus an SSRF guard.
-Deployment details (config.php setup, users.csv roles, key management, allow
+Deployment details (basedir + access.ini setup, users.csv roles, key management, allow
 list, sandboxing decision) live in [docs/realtime-source.md](docs/realtime-source.md).
 
 ## Design documents

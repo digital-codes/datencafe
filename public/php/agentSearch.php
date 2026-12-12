@@ -30,20 +30,22 @@ use Lcobucci\JWT\Validation\Constraint\SignedWith;
 
 require 'vendor/autoload.php';
 
-if (!is_file(__DIR__ . '/config.php')) {
-    http_response_code(500);
-    exit('Proxy not configured: copy config.php.example to config.php');
-}
+// deployment configuration via accessLib: basedir-first (basedir.txt),
+// ./-dev copies for local access only; fail safe: "no config path" 500
 require_once __DIR__ . '/accessLib.php';
 $__FILES = accessFiles();
+if (!accessConfigOk($__FILES)) {
+    http_response_code(500);
+    exit('no config path: provide basedir.txt + access.ini (JTI) + public.pem + users.csv in the basedir');
+}
 $CONFIG['jti_claim'] = $__FILES['jti'];
 $CONFIG['public_pem'] = $__FILES['public'];
 
-if (!is_file(__DIR__ . '/config.ini')) {
+if (!is_file(accessConfigIniFile())) {
     http_response_code(500);
     exit('Agent not configured: copy config.ini.example to config.ini');
 }
-$INI = parse_ini_file(__DIR__ . '/config.ini', true, INI_SCANNER_TYPED);
+$INI = parse_ini_file(accessConfigIniFile(), true, INI_SCANNER_TYPED);
 $EMBED = is_array($INI['EMBED'] ?? null) ? $INI['EMBED'] : null;
 $SEARCH = is_array($INI['SEARCH'] ?? null) ? $INI['SEARCH'] : [];
 if (!$EMBED) {
@@ -52,10 +54,9 @@ if (!$EMBED) {
 }
 
 $jti_claim = $CONFIG['jti_claim'];
+// public key via accessLib basedir-first resolution (no localhost dev
+// hard-code: a deployed basedir governs local runs too)
 $public_file = $CONFIG['public_pem'] ?? '';
-if (($_SERVER['SERVER_NAME'] ?? '') === 'localhost' || ($_SERVER['REMOTE_ADDR'] ?? '') === '127.0.0.1') {
-    $public_file = __DIR__ . '/public.pem';
-}
 $publicKey = file_get_contents($public_file);
 
 function authCheck($token): void

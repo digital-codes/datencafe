@@ -8,14 +8,11 @@ declare(strict_types=1);
 
 require __DIR__ . '/../public/php/proxyGuard.php';
 
-$CONFIG = ['allowed_hosts' => ['*']];
-
 function expectVerdict(string $url, bool $okExpected, int $codeExpected, string $label, array $overrides = []): void {
-    global $CONFIG;
-    $saved = $CONFIG;
-    $CONFIG = $overrides ?: $saved;
-    $v = verifyProxyTarget($url);
-    $CONFIG = $saved;
+    // allow-list override (proxyGuard accepts an explicit list because the
+    // production list comes from access.ini [PROXY] via accessLib)
+    $allowList = $overrides['allowed_hosts'] ?? null;
+    $v = verifyProxyTarget($url, $allowList);
     $ok = ($v['ok'] === $okExpected) && (!$okExpected || $v['code'] === 200) && ($okExpected || $codeExpected === 0 || $v['code'] === $codeExpected);
     printf("%-58s %s (code %d, %s)\n", $label, $ok ? 'PASS' : 'FAIL', $v['code'], $v['msg']);
     if (!$ok) {

@@ -45,7 +45,7 @@ hand-over now live here on `main`.
 - Journal + undo-by-step incl. manual edits; budget trimming instead of
   budget stop (the stale-history wedge is fixed).
 - Auth: `accessLib.php` (basedir.txt + access.ini + users.csv
-  name/bcrypt/role/minutes; config.php fallback); FORCECHECK verified.
+  name/bcrypt/role/minutes; basedir-first resolution); FORCECHECK verified.
 - `[DEBUG]` file logging: requests/responses/queries + client
   `debugStatus` (nodes/edges/configs, no data) — file must live outside
   the web root (enforced).

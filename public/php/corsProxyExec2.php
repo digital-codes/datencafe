@@ -28,13 +28,13 @@ use Lcobucci\JWT\Validation\Constraint\SignedWith;
 require 'vendor/autoload.php';
 
 
-// deployment configuration: accessLib (access.ini/basedir, config.php as
-// fallback); fail safe: 500
+// deployment configuration via accessLib: basedir-first (basedir.txt),
+// ./-dev copies for local access only; fail safe: "no config path" 500
 require_once __DIR__ . '/accessLib.php';
 $__FILES = accessFiles();
-if ($__FILES['jti'] === '' || !is_file($__FILES['public'])) {
+if (!accessConfigOk($__FILES)) {
     http_response_code(500);
-    exit('Proxy not configured: provide access.ini (basedir) or config.php');
+    exit('no config path: provide basedir.txt + access.ini (JTI) + public.pem + users.csv in the basedir');
 }
 require __DIR__ . '/proxyGuard.php';
 

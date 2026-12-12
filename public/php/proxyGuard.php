@@ -10,7 +10,23 @@ declare(strict_types=1);
 // followed (see curl options in corsProxyExec2.php), so the check cannot be
 // bypassed by a redirect.
 //
-// Expects $CONFIG (from config.php) with 'allowed_hosts'.
+// The allow-list comes from access.ini [PROXY] (via accessLib), NOT from
+// the removed config.php. access.ini lives in the basedir (outside the web
+// root); hosts are matched exactly, dot-prefixed entries match subdomains.
+
+require_once __DIR__ . '/accessLib.php';
+
+// allow-list from access.ini [PROXY] allowedHosts[] ; default like phase 05:
+// '*' = any public host (private addresses are ALWAYS refused regardless)
+function accessProxyAllowList(): array
+{
+    $sec = accessIni()['PROXY'] ?? [];
+    if (is_array($sec) && !empty($sec['allowedHosts'])) {
+        $list = is_array($sec['allowedHosts']) ? $sec['allowedHosts'] : [$sec['allowedHosts']];
+        return $list;
+    }
+    return ['*'];
+}
 
 // ---- SSRF guard (phase 05) --------------------------------------------
 // Refuse non-http(s) schemes, hosts outside the configured allow-list and
@@ -58,10 +74,10 @@ function ip_in_subnet(string $ip, string $net, int $bits): bool
 }
 
 // returns ['ok' => bool, 'code' => int, 'msg' => string] instead of exiting,
-// so it is callable from a CLI harness as well
-function verifyProxyTarget(string $url): array
+// so it is callable from a CLI harness as well. $allowList overrides the
+// access.ini list (tools/proxyGuardTest.php pins lists that way).
+function verifyProxyTarget(string $url, ?array $allowList = null): array
 {
-    global $CONFIG;
     $parts = parse_url($url);
     if ($parts === false || !isset($parts['scheme'], $parts['host'])) {
         return ['ok' => false, 'code' => 400, 'msg' => 'Invalid URL'];
@@ -74,9 +90,9 @@ function verifyProxyTarget(string $url): array
     // strip bracketed IPv6 literal for the allow-list compare
     $bare = trim($host, '[]');
 
-    // allow-list (config): '*' = any public host; dot prefix matches
-    // subdomains; private addresses are refused later regardless.
-    $allowed = $CONFIG['allowed_hosts'] ?? ['*'];
+    // allow-list (access.ini [PROXY]): '*' = any public host; dot prefix
+    // matches subdomains; private addresses are refused later regardless.
+    $allowed = $allowList ?? accessProxyAllowList();
     $ok = false;
     foreach ($allowed as $pattern) {
         $pattern = strtolower(trim($pattern));

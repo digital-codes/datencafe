@@ -15,9 +15,9 @@ $publicKey = openssl_pkey_get_details($key)['key'];
 echo( "Public:" . $publicKey . PHP_EOL);
 echo( "Private:" . $privateKey . PHP_EOL);
 
-// keys are printed to stdout only — redirect/pipe them into a location
-// OUTSIDE the web root and point config.php at those paths
-echo("Store the keys outside the served tree, then configure config.php" . PHP_EOL);
+// keys are printed to stdout only — redirect/pipe them INTO THE BASEDIR
+// (basedir.txt; same directory as access.ini/users.csv)
+echo("Store public.pem + private.pem in the basedir (see basedir.txt)." . PHP_EOL);
 
 
 ?>

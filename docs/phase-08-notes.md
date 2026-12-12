@@ -9,7 +9,8 @@ flow and journal-backed undo.
 
 - **CKAN transport (2026-12-11)**: not all CKAN portals enable CORS —
   discovery rides the phase-05 stack (direct → `corsProxy`; portal hosts
-  go into the `config.php` allow-list template).
+  go into the `access.ini [PROXY]` allow-list — originally the `config.php`
+  template, moved with the config.php removal, see access.ini.example).
 - **Vector search (2026-12-11, owner-verified options)**: server-side
   semantic search behind the one `search_datasets` tool — embeddings by
   **BGE-M3** (Ollama `bge-m3` or hosted IONOS `/v1/embeddings`), backend

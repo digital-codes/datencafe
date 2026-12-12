@@ -5,7 +5,7 @@ declare(strict_types=1);
 // OpenAI-compatible chat-completions endpoints. Adapted from
 // digital-codes/rag_demo (public/php/llamaChat.php + remoteLlm.php and
 // locking.php). Responsibilities — and nothing else:
-//   - datencafe JWT check (same config.php key/jti mechanics as
+//   - datencafe JWT check (same accessLib key/jti mechanics as
 //     corsProxyExec2.php, extended to read the role claim)
 //   - tier routing: user "any" / role "dummy" -> [LOCAL] (with locking),
 //     role "user" -> [REMOTE] default or a named per-model entry
@@ -35,22 +35,24 @@ use Lcobucci\JWT\Validation\Constraint\SignedWith;
 
 require 'vendor/autoload.php';
 
-// deployment proxy configuration (config.php.example; fail safe: 500)
-if (!is_file(__DIR__ . '/config.php')) {
-    http_response_code(500);
-    exit('Proxy not configured: copy config.php.example to config.php');
-}
+// deployment configuration via accessLib: basedir-first (basedir.txt),
+// ./-dev copies for local access only; fail safe: "no config path" 500
 require_once __DIR__ . '/accessLib.php';
 $__FILES = accessFiles();
+if (!accessConfigOk($__FILES)) {
+    http_response_code(500);
+    exit('no config path: provide basedir.txt + access.ini (JTI) + public.pem + users.csv in the basedir');
+}
 $CONFIG['jti_claim'] = $__FILES['jti'];
 $CONFIG['public_pem'] = $__FILES['public'];
 
-// agent configuration (config.ini.example; fail safe: 500)
-if (!is_file(__DIR__ . '/config.ini')) {
+// agent configuration (config.ini.example; basedir copy wins when deployed,
+// see accessLib accessConfigIniFile(); fail safe: 500)
+if (!is_file(accessConfigIniFile())) {
     http_response_code(500);
     exit('Agent not configured: copy config.ini.example to config.ini');
 }
-$INI = parse_ini_file(__DIR__ . '/config.ini', true, INI_SCANNER_TYPED);
+$INI = parse_ini_file(accessConfigIniFile(), true, INI_SCANNER_TYPED);
 $LOCAL = is_array($INI['LOCAL'] ?? null) ? $INI['LOCAL'] : null;
 $REMOTE = is_array($INI['REMOTE'] ?? null) ? $INI['REMOTE'] : null;
 $LIMITS = is_array($INI['LIMITS'] ?? null) ? $INI['LIMITS'] : [];
@@ -61,10 +63,10 @@ if (!$LOCAL || !$REMOTE) {
 
 $jti_claim = $CONFIG['jti_claim'];
 
+// public key for token verification — resolved by accessLib with the
+// basedir-first rule (the old localhost hard-code __DIR__/public.pem is
+// gone: a deployed basedir governs local runs too)
 $public_file = $CONFIG['public_pem'] ?? '';
-if (($_SERVER['SERVER_NAME'] ?? '') === 'localhost' || ($_SERVER['REMOTE_ADDR'] ?? '') === '127.0.0.1') {
-    $public_file = __DIR__ . '/public.pem';
-}
 $publicKey = file_get_contents($public_file);
 
 function checkToken($token, $publicKey)

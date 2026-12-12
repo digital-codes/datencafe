@@ -5,13 +5,26 @@ declare(strict_types=1);
 // every /php endpoint, adopting digital-codes/rag_demo's public/php model:
 //   basedir.txt  (in this php dir): one line = deployment working dir OUTSIDE
 //                the web root; default /var/www/files/
-//   access.ini   (in basedir): JTI(token id secret), FORCECHECK=1 to forbid
+//   access.ini   (in basedir): JTI(token id, public), FORCECHECK=1 to forbid
 //                the localhost ./-file fallback, optional LOGFILE
 //   users.csv    (in basedir): name,<bcrypt>[,role[,durationMinutes]]
 //   public/private .pem (in basedir)
-// Localhost runs may use the files next to the php dir instead — unless
-// FORCECHECK=1 is set. Existing config.php deployments keep working: values
-// NOT present in access.ini fall back to config.php.
+// Resolution rule (2026-12-12, owner requirement): when basedir.txt names a
+// basedir that actually CONTAINS a file, that copy wins ALWAYS — access.ini,
+// users.csv, .pem, config.ini alike, also on localhost. Otherwise, LOCAL
+// access only, the ./-dev copies next to the php dir are used (unless
+// FORCECHECK=1 forbids that fallback). Remote callers without a usable
+// basedir get a fail-safe "no config path" 500. The former config.php
+// fallback is REMOVED. Localhost detection covers ::1 (IPv6) as well as
+// 127.0.0.1.
+
+function accessIsLocalhost(): bool
+{
+    $ip = $_SERVER['REMOTE_ADDR'] ?? '';
+    return ($_SERVER['SERVER_NAME'] ?? '') === 'localhost'
+        || $ip === '127.0.0.1'
+        || $ip === '::1';
+}
 
 function accessBasedir(): string
 {
@@ -29,48 +42,66 @@ function accessBasedir(): string
 
 function accessIni(): array
 {
-    // no static cache: config files are small; deployments reload by edit
-    $forceCheck = ($_SERVER['SERVER_NAME'] ?? '') === 'localhost'
-        || ($_SERVER['REMOTE_ADDR'] ?? '') === '127.0.0.1';
-    if (!$forceCheck) {
-        // remote callers always read the basedir copy
-        $ini = @parse_ini_file(accessBasedir() . 'access.ini', false, INI_SCANNER_TYPED) ?: [];
-        return $ini;
+    // sectioned ([PROXY] etc.) + typed; no static cache: config files are
+    // small; deployments reload by edit
+    $b = accessBasedir();
+    $basedirIni = @parse_ini_file($b . 'access.ini', true, INI_SCANNER_TYPED) ?: [];
+    if (is_file($b . 'access.ini') || !accessIsLocalhost()) {
+        // deployed basedir access.ini governs everywhere (local runs too)
+        return $basedirIni;
     }
-    // localhost: prefer the ./-dev files unless FORCECHECK forbids them
-    $local = @parse_ini_file(__DIR__ . '/access.ini', false, INI_SCANNER_TYPED) ?: [];
-    $basedirIni = @parse_ini_file(accessBasedir() . 'access.ini', false, INI_SCANNER_TYPED) ?: [];
-    $ini = !empty($local['FORCECHECK'])
-        ? array_merge($basedirIni, ['FORCECHECK' => true])
-        : array_merge($basedirIni, $local);
-    return $ini;
+    // localhost without a basedir copy: ./-dev ini (its FORCECHECK entry
+    // can forbid the ./-file fallback — accessFiles honours it)
+    return @parse_ini_file(__DIR__ . '/access.ini', true, INI_SCANNER_TYPED) ?: [];
+}
+
+// config.ini (AGENT/EMBED/SEARCH/DEBUG settings): basedir copy wins when
+// it exists; otherwise the ./-dev copy next to the php dir
+function accessConfigIniFile(): string
+{
+    $b = accessBasedir() . 'config.ini';
+    return is_file($b) ? $b : __DIR__ . '/config.ini';
 }
 
 // file map with the documented precedence:
-// access.ini/basedir first, localhost ./-dev files second, config.php last
+//   1. basedir copy whenever basedir.txt is set and the file exists there
+//      (access.ini, users.csv, .pem — ALWAYS, local runs included);
+//   2. otherwise, LOCAL access only: the ./-dev copies next to the php dir
+//      (unless access.ini FORCECHECK=1 forbids the dev fallback);
+//   3. otherwise the canonical basedir path is returned and every endpoint
+//      fails safe with a "no config path" 500 (the old config.php fallback
+//      is REMOVED — see accessFiles() callers).
 function accessFiles(): array
 {
-    $cfgFile = __DIR__ . '/config.php';
-    $cfg = is_file($cfgFile) ? (require $cfgFile) : [];
-    $forceCheck = ($_SERVER['SERVER_NAME'] ?? '') === 'localhost'
-        || ($_SERVER['REMOTE_ADDR'] ?? '') === '127.0.0.1';
-    $allowLocal = $forceCheck && empty(accessIni()['FORCECHECK']);
+    $dev = accessIsLocalhost() && empty(accessIni()['FORCECHECK']);
     $b = accessBasedir();
 
-    $files = [
-        'csv'     => $allowLocal ? (__DIR__ . '/users.csv') : ($b . 'users.csv'),
-        'public'  => $allowLocal ? (__DIR__ . '/public.pem') : ($b . 'public.pem'),
-        'private' => $allowLocal ? (__DIR__ . '/private.pem') : ($b . 'private.pem'),
-        'access'  => $allowLocal ? (__DIR__ . '/access.ini') : ($b . 'access.ini'),
-        'basedir' => $b,
+    $names = [
+        'csv'     => 'users.csv',
+        'public'  => 'public.pem',
+        'private' => 'private.pem',
+        'access'  => 'access.ini',
     ];
-    // config.php fallbacks for deployments that never wrote access.ini/basedir
-    if (!empty($cfg['users_csv']) && !is_file($files['csv'])) $files['csv'] = (string) $cfg['users_csv'];
-    if (!empty($cfg['public_pem']) && !is_file($files['public'])) $files['public'] = (string) $cfg['public_pem'];
-    if (!empty($cfg['private_pem']) && !is_file($files['private'])) $files['private'] = (string) $cfg['private_pem'];
-    // jti: access.ini JTI wins, else config.php
-    $files['jti'] = (string) (accessIni()['JTI'] ?? ($cfg['jti_claim'] ?? ''));
+    $files = ['basedir' => $b];
+    foreach ($names as $key => $name) {
+        if (is_file($b . $name)) {
+            $files[$key] = $b . $name;
+        } elseif ($dev && is_file(__DIR__ . '/' . $name)) {
+            $files[$key] = __DIR__ . '/' . $name; // local dev convenience
+        } else {
+            $files[$key] = $b . $name; // triggers the endpoint fail-safe 500
+        }
+    }
+    // jti comes from access.ini only
+    $files['jti'] = (string) (accessIni()['JTI'] ?? '');
     return $files;
+}
+
+// fail-safe predicate shared by every endpoint: the deployment must provide
+// a readable token-verifying setup, otherwise answer "no config path"
+function accessConfigOk(array $files): bool
+{
+    return $files['jti'] !== '' && is_file($files['public']);
 }
 
 // shared debug-file logging, configured in config.ini [DEBUG]:
@@ -79,7 +110,7 @@ function accessFiles(): array
 function debugLog(string $message): void
 {
     // re-read per call: the flag and path must follow config edits instantly
-    $iniFile = __DIR__ . '/config.ini';
+    $iniFile = accessConfigIniFile();
     if (!is_file($iniFile)) return;
     $ini = @parse_ini_file($iniFile, true, INI_SCANNER_TYPED);
     $d = is_array($ini['DEBUG'] ?? null) ? $ini['DEBUG'] : [];
