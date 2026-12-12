@@ -243,3 +243,13 @@ hand-over now live here on `main`.
 3. Decide on the cross-port proxy base follow-up; then `split-06`
    (design/tasks still pending) or `split-01` residue (15/16) cleanup and
    archive reviews.
+ 22. DATAINFO RECIPE auto-surfacing (owner live test, 19-step sequence: the
+     dataset-stats-table recipe existed but the model never CALLED
+     list_recipes -> unpaired datainfo, no preview): adding a trigger node
+     now pushes the matching recipe as a HIDDEN context message
+     (ADD_NODE_HINTS in agent.ts: datainfo -> dataset-stats-table; goal +
+     steps + notes inline, incl. the pairing rule and the preview-lag
+     note). getRecipeById exported from agentTools. Pinned in
+     tests/agentSession.test.ts (197 suite). Same mechanism ready for
+     future trigger nodes (e.g. loadgeo -> show-geo-map) — add one line to
+     ADD_NODE_HINTS.
