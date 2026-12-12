@@ -253,3 +253,13 @@ hand-over now live here on `main`.
      tests/agentSession.test.ts (197 suite). Same mechanism ready for
      future trigger nodes (e.g. loadgeo -> show-geo-map) — add one line to
      ADD_NODE_HINTS.
+ 23. TARGET-DESIGN replay (owner scenario, spielflaechen CSV): a scripted
+     capable-model conversation (peek -> fenced plan card -> chip -> a
+     4-round build) against a STATEFUL fake workspace (real option merge,
+     port occupancy, drop-on-empty renamecols) — the RESULT DESIGN is
+     verified against the target topology (loadcsv url / selrows
+     Stadtteil=… / renamecols drop Stadtteil / barplot Jahr vs Anzahl),
+     with hard invariants (unique node ids, unique edge labels, exactly 4
+     nodes / 3 edges). Multi-round builds model the loop's salvo cap (3
+     tool calls per turn). Variant tolerance: any valid implementation of
+     the target counts (the test asserts the contract, not one transcript).
