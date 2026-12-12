@@ -177,7 +177,15 @@ hand-over now live here on `main`.
      added to the system prompt (report only anchor/getState facts, no
      invented history — the hallucinated "frühere Sitzung/entfernte
      Kante" story). Pinned in tests/agentLoop.test.ts with a full
-     mocked-relay run. NOTE: reload wipes canvas/journal (session-scoped
+     mocked-relay run. APPROVAL MODEL (owner correction, textual draft
+     withdrawn): NO message unlocks writes — "no"/"do something else" is
+     equally inert. The approval is the PLAN-CARD CHIP only: stages.plan
+     now demands the strict-JSON card envelope (the chip renders off
+     pendingPlan, gated to actual cards), and a second-write refusal
+     teaches the model ONCE per run (hidden planReminder) to present the
+     remaining steps as that card. Regression test: markdown-only plan +
+     "ok" stays locked; card + chip click unlocks. NOTE: reload wipes
+     canvas/journal (session-scoped
      by design) — anything visible after a reload was built inside the
      current session; there is no cross-session persistence.
  21. GREETING + budget-marker removal (owner): after app load / login with
