@@ -87,6 +87,13 @@ hand-over now live here on `main`.
    logout in the TitleBar user menu, `configureNode` width-contract fix
    with self-correcting errors, wire state-anchor against id drift,
    consecutive tool-error stop (3) — see commits `4287042`..`768c9bd`.
+9. RESOLVED 2026-12-12 (hardening round 3): node knowledge for the model —
+   real de/en info texts in `nodeTypes.json`, `getCatalog` digest with
+   label/info/input ports (configurability matrix in
+   `docs/agent-assistant.md`: static-option nodes, schema-built options
+   after connect, never-configurable tableplot/addrows), multi-candidate
+   search stage; selvalues node + SelectRows optional port B +
+   filter-by-data-class recipe (round 3 commits `fa982dd`..`71a6ae8`).
 
 ## Suggested next session order
 

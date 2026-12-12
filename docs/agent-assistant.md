@@ -222,6 +222,24 @@ EOF
 `package_search`/`package_show` ride the phase-05 transport: direct fetch
 → `corsProxy` (hosts must be allow-listed in `access.ini [PROXY]` — see
 `access.ini.example`).
+## Node knowledge (getCatalog)
+
+The catalog digest carries per-node `label` + `info` (localized from
+`nodeTypes.json`) and the declared `inputs` — the model plans from this
+instead of guessing. The configurability classes the `info` texts encode
+(review 2026-12-12, all implemented classes):
+
+| class | input ports | options |
+|---|---|---|
+| `loadcsv`, `loadjson`, `loadgeo`, `loadexcel`, `randomgen`, `realtime`, `datainfo` | none / A | **immediately** (static options, e.g. url, cols, run) |
+| `lineplot`, `barplot`, `scatterplot`, `histoplot`, `linregress`, `kmeanscluster`, `pointmap`, `addcols`, `renamecols`, `joindata`, `grpitems`, `selrows`, `selvalues` | A [B] | **only after data is connected** (built from the live schema — read `getState`) |
+| `tableplot`, `addrows` | A [B] | **none** — these render/stack as-is and cannot be configured |
+
+Empty `options` in `getState` after connecting data means "not
+configurable"; `configureNode` refuses such attempts naming the fact.
+The search stage presents **every** candidate `search_datasets` returned
+as a dataset card (one recommendation marked), never a single pick.
+
 ## Recipes (skills layer, first use 2026-12-12)
 
 Curated procedures live in committed locale JSON
