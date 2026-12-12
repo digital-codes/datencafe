@@ -100,6 +100,16 @@ hand-over now live here on `main`.
     `revertDesign` write tool (gate + trace parity, honest bounded
     refusals); `journal.undoSteps` returns labels/actors/refusal. Agent
     tuning stays the explicit next change, not part of this one.
+11. HARDENING round 4 (2026-12-12, live tests): the catalog digest
+    (label+info) exceeded the tool-result cap → identical getCatalog
+    re-calls burned the whole budget ("ich halte hier an"). Fixes: catalog
+    info bounded (boundCatalogInfo, 100 chars), result/wire caps raised
+    (6000/4000 flat), ONE-action-per-turn salvo cap (protocol-safe skips),
+    deterministic-read repeat guard, "random-demo-with-trend" recipe
+    (trend = linregress node, needs TWO numeric columns; the silent
+    cols<2 skip now logs a visible hint and marks the node unconfigured);
+    config popovers show the node type head line
+    („label (classname) · group") above the settings for all nodes.
 
 ## Suggested next session order
 
