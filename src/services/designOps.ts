@@ -134,9 +134,22 @@ export const useDesignOps = defineStore("designOps", {
       currents: Record<string, unknown>,
       actor: JournalActor = "agent"
     ): Promise<void> {
+      // configure() exceptions from the sink surface as-is (the model sees
+      // the real cause); only unknown node / invalid option become false
       const ok = await this.require().configureNode(id, currents, actor);
       if (!ok) {
-        throw new Error(`cannot configure node "${id}" (unknown node or invalid option)`);
+        const node = this.require()
+          .getState()
+          .nodes.find((n) => n.id === id);
+        if (!node) {
+          throw new Error(
+            `cannot configure node "${id}" (unknown node id — check getState)`
+          );
+        }
+        const valid = node.options.map((o) => o.id).join(", ");
+        throw new Error(
+          `cannot configure node "${id}" — invalid option id(s): ${Object.keys(currents).join(", ")}; valid ids: ${valid}`
+        );
       }
     },
     async connectNode(

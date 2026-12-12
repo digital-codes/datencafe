@@ -1601,11 +1601,14 @@ journal.registerExecutor({
     const inst = nodeList.value.find((n) => n.id == spec.id);
     if (!inst) return false;
     // restore the captured options wholesale, then run the app's own
-    // configure path (index-aligned optionString) so data recomputes
+    // configure path (index-aligned values) so data recomputes.
+    // Same width contract as configNode(): pop "value" classes take the
+    // plain value array, "mixed"/"select" classes take the JSON string.
     (inst as any).config = { ...(inst as any).config, options: JSON.parse(JSON.stringify(spec.options)) };
-    const optionString = JSON.stringify(((inst as any).config.options ?? []).map((o: any) => o.current ?? o.value ?? ""));
+    const values = ((inst as any).config.options ?? []).map((o: any) => o.current ?? o.value ?? "");
+    const payload = (inst as any).config?.pop === "value" ? values : JSON.stringify(values);
     try {
-      await (inst as any).configure(optionString);
+      await (inst as any).configure(payload);
     } catch (e) {
       console.log("Journal: configure restore failed:", (e as Error).message);
       return false;
@@ -1672,13 +1675,14 @@ designOps.register({
       return false;
     }
     (instance as any).config = { ...(instance as any).config, options: mapped.nextOptions };
-    const optionString = JSON.stringify(mapped.nextOptions.map((o: any) => o.current ?? o.value ?? ""));
-    try {
-      await (instance as any).configure(optionString);
-    } catch (e) {
-      console.log("DesignOps: configure failed:", (e as Error).message);
-      return false;
-    }
+    // width contract of the app's own popovers (configNode()): pop "value"
+    // classes (randomgen, loadcsv, ...) take the plain value array,
+    // "mixed"/"select" classes (charts, ...) take the JSON string
+    const values = mapped.nextOptions.map((o: any) => o.current ?? o.value ?? "");
+    const payload = (instance as any).config?.pop === "value" ? values : JSON.stringify(values);
+    // configure() exceptions surface as-is (the model should see the real
+    // cause, e.g. "Invalid config at run"); journaling only on success
+    await (instance as any).configure(payload);
     journal.recordConfigure(actor, id, prevOptions);
     return true;
   },

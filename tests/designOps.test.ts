@@ -1,0 +1,74 @@
+// designOps store tests: configure error contract (phase 08 live test).
+// The agent self-correction needs to distinguish unknown node ids from
+// invalid option ids, and real configure() exceptions (e.g. "Invalid
+// config at run") must surface as-is instead of being swallowed into a
+// misleading "invalid option" message.
+import { describe, it, expect, beforeEach } from "vitest";
+import { createPinia, setActivePinia } from "pinia";
+import { useDesignOps, DesignOpsSink } from "@/services/designOps";
+
+const baseSink = (over: Partial<DesignOpsSink> = {}): DesignOpsSink => ({
+  addNode: async () => "N1",
+  configureNode: async () => true,
+  connectNode: async () => "E1",
+  removeNode: async () => true,
+  getState: () => ({
+    nodes: [
+      {
+        id: "N5",
+        classname: "randomgen",
+        type: "gen",
+        display: false,
+        options: [
+          { id: "cols", value: "1" },
+          { id: "text", value: "1" },
+          { id: "rows", value: "10" },
+        ],
+        sigs: [],
+        specs: [],
+      },
+    ],
+    edges: [],
+    journal: [],
+  }),
+  getPreview: () => [],
+  getCatalog: () => ({ classnames: [] }),
+  getPorts: () => [],
+  ...over,
+});
+
+describe("designOps configure error contract", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+  });
+
+  it("invalid option error names the bad ids and the valid ones", async () => {
+    const ops = useDesignOps();
+    ops.register(baseSink({ configureNode: async () => false }));
+    await expect(ops.configureNode("N5", { outputCount: 3 })).rejects.toThrow(
+      /invalid option id\(s\): outputCount; valid ids: cols, text, rows/
+    );
+  });
+
+  it("unknown node id is reported as such", async () => {
+    const ops = useDesignOps();
+    ops.register(baseSink({ configureNode: async () => false }));
+    await expect(ops.configureNode("N9", { cols: 3 })).rejects.toThrow(
+      /unknown node id/
+    );
+  });
+
+  it("configure() exceptions from the node class propagate unchanged", async () => {
+    const ops = useDesignOps();
+    ops.register(
+      baseSink({
+        configureNode: async () => {
+          throw new Error("Invalid config at run");
+        },
+      })
+    );
+    await expect(ops.configureNode("N5", { run: 1 })).rejects.toThrow(
+      "Invalid config at run"
+    );
+  });
+});

@@ -29,15 +29,23 @@ All `/php` endpoints resolve auth through `accessLib.php`:
 
 1. `basedir.txt` next to the php files (one line) points at the deployment
    working dir **outside the web root** (default `/var/www/files/`);
-2. `access.ini` in that basedir: `JTI` (token id secret) and
-   `FORCECHECK=1` (forbids the localhost `./`-dev file fallback and the
-   automatic LOCALHOST demo login);
+2. `access.ini` in that basedir: `JTI` (token id — public, embedded in the
+   JWT payload; NOT a secret), `FORCECHECK=1`
+   (forbids the localhost `./`-dev file fallback), optional `[PROXY]`
+   allow-list (see below);
 3. `users.csv` in the basedir: `name,<bcrypt>[,role[,tokenMinutes]]` —
    role drives the tier (`user` vs `dummy`/`any`), the optional column 4
    caps the token lifetime (default 240 min, max 1440);
-4. `public.pem`/`private.pem` in the basedir;
-5. existing deployments keep working: `config.php` values are used when
-   the access.ini/basedir files are absent.
+4. `public.pem`/`private.pem` in the basedir.
+
+**Resolution rule (2026-12-12, owner decision — no more `config.php`):**
+files are taken from the basedir whenever `basedir.txt` is set and the
+file exists there — `access.ini`, `users.csv`, the `.pem` keys and
+`config.ini` (agent tiers/embedding/search/debug), always, local runs
+included (localhost detection covers `::1` as well as `127.0.0.1`).
+Otherwise **local access only**: the `./`-dev copies next to the php dir
+are used. There is no further fallback — remote callers without a usable
+basedir get a plain `no config path` 500.
 
 Committed template: `public/php/access.ini.example` (runtime access.ini is
 git-ignored; keep it in the basedir).
@@ -81,7 +89,7 @@ since the last chat request; in-web-root log paths are refused.
   hosted IONOS alike), Ollama's native `/api/embed` also accepted.
 - `[SEARCH]` — `backend` (`pg` with `dsn`, or `flat` with `flatUrl`).
 
-Auth reuses the datencafe JWT (same `config.php` keys/jti mechanics as
+Auth reuses the datencafe JWT (same accessLib keys/jti mechanics as
 `corsProxyExec2.php`, plus the role claim). The proxy is stateless: the
 client sends the whole `messages` array per call, so follow-ups work with
 zero server-side session state.
@@ -91,6 +99,13 @@ zero server-side session state.
 The loop is client-side (`services/agent.ts`); the page owns the graph.
 Reads run freely; writes (`addNode`, `configureNode`, `connectNode`,
 `removeNode`) are gated on an approved plan (or single direct ops).
+`configureNode` sets options by option id — valid ids, ranges and select
+choices come from `getState` (`options[].id/value/current`); unknown ids are
+refused with the valid ids listed, real `configure()` failures surface
+verbatim so the model can self-correct. The live option widths follow the
+app's own popover contract (value-pop nodes take the value array, mixed-pop
+nodes the JSON string — see `WorkFlow.vue`).
+
 Stages per prompts JSON: **search → scope → plan → build → review** — the
 model presents dataset/plan cards and ends its turn; the user confirms;
 each tool call appears as a trace chip. Tool manifests are MCP-shaped
@@ -199,8 +214,8 @@ EOF
 ### 4. CKAN keyword search (no index needed)
 
 `package_search`/`package_show` ride the phase-05 transport: direct fetch
-→ `corsProxy` (hosts must be allow-listed in `config.php` — see
-`config.php.example`).
+→ `corsProxy` (hosts must be allow-listed in `access.ini [PROXY]` — see
+`access.ini.example`).
 
 ## Journal and undo
 

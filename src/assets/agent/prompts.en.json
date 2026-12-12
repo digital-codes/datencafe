@@ -20,7 +20,7 @@
     "search_datasets": "Search the configured open-data portals. Keyword search (CKAN full text) by default; semantic: true runs server-side vector search (BGE-M3).",
     "get_dataset": "Details of one dataset: description and its distributions (title, format, URL).",
     "addNode": "Add a node of a given type from getCatalog. Needs an approved plan.",
-    "configureNode": "Set current values of a node's options by option id. Needs an approved plan.",
+    "configureNode": "Set current values of one node's options by option id: {id, currents: {<optionId>: value}}. Valid ids, ranges and select choices come from getState (options[].id / value / current) — never invent option ids. Needs an approved plan.",
     "connectNode": "Connect two nodes; target port defaults to the first free input. Needs an approved plan.",
     "removeNode": "Remove a node. Needs an approved plan."
   },
