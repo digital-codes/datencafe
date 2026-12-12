@@ -31,10 +31,22 @@ export interface PreviewData {
   rows: Array<Array<unknown>>;
 }
 
-// the catalogue digest the tools expose: node type groups only — option
-// schemas are learned per node via getState (they are built at runtime)
+// the catalogue digest the tools expose: per node the id, group, display
+// flag, localized label + description (nodeTypes.json info texts) and the
+// declared input ports — so the model knows what each node is, what it
+// needs and whether/when it can be configured (option details stay
+// per-node runtime knowledge learned via getState)
+export interface CatalogEntry {
+  id: string;
+  group: string;
+  display: boolean;
+  label: string;
+  info: string;
+  inputs: string[];
+}
+
 export interface CatalogDigest {
-  classnames: Array<{ id: string; group: string; display: boolean }>;
+  classnames: CatalogEntry[];
 }
 
 export interface DesignOpsSink {

@@ -39,7 +39,14 @@ useDesignOps().register({
   getCatalog: () => ({
     classnames: Object.entries(nodeTypes as Record<string, any>)
       .filter(([, def]) => def.implemented !== false)
-      .map(([id, def]) => ({ id, group: String(def.group ?? ""), display: def.display === true })),
+      .map(([id, def]) => ({
+        id,
+        group: String(def.group ?? ""),
+        display: def.display === true,
+        label: String(def.en?.label ?? id),
+        info: String(def.en?.info ?? ""),
+        inputs: [],
+      })),
   }),
   getPorts: () => [],
 });

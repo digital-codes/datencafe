@@ -14,7 +14,7 @@ digital-codes/ragExample/search (vector service).
 | semantic dataset search | `public/php/agentSearch.php` |
 | offline index builder | `tools/agentIndex.py` |
 | flat vector backend | `tools/flatSearch.py` |
-| tool registry (10 tools) | `src/services/agentTools.ts` |
+| tool registry (12 tools) | `src/services/agentTools.ts` |
 | validated write/read seam | `src/services/designOps.ts` (sink registered by `WorkFlow.vue`) |
 | chat store + tool loop | `src/services/agent.ts` |
 | change journal / undo | `src/services/journal.ts` |
@@ -99,12 +99,18 @@ zero server-side session state.
 The loop is client-side (`services/agent.ts`); the page owns the graph.
 Reads run freely; writes (`addNode`, `configureNode`, `connectNode`,
 `removeNode`) are gated on an approved plan (or single direct ops).
-`configureNode` sets options by option id — valid ids, ranges and select
-choices come from `getState` (`options[].id/value/current`); unknown ids are
-refused with the valid ids listed, real `configure()` failures surface
-verbatim so the model can self-correct. The live option widths follow the
-app's own popover contract (value-pop nodes take the value array, mixed-pop
-nodes the JSON string — see `WorkFlow.vue`).
+`getCatalog` carries per-node knowledge so the model plans correctly:
+localized label + description from `nodeTypes.json` (`en`/`de` info texts
+state what a node does and whether/when it is configurable — e.g.
+tableplot has NO options, charts expose axis options only after data is
+connected) plus the declared input ports. `configureNode` sets options by
+option id — valid ids, ranges and select choices come from
+`getState` (`options[].id/value/current`); unknown ids are refused with
+the valid ids listed, an options-less node names that fact, and real
+`configure()` failures surface verbatim so the model can self-correct.
+The live option widths follow the app's own popover contract (value-pop
+nodes take the value array, mixed-pop nodes the JSON string — see
+`WorkFlow.vue`).
 
 Stages per prompts JSON: **search → scope → plan → build → review** — the
 model presents dataset/plan cards and ends its turn; the user confirms;

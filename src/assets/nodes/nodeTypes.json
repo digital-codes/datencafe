@@ -7,11 +7,11 @@
         "consent": false,
         "en": {
             "label": "Load CSV file",
-            "info": "More text for a popup or tooltip"
+            "info": "Loads a CSV from a URL. Configure the url option before running — this node should be the pipeline start."
         },
         "de": {
             "label": "CSV Datei laden",
-            "info": "Mehr Text f\u00fcr den Tooltip. ieofhiwefhwifhweihfweifh. ndqienfn eiwpf"
+            "info": "Lädt eine CSV von einer URL. Vor dem Start die Option url setzen — Startknoten der Pipeline."
         },
         "expert": false,
         "exturl": true,
@@ -25,11 +25,11 @@
         "consent": false,
         "en": {
             "label": "Load JSON file",
-            "info": "More text for a popup or tooltip"
+            "info": "Loads JSON data from a URL (object or array shape)."
         },
         "de": {
             "label": "JSON Datei laden",
-            "info": "Mehr Text f\u00fcr den Tooltip. ieofhiwefhwifhweihfweifh. ndqienfn eiwpf"
+            "info": "Lädt JSON-Daten von einer URL (Objekt- oder Array-Form)."
         },
         "expert": false,
         "exturl": true,
@@ -43,11 +43,11 @@
         "consent": false,
         "en": {
             "label": "Load GeoJSON file",
-            "info": "More text for a popup or tooltip"
+            "info": "Loads GeoJSON from a URL for map nodes."
         },
         "de": {
             "label": "GeoJSON Datei laden",
-            "info": "Mehr Text f\u00fcr den Tooltip. ieofhiwefhwifhweihfweifh. ndqienfn eiwpf"
+            "info": "Lädt GeoJSON von einer URL für Karten-Knoten."
         },
         "expert": false,
         "exturl": true,
@@ -61,11 +61,11 @@
         "consent": false,
         "en": {
             "label": "Load Excel file",
-            "info": "More text for a popup or tooltip"
+            "info": "Loads an Excel (.xlsx) from a URL."
         },
         "de": {
             "label": "Excel Datei laden",
-            "info": "Mehr Text f\u00fcr den Tooltip. ieofhiwefhwifhweihfweifh. ndqienfn eiwpf"
+            "info": "Lädt eine Excel-Datei (.xlsx) von einer URL."
         },
         "expert": false,
         "exturl": true,
@@ -79,11 +79,11 @@
         "consent": false,
         "en": {
             "label": "Date description",
-            "info": "More text for a popup or tooltip. "
+            "info": "Shows dataset facts (row/column counts). Has its own options."
         },
         "de": {
             "label": "Datenbeschreibung",
-            "info": "Mehr Text f\u00fcr den Tooltip.Mehr Text f\u00fcr den Tooltip. ieofhiwefhwifhweihfweifh. ndqienfn eiwpf"
+            "info": "Zeigt Datenfakten (Zeilen-/Spaltenzahl). Hat eigene Optionen."
         },
         "expert": false,
         "exturl": false,
@@ -97,11 +97,11 @@
         "consent": false,
         "en": {
             "label": "Tabular view",
-            "info": "More text for a popup or tooltip"
+            "info": "Renders the incoming table as-is. NOT configurable — no options."
         },
         "de": {
             "label": "Tabellenansicht",
-            "info": "Mehr Text f\u00fcr den Tooltip"
+            "info": "Zeigt die eingehende Tabelle unverändert. NICHT konfigurierbar — es gibt keine Optionen."
         },
         "expert": false,
         "exturl": false,
@@ -115,11 +115,11 @@
         "consent": false,
         "en": {
             "label": "Line Chart",
-            "info": "More text for a popup or tooltip"
+            "info": "Line chart. Axis options (e.g. xaxis) appear ONLY after data is connected — read getState first."
         },
         "de": {
             "label": "Liniendiagramm",
-            "info": "Mehr Text f\u00fcr den Tooltip"
+            "info": "Liniendiagramm. Achsen-Optionen (z. B. xaxis) erscheinen ERST nach Datenanschluss — erst getState lesen."
         },
         "expert": false,
         "exturl": false,
@@ -133,11 +133,11 @@
         "consent": false,
         "en": {
             "label": "Bar Chart",
-            "info": "More text for a popup or tooltip"
+            "info": "Bar chart. Axis options appear ONLY after data is connected — read getState first."
         },
         "de": {
             "label": "Balkendiagramm",
-            "info": "Mehr Text f\u00fcr den Tooltip"
+            "info": "Balkendiagramm. Achsen-Optionen erscheinen ERST nach Datenanschluss — erst getState lesen."
         },
         "expert": false,
         "exturl": false,
@@ -151,11 +151,11 @@
         "consent": false,
         "en": {
             "label": "Scatter Plot",
-            "info": "More text for a popup or tooltip"
+            "info": "Scatter chart. Axis options appear ONLY after data is connected."
         },
         "de": {
             "label": "Punktwolke",
-            "info": "Mehr Text f\u00fcr den Tooltip"
+            "info": "Streudiagramm. Achsen-Optionen erscheinen ERST nach Datenanschluss."
         },
         "expert": true,
         "exturl": false,
@@ -169,11 +169,11 @@
         "consent": false,
         "en": {
             "label": "Histogram",
-            "info": "More text for a popup or tooltip"
+            "info": "Histogram. Options (column, bins) appear ONLY after data is connected."
         },
         "de": {
             "label": "Histogramm",
-            "info": "Mehr Text f\u00fcr den Tooltip"
+            "info": "Histogramm. Optionen (Spalte, Klassen) erscheinen ERST nach Datenanschluss."
         },
         "expert": true,
         "exturl": false,
@@ -187,11 +187,11 @@
         "consent": false,
         "en": {
             "label": "Trendline",
-            "info": "More text for a popup or tooltip"
+            "info": "Linear regression with plot. Options appear after data is connected."
         },
         "de": {
             "label": "Trendlinie",
-            "info": "Mehr Text f\u00fcr den Tooltip"
+            "info": "Lineare Regression mit Diagramm. Optionen erscheinen nach Datenanschluss."
         },
         "expert": true,
         "exturl": false,
@@ -205,11 +205,11 @@
         "consent": false,
         "en": {
             "label": "Clustering (K-Means)",
-            "info": "More text for a popup or tooltip"
+            "info": "K-means clustering. Options (columns, k) appear after data is connected."
         },
         "de": {
             "label": "Klassifzierung (K-Means)",
-            "info": "Mehr Text f\u00fcr den Tooltip"
+            "info": "K-Means-Clustering. Optionen (Spalten, k) erscheinen nach Datenanschluss."
         },
         "expert": true,
         "exturl": false,
@@ -223,11 +223,11 @@
         "consent": false,
         "en": {
             "label": "Geo Map",
-            "info": "More text for a popup or tooltip"
+            "info": "Map with point shapes from GeoJSON. Field options appear after GeoJSON is connected."
         },
         "de": {
             "label": "Karte",
-            "info": "Mehr Text f\u00fcr den Tooltip"
+            "info": "Karte mit Punktformen aus GeoJSON. Feld-Optionen erscheinen nach Anschluss der GeoJSON-Daten."
         },
         "expert": false,
         "exturl": false,
@@ -245,7 +245,7 @@
         },
         "de": {
             "label": "Farbcodierte Karte",
-            "info": "Mehr Text f\u00fcr den Tooltip"
+            "info": "Mehr Text für den Tooltip"
         },
         "expert": true,
         "exturl": false,
@@ -263,7 +263,7 @@
         },
         "de": {
             "label": "Scatter Plot",
-            "info": "Mehr Text f\u00fcr den Tooltip"
+            "info": "Mehr Text für den Tooltip"
         },
         "expert": true,
         "exturl": false,
@@ -281,7 +281,7 @@
         },
         "de": {
             "label": "Mosaik",
-            "info": "Mehr Text f\u00fcr den Tooltip"
+            "info": "Mehr Text für den Tooltip"
         },
         "expert": true,
         "exturl": false,
@@ -299,7 +299,7 @@
         },
         "de": {
             "label": "Verteilung",
-            "info": "Mehr Text f\u00fcr den Tooltip"
+            "info": "Mehr Text für den Tooltip"
         },
         "expert": false,
         "exturl": false,
@@ -313,11 +313,11 @@
         "consent": false,
         "en": {
             "label": "Add Rows",
-            "info": "More text for a popup or tooltip"
+            "info": "Stacks the rows of two inputs (B below A). NOT configurable — no options."
         },
         "de": {
-            "label": "Zeilen hinzuf\u00fcgen",
-            "info": "Mehr Text f\u00fcr den Tooltip"
+            "label": "Zeilen hinzufügen",
+            "info": "Stapelt die Zeilen zweier Eingaben (B unter A). NICHT konfigurierbar — keine Optionen."
         },
         "expert": false,
         "exturl": false,
@@ -331,11 +331,11 @@
         "consent": false,
         "en": {
             "label": "Add columns",
-            "info": "More text for a popup or tooltip"
+            "info": "Adds computed/joined columns onto input A. Options appear after both inputs are connected."
         },
         "de": {
-            "label": "Spalten hinzuf\u00fcgen",
-            "info": "Mehr Text f\u00fcr den Tooltip"
+            "label": "Spalten hinzufügen",
+            "info": "Fügt berechnete/sammengesetzte Spalten zu Eingabe A hinzu. Optionen erscheinen nach Anschluss beider Eingaben."
         },
         "expert": false,
         "exturl": false,
@@ -349,11 +349,11 @@
         "consent": false,
         "en": {
             "label": "Rename/drop columns",
-            "info": "Clear name to drop column"
+            "info": "Renames one or more columns. Options appear after data is connected."
         },
         "de": {
-            "label": "Spalten umbenennen/l\u00f6schen",
-            "info": "Namen l\u00f6schen um Spalte zu l\u00f6schen"
+            "label": "Spalten umbenennen/löschen",
+            "info": "Benennt eine oder mehrere Spalten um. Optionen erscheinen nach Datenanschluss."
         },
         "expert": false,
         "exturl": false,
@@ -367,11 +367,11 @@
         "consent": false,
         "en": {
             "label": "Join Data",
-            "info": "More text for a popup or tooltip"
+            "info": "Joins two tables on key columns (A and B). Options appear after both are connected."
         },
         "de": {
-            "label": "Daten zusammenf\u00fchren",
-            "info": "Mehr Text f\u00fcr den Tooltip"
+            "label": "Daten zusammenführen",
+            "info": "Verknüpft zwei Tabellen über Schlüsselspalten (A und B). Optionen erscheinen nach Anschluss beider Tabellen."
         },
         "expert": true,
         "exturl": false,
@@ -385,11 +385,11 @@
         "consent": false,
         "en": {
             "label": "Get group item values",
-            "info": "Select one columns as group and retrieve unique values"
+            "info": "Groups rows by column(s) and aggregates. Options appear after data is connected."
         },
         "de": {
             "label": "Gruppenwerte holen",
-            "info": "Eine Spalten zum Gruppieren ausw\u00e4hlen und die Elemente liefern"
+            "info": "Gruppiert Zeilen nach Spalten und aggregiert. Optionen erscheinen nach Datenanschluss."
         },
         "expert": true,
         "exturl": false,
@@ -406,8 +406,8 @@
             "info": "More text for a popup or tooltip"
         },
         "de": {
-            "label": "Zelle ausw\u00e4hlen",
-            "info": "Mehr Text f\u00fcr den Tooltip"
+            "label": "Zelle auswählen",
+            "info": "Mehr Text für den Tooltip"
         },
         "expert": true,
         "exturl": false,
@@ -424,8 +424,8 @@
             "info": "More text for a popup or tooltip"
         },
         "de": {
-            "label": "Spalten ausw\u00e4hlen",
-            "info": "Mehr Text f\u00fcr den Tooltip"
+            "label": "Spalten auswählen",
+            "info": "Mehr Text für den Tooltip"
         },
         "expert": true,
         "exturl": false,
@@ -439,11 +439,11 @@
         "consent": false,
         "en": {
             "label": "Select rows",
-            "info": "More text for a popup or tooltip"
+            "info": "Filters rows of A by a class value: mode/columns/filter. Port B (optional) carries the value list — e.g. from selvalues."
         },
         "de": {
-            "label": "Zeilen ausw\u00e4hlen",
-            "info": "Mehr Text f\u00fcr den Tooltip"
+            "label": "Zeilen auswählen",
+            "info": "Filtert Zeilen von A nach einem Klassenwert: mode/columns/filter. Port B (optional) trägt die Werteliste — z. B. von selvalues."
         },
         "expert": true,
         "exturl": false,
@@ -457,11 +457,11 @@
         "consent": false,
         "en": {
             "label": "Select group values",
-            "info": "Distinct values of one column as a single-column list — data classes for Select rows (port B)"
+            "info": "Emits the DISTINCT values of one column as a single-column list — data classes for SelectRows port B."
         },
         "de": {
-            "label": "Gruppenwerte ausw\u00e4hlen",
-            "info": "Eindeutige Werte einer Spalte als einspaltige Liste \u2014 Datenklassen f\u00fcr Zeilen ausw\u00e4hlen (Port B)"
+            "label": "Gruppenwerte auswählen",
+            "info": "Gibt die EINDEUTIGEN Werte einer Spalte als einspaltige Liste aus — Datenklassen für Zeilen auswählen (Port B)."
         },
         "expert": true,
         "exturl": false,
@@ -479,7 +479,7 @@
         },
         "de": {
             "label": "Skalare Operationen",
-            "info": "Mehr Text f\u00fcr den Tooltip"
+            "info": "Mehr Text für den Tooltip"
         },
         "expert": false,
         "exturl": false,
@@ -496,8 +496,8 @@
             "info": "More text for a popup or tooltip"
         },
         "de": {
-            "label": "Funktionen mit 2 Datens\u00e4tzen",
-            "info": "Mehr Text f\u00fcr den Tooltip"
+            "label": "Funktionen mit 2 Datensätzen",
+            "info": "Mehr Text für den Tooltip"
         },
         "expert": false,
         "exturl": false,
@@ -515,7 +515,7 @@
         },
         "de": {
             "label": "Daten gruppieren",
-            "info": "Mehr Text f\u00fcr den Tooltip"
+            "info": "Mehr Text für den Tooltip"
         },
         "expert": true,
         "exturl": false,
@@ -533,7 +533,7 @@
         },
         "de": {
             "label": "Datenpool",
-            "info": "Mehr Text f\u00fcr den Tooltip"
+            "info": "Mehr Text für den Tooltip"
         },
         "expert": true,
         "exturl": false,
@@ -551,7 +551,7 @@
         },
         "de": {
             "label": "Korrelation",
-            "info": "Mehr Text f\u00fcr den Tooltip"
+            "info": "Mehr Text für den Tooltip"
         },
         "expert": true,
         "exturl": false,
@@ -569,7 +569,7 @@
         },
         "de": {
             "label": "Zahl",
-            "info": "Mehr Text f\u00fcr den Tooltip"
+            "info": "Mehr Text für den Tooltip"
         },
         "expert": false,
         "exturl": false,
@@ -587,7 +587,7 @@
         },
         "de": {
             "label": "Text",
-            "info": "Mehr Text f\u00fcr den Tooltip"
+            "info": "Mehr Text für den Tooltip"
         },
         "expert": false,
         "exturl": false,
@@ -605,7 +605,7 @@
         },
         "de": {
             "label": "Wiederholung",
-            "info": "Mehr Text f\u00fcr den Tooltip"
+            "info": "Mehr Text für den Tooltip"
         },
         "expert": true,
         "exturl": false,
@@ -622,8 +622,8 @@
             "info": "More text for a popup or tooltip"
         },
         "de": {
-            "label": "Z\u00e4hler",
-            "info": "Mehr Text f\u00fcr den Tooltip"
+            "label": "Zähler",
+            "info": "Mehr Text für den Tooltip"
         },
         "expert": false,
         "exturl": false,
@@ -641,7 +641,7 @@
         },
         "de": {
             "label": "Webcam",
-            "info": "Mehr Text f\u00fcr den Tooltip"
+            "info": "Mehr Text für den Tooltip"
         },
         "expert": true,
         "exturl": false,
@@ -659,7 +659,7 @@
         },
         "de": {
             "label": "Zeichnung",
-            "info": "Mehr Text f\u00fcr den Tooltip"
+            "info": "Mehr Text für den Tooltip"
         },
         "expert": true,
         "exturl": false,
@@ -673,11 +673,11 @@
         "consent": false,
         "en": {
             "label": "Random Data Generator",
-            "info": "More text for a popup or tooltip"
+            "info": "Generates random numbers (demo data). Static options: cols (outputs), text, rows, period, run=1 to start."
         },
         "de": {
             "label": "Zufallsdaten Generator",
-            "info": "Mehr Text f\u00fcr den Tooltip"
+            "info": "Erzeugt Zufallszahlen (Demodaten). Statische Optionen: cols (Ausgänge), text, rows, period, run=1 zum Start."
         },
         "expert": false,
         "exturl": false,
@@ -691,11 +691,11 @@
         "consent": false,
         "en": {
             "label": "IoT Realtime",
-            "info": "Live data from IoT server"
+            "info": "Receives realtime WebSocket data topic-wise. Static options: endpoint, device, pwd, run."
         },
         "de": {
             "label": "IoT Echtzeit",
-            "info": "Echtzeit Daten vom IoT Server"
+            "info": "Empfängt Realtime-Daten per WebSocket. Statische Optionen: endpoint, device, pwd, run."
         },
         "expert": true,
         "exturl": false,

@@ -1736,14 +1736,35 @@ designOps.register({
     });
   },
   getCatalog() {
+    // input ports per class (mirror the class constructors — same values
+    // the drag-edge/port validation works with); generators have none
+    const INPUT_PORTS: Record<string, string[]> = {
+      loadcsv: [], loadjson: [], loadgeo: [], loadexcel: [],
+      randomgen: [], realtime: [], webcam: [],
+      datainfo: ["A"], tableplot: ["A"], lineplot: ["A"], barplot: ["A"],
+      scatterplot: ["A"], histoplot: ["A"], linregress: ["A"],
+      kmeanscluster: ["A"], pointmap: ["A"],
+      addrows: ["A", "B"], addcols: ["A", "B"], joindata: ["A", "B"],
+      renamecols: ["A"], grpitems: ["A"], selrows: ["A", "B"], selvalues: ["A"],
+    };
+    const lang = userStore.getLang();
     return {
       classnames: Object.entries(nodeTypeDefs)
         .filter(([, defs]) => (defs as any).implemented !== false)
-        .map(([id, defs]) => ({
-          id,
-          group: String((defs as any).group ?? ""),
-          display: (defs as any).display === true,
-        })),
+        .map(([id, defs]) => {
+          const texts = ((defs as any)[lang] ?? (defs as any).en ?? {}) as {
+            label?: string;
+            info?: string;
+          };
+          return {
+            id,
+            group: String((defs as any).group ?? ""),
+            display: (defs as any).display === true,
+            label: String(texts.label ?? id),
+            info: String(texts.info ?? ""),
+            inputs: INPUT_PORTS[id] ?? [],
+          };
+        }),
     };
   },
   getPorts(classname: string): string[] {
