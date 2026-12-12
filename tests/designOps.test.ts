@@ -5,7 +5,7 @@
 // misleading "invalid option" message.
 import { describe, it, expect, beforeEach } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
-import { useDesignOps, DesignOpsSink } from "@/services/designOps";
+import { useDesignOps, boundCatalogInfo, type DesignOpsSink } from "@/services/designOps";
 
 const baseSink = (over: Partial<DesignOpsSink> = {}): DesignOpsSink => ({
   addNode: async () => "N1",
@@ -70,5 +70,14 @@ describe("designOps configure error contract", () => {
     await expect(ops.configureNode("N5", { run: 1 })).rejects.toThrow(
       "Invalid config at run"
     );
+  });
+});
+
+describe("boundCatalogInfo (one-result catalog digest)", () => {
+  it("truncates to the cap and flattens whitespace", () => {
+    expect(boundCatalogInfo("A  very\nlong   text that exceeds")).toBe("A very long text that exceeds");
+    expect(boundCatalogInfo("x".repeat(150)).length).toBe(100);
+    expect(boundCatalogInfo("x".repeat(150)).endsWith("…")).toBe(true);
+    expect(boundCatalogInfo("short")).toBe("short");
   });
 });

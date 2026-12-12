@@ -73,8 +73,12 @@ export class LinRegress extends DcNode {
     // pick first column as x
     const cols = df.columnNames();
     if (cols.length < 2) {
-      // regression needs an x and a y column
-      DcNode.print("Not enough columns on " + this.id + ", skipping draw");
+      // regression needs an x and a y column — say so visibly instead of
+      // failing silently (live test: the node looked broken with 1 column)
+      DcNode.print(
+        "Not enough columns on " + this.id + " (regression needs TWO numeric columns: x over y) — connect a source with >= 2 columns or configure the generator with cols >= 2"
+      );
+      this.configured = false;
       return;
     }
     // check dataspecs

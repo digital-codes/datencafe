@@ -13,7 +13,7 @@
     "review": "The build is done. Summarise in one or two sentences what the pipeline now does, name the data paths (which node feeds which), and offer next steps: export the design, undo steps, or modify a part. Chat requests like 'discard the last step' you execute with revertDesign."
   },
   "tools": {
-    "getCatalog": "Compact digest of every node class: id, group, localized label + description (what it does, whether/when it is configurable) and required input ports. Build plans only from these node ids. Chart/processing nodes expose their options in getState AFTER data is connected; nodes whose getState shows an empty options list cannot be configured.",
+    "getCatalog": "Compact digest of every node class: id, group, localized label + description (what it does, whether/when it is configurable) and required input ports. CALL IT ONCE per session — the digest is stable; re-calling changes nothing. Build plans only from these node ids. Chart/processing nodes expose their options in getState AFTER data is connected; nodes whose getState shows an empty options list cannot be configured.",
     "getState": "Current pipeline state: nodes with live options, edges, per-port data schemas (specs), recent journal entries.",
     "getPreview": "First rows of a node's stored data (max 5 rows).",
     "peek_dataset": "Fetch a candidate resource URL and report its columns, dtypes and 3 sample rows WITHOUT creating a node.",

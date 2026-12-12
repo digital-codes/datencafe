@@ -92,6 +92,11 @@
       "expert": "Enable all options",
       "fullsize": "Save flow with all data (might be large!)",
       "conflict": "Import requires consent. Adjust settings!"
+    },
+    "groups": {
+      "source": "Source",
+      "processing": "Processing",
+      "display": "Display"
     }
   },
   "login": {

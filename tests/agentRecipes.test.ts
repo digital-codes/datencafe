@@ -41,6 +41,7 @@ describe("agent recipes (skills layer)", () => {
       expect(Object.keys(r).sort()).toEqual(["id", "summary", "title"]);
     }
     expect(list.map((r) => r.id)).toContain("filter-by-data-class");
+    expect(list.map((r) => r.id)).toContain("random-demo-with-trend");
   });
 
   it("get_recipe returns the full ordered steps; unknown ids self-correct", async () => {
@@ -54,6 +55,15 @@ describe("agent recipes (skills layer)", () => {
     expect(out.result!.steps[0]).toMatch(/loadcsv/);
     expect(JSON.stringify(out.result)).toContain("selvalues");
     expect(JSON.stringify(out.result)).toContain("selrows");
+
+    const trend = (await executeTool("get_recipe", { id: "random-demo-with-trend" }, ctx)) as {
+      ok: boolean;
+      result?: { steps: string[]; notes: string };
+    };
+    expect(trend.ok).toBe(true);
+    // two numeric columns are a hard prerequisite for the regression line
+    expect(trend.result!.steps.join(" ")).toContain("cols: 2");
+    expect(trend.result!.steps.join(" ")).toContain("linregress");
 
     const bad = (await executeTool("get_recipe", { id: "nope" }, ctx)) as {
       ok: boolean;

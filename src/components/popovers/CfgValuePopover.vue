@@ -1,5 +1,6 @@
 <template>
   <div v-if="open" class="pop-content dc-pad">
+    <p v-if="head" class="node-head">{{ head }}</p>
     <p>{{ $t("flow.cfg.params") }}</p>
     <div>
     <span v-for="(option,idx) in options" :key="option.id">
@@ -44,6 +45,7 @@ const vals = ref<(string | number | undefined)[]>([])
 const props = withDefaults(
   defineProps<{
     signal: string
+    head?: string
     options: CfgValueParms[]
     open?: boolean
   }>(),
@@ -77,6 +79,11 @@ const close = async () => {
   max-height: calc(80vh - 100px);
   max-width: calc(100vw - 200px);
   overflow: clip;
+}
+
+.node-head {
+  font-weight: 600;
+  color: var(--dc-text);
 }
 
 .row {

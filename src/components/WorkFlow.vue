@@ -39,6 +39,7 @@ import {
 
 // provider/subscriber
 import { PubStore } from "@/services/PubStore";
+import i18n from "@/i18n";
 const providers = PubStore();
 
 // user store
@@ -48,7 +49,7 @@ const userStore = UserStore();
 // change journal (phase 08): all design modifications — agent and manual —
 // traced here at the chokepoints and undoable from the agent pane
 import { useJournal, type JournalActor, type NodeSnapshot } from "@/services/journal";
-import { useDesignOps, mapCurrents, validatePort } from "@/services/designOps"; const designOps = useDesignOps();
+import { useDesignOps, mapCurrents, validatePort, boundCatalogInfo } from "@/services/designOps"; const designOps = useDesignOps();
 const journal = useJournal();
 
 // delay timer
@@ -238,6 +239,11 @@ const inputselPorts = ref<Record<string, unknown>>({});
 const cfgValueOptions = ref<any[]>([]);
 const cfgSelectOptions = ref<any>({});
 const cfgMixedOptions = ref<any[]>([]);
+// node type head line in the config popovers (the symbol alone does not
+// always say what a node is): "<label> (<classname>) · <group>"
+const cfgValueHead = ref("");
+const cfgSelectHead = ref("");
+const cfgMixedHead = ref("");
 const importDt = ref<any>(null);
 
 let ctxDone: ((x: PopResult) => void) | null = null;
@@ -724,7 +730,7 @@ const cfgValueClosed = () => {
   popover.value.open = false;
 };
 
-const openCfgValuePopover = async (options: any) => {
+const openCfgValuePopover = async (options: any, head = "") => {
   // set popup handler
   eventBus.off("popUp");
   eventBus.on("popUp", (data: unknown) => {
@@ -744,6 +750,7 @@ const openCfgValuePopover = async (options: any) => {
   cfgValueResult.value = null;
   cfgValueKey.value++; // fresh popover state per open
   cfgValueOptions.value = options;
+  cfgValueHead.value = head;
   cfgValueOpen.value = true;
   popover.value = { open: true, dismiss: cfgValueFinish };
   const x = await new Promise<PopResult>((resolve) => {
@@ -772,7 +779,7 @@ const cfgSelectClosed = () => {
   popover.value.open = false;
 };
 
-const openCfgSelectPopover = async (options: any) => {
+const openCfgSelectPopover = async (options: any, head = "") => {
   // set popup handler
   eventBus.off("popUp");
   eventBus.on("popUp", (data: unknown) => {
@@ -792,6 +799,7 @@ const openCfgSelectPopover = async (options: any) => {
   cfgSelectResult.value = null;
   cfgSelectKey.value++; // fresh popover state per open
   cfgSelectOptions.value = options;
+  cfgSelectHead.value = head;
   cfgSelectOpen.value = true;
   popover.value = { open: true, dismiss: cfgSelectFinish };
   const x = await new Promise<PopResult>((resolve) => {
@@ -820,7 +828,7 @@ const cfgMixedClosed = () => {
   popover.value.open = false;
 };
 
-const openCfgMixedPopover = async (options: any) => {
+const openCfgMixedPopover = async (options: any, head = "") => {
   // set popup handler
   eventBus.off("popUp");
   eventBus.on("popUp", (data: unknown) => {
@@ -840,6 +848,7 @@ const openCfgMixedPopover = async (options: any) => {
   cfgMixedResult.value = null;
   cfgMixedKey.value++; // fresh popover state per open
   cfgMixedOptions.value = options;
+  cfgMixedHead.value = head;
   cfgMixedOpen.value = true;
   popover.value = { open: true, dismiss: cfgMixedFinish };
   const x = await new Promise<PopResult>((resolve) => {
@@ -1109,6 +1118,17 @@ async function removeFlowNode(id: string, actor: JournalActor | null = "user") {
   nodeList.value.splice(idx, 1);
 }
 
+// head line from nodeTypes definitions: localized label + classname + group
+function nodeHead(instance: any): string {
+  const defs: any = (nodeTypeDefs as any)[instance.classname] ?? {};
+  const texts = defs[userStore.getLang()] ?? defs.en ?? {};
+  const label = String(texts.label ?? instance.classname);
+  const base = `${label} (${instance.classname})`;
+  const groupKey = defs.group ? `flow.groups.${defs.group}` : "";
+  const group = groupKey ? i18n.global.t(groupKey) : "";
+  return group && !group.startsWith("flow.groups") ? `${base} · ${group}` : base;
+}
+
 async function configNode(instance: any) {
   console.log("Node config:", instance.id);
   console.log("Config:", instance.config);
@@ -1121,7 +1141,7 @@ async function configNode(instance: any) {
   let config: any = {};
   switch (instance.config.pop) {
     case "value":
-      config = await openCfgValuePopover(instance.config.options);
+      config = await openCfgValuePopover(instance.config.options, nodeHead(instance));
       if (config.role == "button") {
         config = JSON.parse(config.data.value);
         console.log("Updating instance with ", config);
@@ -1130,7 +1150,7 @@ async function configNode(instance: any) {
       }
       break;
     case "select":
-      config = await openCfgSelectPopover(instance.config.options);
+      config = await openCfgSelectPopover(instance.config.options, nodeHead(instance));
       if (config.role == "button") {
         config = config.data.value;
         console.log("Updating instance with ", config);
@@ -1140,7 +1160,7 @@ async function configNode(instance: any) {
       break;
     case "mixed":
       console.log(instance.config.options);
-      config = await openCfgMixedPopover(instance.config.options);
+      config = await openCfgMixedPopover(instance.config.options, nodeHead(instance));
       if (config.role == "button") {
         config = config.data.value;
         console.log("Updating instance with ", config);
@@ -1761,7 +1781,7 @@ designOps.register({
             group: String((defs as any).group ?? ""),
             display: (defs as any).display === true,
             label: String(texts.label ?? id),
-            info: String(texts.info ?? ""),
+            info: boundCatalogInfo(String(texts.info ?? "")),
             inputs: INPUT_PORTS[id] ?? [],
           };
         }),
@@ -2471,7 +2491,7 @@ const openSettings = () => {
     @close="cfgValueClosed"
   >
     <div class="pop-panel">
-      <CfgValuePop :key="cfgValueKey" signal="popUp" :options="cfgValueOptions" />
+      <CfgValuePop :key="cfgValueKey" signal="popUp" :options="cfgValueOptions" :head="cfgValueHead" />
     </div>
   </va-dropdown>
   <va-dropdown
@@ -2484,7 +2504,7 @@ const openSettings = () => {
     @close="cfgSelectClosed"
   >
     <div class="pop-panel">
-      <CfgSelectPop :key="cfgSelectKey" signal="popUp" :options="cfgSelectOptions" />
+      <CfgSelectPop :key="cfgSelectKey" signal="popUp" :options="cfgSelectOptions" :head="cfgSelectHead" />
     </div>
   </va-dropdown>
   <va-dropdown
@@ -2497,7 +2517,7 @@ const openSettings = () => {
     @close="cfgMixedClosed"
   >
     <div class="pop-panel">
-      <CfgMixedPop :key="cfgMixedKey" signal="popUp" :options="cfgMixedOptions" />
+      <CfgMixedPop :key="cfgMixedKey" signal="popUp" :options="cfgMixedOptions" :head="cfgMixedHead" />
     </div>
   </va-dropdown>
   <va-dropdown

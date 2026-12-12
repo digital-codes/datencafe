@@ -28,6 +28,54 @@ import { DEVPROXY } from "@/services/GlobalDefs";
 // optional server-side debug log (config.ini [DEBUG])
 const WRITE_TOOLS = new Set(["addNode", "configureNode", "connectNode", "removeNode", "revertDesign"]);
 
+// tool payload caps: tool results render once at 6000 chars (a complete
+// getCatalog fits — a truncated catalog made small models re-call
+// getCatalog identically until the budget stopped them, live test
+// 2026-12-12), the wire carries tool contents up to 6000 and flattened
+// tagged-path results up to 4000
+const TOOL_RESULT_CAP = 6000;
+const WIRE_TOOL_CAP = 6000;
+const WIRE_FLAT_CAP = 4000;
+
+// loop anti-churn: max tool_calls acted on per assistant message (the rest
+// get protocol-safe "skipped" answers) and how often the SAME deterministic
+// read may repeat before the loop refuses it (reads re-run after writes —
+// the state anchor re-states the design anyway)
+const SALVO_CAP = 3;
+const SAME_CALL_CAP = 3;
+
+// deterministic reads whose identical repeat adds nothing new (writes in
+// between change their results — the guard resets on every write)
+const REPEAT_GUARDED_READS = new Set(["getCatalog", "getState", "getPreview"]);
+
+// pure repeat-guard step for the run loops: updates the guard state and
+// decides whether the call may execute (exported for tests)
+export function repeatGuard(
+  state: { lastSig: string; count: number },
+  sig: string,
+  isWrite: boolean
+): { skip: boolean; error?: string } {
+  if (isWrite) {
+    state.lastSig = "";
+    state.count = 0;
+    return { skip: false };
+  }
+  if (sig !== state.lastSig) {
+    state.lastSig = sig;
+    state.count = 1;
+    return { skip: false };
+  }
+  state.count++;
+  if (state.count > SAME_CALL_CAP) {
+    return {
+      skip: true,
+      error:
+        `repeated identical call (#${state.count}) — the previous result stands; act on it or finish your turn`,
+    };
+  }
+  return { skip: false };
+}
+
 export type AgentRole = "user" | "assistant" | "system" | "tool";
 
 export interface DatasetCard {
@@ -193,20 +241,38 @@ export const useAgent = defineStore("agent", {
     },
 
     // execute tagged tool calls from small models; failures land as trace
-    // entries and become repair context in the next round. Returns the
-    // number of consecutive failures at the END of the batch (for the
-    // caller's tool-error cap).
+    // entries and become repair context in the next round. Repeats of
+    // deterministic reads are refused via the same guard state the native
+    // loop uses (passed in from the run). Returns the number of consecutive
+    // failures at the END of the batch (for the caller's tool-error cap).
     async runExtractedCalls(
       extracted: ExtractedCall[],
       trace: TraceEntry[],
       prompt: AgentPrompts,
-      writeAllowed: boolean
+      writeAllowed: boolean,
+      repeatState?: { lastSig: string; count: number }
     ): Promise<number> {
       let consec = 0;
       for (const c of extracted) {
+        const isWrite = ["addNode", "configureNode", "connectNode", "removeNode", "revertDesign"].includes(c.tool);
+        if (repeatState) {
+          const verdict = repeatGuard(repeatState, JSON.stringify([c.tool, c.arguments]), isWrite);
+          if (verdict.skip) {
+            trace.push({
+              tool: c.tool,
+              label: `${c.tool} — repeat refused`,
+              detail: JSON.stringify(c.arguments).slice(0, 80),
+              ok: false,
+              at: Date.now(),
+            });
+            consec++;
+            continue;
+          }
+        }
         const toolCtx: ToolContext = { actor: "agent", writeAllowed };
         const outcome = await executeTool(c.tool, c.arguments, toolCtx);
         consec = outcome.ok ? 0 : consec + 1;
+        if (outcome.ok && isWrite) this.statusDirty = true;
         if (outcome.ok && WRITE_TOOLS.has(c.tool)) this.statusDirty = true;
         const label =
           prompt.texts.traceLabels[c.tool] ??
@@ -221,7 +287,7 @@ export const useAgent = defineStore("agent", {
         if (outcome.ok) {
           this.push({
             role: "tool",
-            content: JSON.stringify(outcome.result).slice(0, 4000),
+            content: JSON.stringify(outcome.result).slice(0, TOOL_RESULT_CAP),
             toolName: c.tool,
           } as Partial<ChatMessage> as any);
           const toolMsg: any = this.messages[this.messages.length - 1];
@@ -242,7 +308,7 @@ export const useAgent = defineStore("agent", {
       const system = [{ role: "system", content: anchor ? `${systemContent}\n${anchor}` : systemContent }];
       let hist = this.wireContents(this.trimmedHistory(prompt)).slice(1);
       hist = hist.map((m) =>
-        m.role === "tool" ? { ...m, content: String(m.content).slice(0, 1500) } : m
+        m.role === "tool" ? { ...m, content: String(m.content).slice(0, WIRE_TOOL_CAP) } : m
       );
       const size = (arr: Array<Record<string, unknown>>) => JSON.stringify(arr).length;
       const limit = prompt.config.maxChars;
@@ -295,7 +361,7 @@ export const useAgent = defineStore("agent", {
               // but the cap keeps each blob small from the start)
               return {
                 role: "user",
-                content: `[tool result ${m.toolName ?? ""}] ${String(m.content).slice(0, 1500)}`,
+                content: `[tool result ${m.toolName ?? ""}] ${String(m.content).slice(0, WIRE_FLAT_CAP)}`,
               };
             }
           }
@@ -331,6 +397,7 @@ export const useAgent = defineStore("agent", {
       const toolErrorCap = 3; // consecutive failed tool calls before an
                               // honest stop (the live test replay loop)
       let consecErrors = 0;
+      const repeatState = { lastSig: "", count: 0 }; // read-repeat guard
       const journal = useJournal();
       if (journal.entries.length !== this.lastJournalLen) {
         // manual or agent design changes since the last request
@@ -395,7 +462,7 @@ export const useAgent = defineStore("agent", {
             lastAssistant.__wire = true;
             lastAssistant.wireToolCalls = msg.tool_calls;
 
-            for (const call of msg.tool_calls) {
+            for (const [idx, call] of msg.tool_calls.entries()) {
               const name = call?.function?.name ?? "";
               let args: Record<string, unknown> = {};
               try {
@@ -404,6 +471,42 @@ export const useAgent = defineStore("agent", {
                   : (call?.function?.arguments ?? {});
               } catch {
                 args = {};
+              }
+              const pushTool = (content: string) => {
+                this.push({
+                  role: "tool",
+                  content,
+                  toolCallId: call?.id,
+                  toolName: name,
+                } as Partial<ChatMessage> as any);
+                (this.messages[this.messages.length - 1] as any).__wire = true;
+              };
+              if (idx >= SALVO_CAP) {
+                // protocol-safe: every tool_call_id needs an answer, but the
+                // loop acts on ONE action per turn (small models emit salvos)
+                pushTool("skipped: send ONE tool call per turn.");
+                continue;
+              }
+              const sig = JSON.stringify([name, args]);
+              const verdict = repeatGuard(
+                repeatState,
+                sig,
+                WRITE_TOOLS.has(name)
+              );
+              if (verdict.skip) {
+                // same deterministic read repeated identically — refuse
+                // without executing (counts into the honest-stop budget)
+                pushTool(`ERROR: ${name} ${verdict.error}`);
+                consecErrors++;
+                journal.lastError = verdict.error ?? "";
+                trace.push({
+                  tool: name,
+                  label: `${name} — repeat refused`,
+                  detail: JSON.stringify(args).slice(0, 80),
+                  ok: false,
+                  at: Date.now(),
+                });
+                continue;
               }
               const toolCtx: ToolContext = { actor: "agent", writeAllowed: ctxWriteAllowed() };
               const outcome = await executeTool(name, args, toolCtx);
@@ -421,17 +524,11 @@ export const useAgent = defineStore("agent", {
                 at: Date.now(),
               });
               journal.lastError = outcome.ok ? "" : outcome.error ?? "";
-              const resultText = outcome.ok
-                ? JSON.stringify(outcome.result).slice(0, 4000)
-                : `ERROR: ${outcome.error}`;
-              this.push({
-                role: "tool",
-                content: resultText,
-                toolCallId: call?.id,
-                toolName: name,
-              } as Partial<ChatMessage> as any);
-              const toolMsg: any = this.messages[this.messages.length - 1];
-              toolMsg.__wire = true;
+              pushTool(
+                outcome.ok
+                  ? JSON.stringify(outcome.result).slice(0, TOOL_RESULT_CAP)
+                  : `ERROR: ${outcome.error}`
+              );
             }
             if (consecErrors >= toolErrorCap) {
               // honest early stop: this failure loop (live test: repeated
@@ -451,7 +548,8 @@ export const useAgent = defineStore("agent", {
               extracted.calls,
               trace,
               prompt,
-              ctxWriteAllowed()
+              ctxWriteAllowed(),
+              repeatState
             );
             consecErrors = trailingErrors;
             if (consecErrors >= toolErrorCap) {
@@ -529,6 +627,7 @@ export const useAgent = defineStore("agent", {
       }
       this.running = true;
       const trace: TraceEntry[] = [];
+      const repeatState = { lastSig: "", count: 0 };
       try {
         for (let step = 0; step < prompt.config.maxSteps; step++) {
           const wire = this.buildWire(prompt, prompt.jsonFallback);
@@ -572,6 +671,26 @@ export const useAgent = defineStore("agent", {
             });
             break;
           }
+          const verdict = repeatGuard(
+            repeatState,
+            JSON.stringify([String(action.tool), action.arguments ?? {}]),
+            WRITE_TOOLS.has(String(action.tool))
+          );
+          if (verdict.skip) {
+            trace.push({
+              tool: String(action.tool),
+              label: `${String(action.tool)} — repeat refused`,
+              detail: JSON.stringify(action.arguments ?? {}).slice(0, 80),
+              ok: false,
+              at: Date.now(),
+            });
+            this.push({
+              role: "user",
+              content: `ERROR: ${verdict.error}`,
+              hidden: true,
+            } as Partial<ChatMessage> as any);
+            continue;
+          }
           const toolCtx: ToolContext = { actor: "agent", writeAllowed: this.planApproved || !this.pendingPlan };
           const outcome = await executeTool(String(action.tool), action.arguments ?? {}, toolCtx);
           trace.push({
@@ -583,7 +702,7 @@ export const useAgent = defineStore("agent", {
           });
           this.push({
             role: "tool",
-            content: outcome.ok ? JSON.stringify(outcome.result).slice(0, 4000) : `ERROR: ${outcome.error}`,
+            content: outcome.ok ? JSON.stringify(outcome.result).slice(0, TOOL_RESULT_CAP) : `ERROR: ${outcome.error}`,
             toolName: String(action.tool),
             trace: trace.slice(),
           } as Partial<ChatMessage> as any);

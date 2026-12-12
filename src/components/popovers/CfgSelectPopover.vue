@@ -1,5 +1,6 @@
 <template>
   <div v-if="open" class="pop-content dc-pad">
+    <p v-if="head" class="node-head">{{ head }}</p>
     <p>{{ $t("flow.cfg.params") }}</p>
     <div>
       <span>
@@ -34,6 +35,7 @@ export interface CfgSelectParms {
 const props = withDefaults(
   defineProps<{
     signal: string
+    head?: string
     options: CfgSelectParms
     open?: boolean
   }>(),
@@ -73,6 +75,11 @@ const cancel = async () => {
   max-height: calc(80vh - 100px);
   max-width: calc(100vw - 200px);
   overflow: clip;
+}
+
+.node-head {
+  font-weight: 600;
+  color: var(--dc-text);
 }
 
 .row {

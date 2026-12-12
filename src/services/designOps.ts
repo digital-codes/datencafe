@@ -97,6 +97,15 @@ export function mapCurrents(
   return { ok, nextOptions: nextOptions as Array<Record<string, unknown>> };
 }
 
+// compact per-node description bound for the catalog digest: the whole
+// catalog must fit ONE tool result (the chat loop caps result strings;
+// a truncated catalog used to trigger identical getCatalog re-calls
+// until the step budget stopped the run — live test 2026-12-12)
+export function boundCatalogInfo(info: string, max = 100): string {
+  const s = info.replace(/\s+/g, " ").trim();
+  return s.length > max ? s.slice(0, max - 1) + "…" : s;
+}
+
 // pick/validate a connection port: a requested port must be declared; without
 // one, the first free input is picked
 export function validatePort(

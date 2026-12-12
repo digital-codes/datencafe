@@ -15,6 +15,21 @@
         "Prüfe mit getPreview am Diagrammknoten und melde, was gebaut wurde."
       ],
       "notes": "Pro selrows-Knoten wird genau ein Klassenwert ausgewählt; für zwei Stadtteile einen zweiten selrows an derselben selvalues-Ausgabe ansetzen (oder 'equal' vs. 'not equal'). Der Vergleichsmodus (less/greater/…) funktioniert auch bei numerischen Klassenspalten."
+    },
+    {
+      "id": "random-demo-with-trend",
+      "title": "Demodaten mit Trendlinie (Zufallsgenerator + Liniendiagramm + Regression)",
+      "summary": "Aufbau einer in sich geschlossenen Demo ohne Datensatz: Zufallszahlen streamen in ein Liniendiagramm und eine eingeblendete lineare Regressionslinie.",
+      "goal": "Ein Streudiagramm der erzeugten Werte plus Regressionslinie (Trend) — ohne Datensatz.",
+      "steps": [
+        "addNode 'randomgen' — kein Eingang nötig (Generator).",
+        "getState randomgen: statische Optionen (cols, text, rows, period, run). Ein Trend braucht BEIDE Achsen: configureNode {cols: 2, text: 0, rows: 30, period: 5, run: 1} — der Generator streamt dann zwei numerische Spalten (COL1 als unabhängige Variable/x, COL2 als abhängige/y). Mit nur einer Spalte gibt es keine Regression.",
+        "addNode 'lineplot' und connectNode randomgen -> lineplot (Port A) für den Rohstrom; Achsen-Optionen erscheinen nach Datenfluss — getState lesen, Voreinstellungen behalten.",
+        "addNode 'linregress' — DAS ist der Trendlinien-Knoten: er zeichnet EIGENES Streudiagramm der Punkte mit der Regressionslinie (kein Overlay auf einem bestehenden lineplot). connectNode randomgen -> linregress (Port A).",
+        "getState linregress nach Anschluss: xaxis/yaxis wählen die unabhängige/abhängige Spalte (Voreinstellung: letzte Spalte als x, erste als y); nur anpassen, wenn die Auswahl unpassend ist.",
+        "Melde: welche Knoten existieren, welche Spalten x/y sind, und dass der Generator bis run=0 (oder Knoten-Entfernung) läuft."
+      ],
+      "notes": "Nutze dies, wenn Demodaten/Zufallszahlen gewünscht sind statt einer Portalsuche. 'Trendlinie' entspricht dem linregress-Knoten — sein Diagramm ist Punktwolke PLUS Trendlinie; er braucht >= 2 numerische Spalten (x über y), sonst bleibt er leer. cols > 2 liefert weitere parallele Ströme; die Achsen-Optionen wählen die Spalten."
     }
   ]
 }

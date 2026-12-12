@@ -324,17 +324,27 @@ describe("wire budget trimming (buildWire)", () => {
     // the system prompt always survives; the newest entries are the last
     expect(wire[0].role).toBe("system");
     expect(wire.length > 2).toBe(true);
-    expect(String((wire[wire.length - 1] as any).content).length).toBeLessThanOrEqual(4000);
+    // flattened tool results carry the 4000-char flat cap + the label prefix
+    expect(String((wire[wire.length - 1] as any).content).length).toBeLessThanOrEqual(4100);
   });
 
   it("caps individual tool payloads on the wire", async () => {
     setActivePinia(createPinia());
     const { useAgent } = await import("@/services/agent");
-    const agent = useAgent();
     const prompt = (await import("@/services/agentPrompts")).agentPrompts("en");
+    const agent = useAgent();
     agent.push({ role: "tool", content: "z".repeat(20000), toolName: "getState", __wire: true } as any);
+    // non-anchored (tagged-path) tool results are flattened user context;
+    // the flat cap (4000) must still swallow a complete getCatalog digest
+    agent.push({ role: "tool", content: "z".repeat(5000), toolName: "getCatalog", __wire: true } as any);
     const wire = agent.buildWire(prompt);
-    const big = wire.find((m) => m.role === "tool");
-    expect(String(big?.content).length).toBeLessThanOrEqual(1500);
+    const flat = wire.find((m) => String(m.content).startsWith("[tool result getCatalog]"));
+    expect(flat).toBeTruthy();
+    const body = String(flat?.content);
+    expect(body.length).toBeLessThanOrEqual(4100);
+    expect(body.length).toBeGreaterThan(4000);
+    // the raw 20000-char payload cannot survive any cap
+    const big = wire.find((m) => String(m.content).startsWith("[tool result getState]"));
+    expect(String(big?.content).length).toBeLessThanOrEqual(4100);
   });
 });

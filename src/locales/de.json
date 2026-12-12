@@ -92,6 +92,11 @@
       "expert": "Alle Möglichkeiten aktivieren",
       "fullsize": "Flows mit allen Daten speichern",
       "conflict": "Brauche DSGVO Zustimmung. Einstellungen ändern!"
+    },
+    "groups": {
+      "source": "Quelle",
+      "processing": "Verarbeitung",
+      "display": "Anzeige"
     }
   },
   "login": {

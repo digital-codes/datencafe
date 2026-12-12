@@ -15,6 +15,21 @@
         "Verify with getPreview on the chart node and report what was built."
       ],
       "notes": "Only one class value is selected per selrows node; for two districts use a second selrows on the same selvalues output (or 'equal' vs 'not equal' mode). The compare mode (less/greater/…) also works for numeric class columns."
+    },
+    {
+      "id": "random-demo-with-trend",
+      "title": "Demo data with a trend line (random generator + line plot + regression)",
+      "summary": "Build a self-contained demo when no dataset is needed: random numbers stream into a line chart with a linear regression line on top.",
+      "goal": "A line chart of generated random values plus a regression trend line — no dataset loading required.",
+      "steps": [
+        "addNode 'randomgen' — no input needed (generator).",
+        "getState randomgen: it has static options (cols, text, rows, period, run). A TREND needs both axes: configureNode {cols: 2, text: 0, rows: 30, period: 5, run: 1} — the generator then streams two numeric columns (COL1 as independent/x, COL2 as dependent/y). One column alone cannot produce a regression.",
+        "addNode 'lineplot' and connectNode randomgen -> lineplot (port A) for the raw stream; axis options appear after data flows — getState, keep defaults.",
+        "addNode 'linregress' — THIS is the trend-line node: it draws its own scatter of points with the regression line on top (it does not overlay an existing lineplot). connectNode randomgen -> linregress (port A).",
+        "getState linregress after connect: xaxis/yaxis options select the independent/dependent column (defaults: last column as x, first as y); configure only if the pick is wrong, otherwise keep.",
+        "Report: which nodes exist, which columns are x/y, and that the generator runs until run=0 (or the node is removed)."
+      ],
+      "notes": "Use this when the user asks for demo/random data instead of searching portals. 'Trend line' maps to the linregress node — its chart is scatter POINTS plus the trend line; it requires >= 2 numeric columns (x over y) and stays blank otherwise. cols > 2 gives more parallel streams; filtering to other columns is possible via the axis options."
     }
   ]
 }
