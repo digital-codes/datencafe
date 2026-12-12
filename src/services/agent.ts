@@ -269,12 +269,13 @@ export const useAgent = defineStore("agent", {
       extracted: ExtractedCall[],
       trace: TraceEntry[],
       prompt: AgentPrompts,
-      writeAllowed: boolean,
+      writeState: { writeAllowed: boolean; planApproved: () => boolean; writes: { direct: number } },
       repeatState?: { lastSig: string; count: number }
     ): Promise<number> {
       let consec = 0;
       for (const c of extracted) {
-        const isWrite = ["addNode", "configureNode", "connectNode", "removeNode", "revertDesign"].includes(c.tool);
+        const isWrite = ["addNode", "configureNode", "connectNode", "removeNode", "removeEdge", "revertDesign"].includes(c.tool);
+        const canWrite = writeState.writeAllowed && (isWrite ? writeState.writes.direct === 0 : true);
         if (repeatState) {
           const verdict = repeatGuard(repeatState, JSON.stringify([c.tool, c.arguments]), isWrite);
           if (verdict.skip) {
@@ -289,10 +290,13 @@ export const useAgent = defineStore("agent", {
             continue;
           }
         }
-        const toolCtx: ToolContext = { actor: "agent", writeAllowed };
+        const toolCtx: ToolContext = { actor: "agent", writeAllowed: canWrite };
         const outcome = await executeTool(c.tool, c.arguments, toolCtx);
         consec = outcome.ok ? 0 : consec + 1;
-        if (outcome.ok && isWrite) this.statusDirty = true;
+        if (outcome.ok && isWrite) {
+          this.statusDirty = true;
+          if (!writeState.planApproved()) writeState.writes.direct++;
+        }
         if (outcome.ok && WRITE_TOOLS.has(c.tool)) this.statusDirty = true;
         const label =
           prompt.texts.traceLabels[c.tool] ??
@@ -462,7 +466,13 @@ export const useAgent = defineStore("agent", {
         this.statusDirty = true;
         this.lastJournalLen = journal.entries.length;
       }
+      // write policy (spec): multi-step builds need an APPROVED plan card;
+      // a single direct op is allowed — the SECOND write in an unapproved
+      // run is refused (live test: uninvited auto-connect after addNode)
       const ctxWriteAllowed = (): boolean => this.planApproved || !this.pendingPlan;
+      const writes = { direct: 0 };
+      const writeAllowedNow = (): boolean =>
+        this.planApproved || (!this.pendingPlan && writes.direct === 0);
       let stopNoted = false;
       const pushStopNote = () => {
         if (stopNoted) return;
@@ -592,8 +602,13 @@ export const useAgent = defineStore("agent", {
                 });
                 continue;
               }
-              const toolCtx: ToolContext = { actor: "agent", writeAllowed: ctxWriteAllowed() };
+              const isWrite = WRITE_TOOLS.has(name);
+              const toolCtx: ToolContext = {
+                actor: "agent",
+                writeAllowed: isWrite ? (ctxWriteAllowed() && writeAllowedNow()) : true,
+              };
               const outcome = await executeTool(name, args, toolCtx);
+              if (outcome.ok && isWrite && !this.planApproved) writes.direct++;
               if (outcome.ok && WRITE_TOOLS.has(name)) this.statusDirty = true;
               consecErrors = outcome.ok ? 0 : consecErrors + 1;
               const label =
@@ -632,7 +647,11 @@ export const useAgent = defineStore("agent", {
               extracted.calls,
               trace,
               prompt,
-              ctxWriteAllowed(),
+              {
+                writeAllowed: ctxWriteAllowed(),
+                planApproved: () => this.planApproved,
+                writes,
+              },
               repeatState
             );
             consecErrors = trailingErrors;
@@ -727,6 +746,7 @@ export const useAgent = defineStore("agent", {
       this.running = true;
       const trace: TraceEntry[] = [];
       const repeatState = { lastSig: "", count: 0 };
+      const writesForFallback = { direct: 0 };
       this.stopRequested = false;
       const runController = new AbortController();
       this.runController = runController;
@@ -812,8 +832,13 @@ export const useAgent = defineStore("agent", {
             } as Partial<ChatMessage> as any);
             continue;
           }
-          const toolCtx: ToolContext = { actor: "agent", writeAllowed: this.planApproved || !this.pendingPlan };
+          const envIsWrite = WRITE_TOOLS.has(String(action.tool));
+          const envCanWrite = envIsWrite
+            ? (this.planApproved || (!this.pendingPlan && writesForFallback.direct === 0))
+            : true;
+          const toolCtx: ToolContext = { actor: "agent", writeAllowed: envCanWrite };
           const outcome = await executeTool(String(action.tool), action.arguments ?? {}, toolCtx);
+          if (outcome.ok && envIsWrite && !this.planApproved) writesForFallback.direct++;
           trace.push({
             tool: String(action.tool),
             label: outcome.ok ? String(action.tool) : String(action.tool) + "!",

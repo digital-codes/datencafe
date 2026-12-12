@@ -1,6 +1,9 @@
 // run-loop anti-churn guards (live test: identical getCatalog repeats
 // burned the whole step budget; small models also emit tool-call salvos)
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { TextEncoder } from "node:util";
+// jsdom lacks TextEncoder — jose's SignJWT needs it
+(globalThis as any).TextEncoder ??= TextEncoder;
 import { createPinia, setActivePinia } from "pinia";
 
 setActivePinia(createPinia());
@@ -60,5 +63,85 @@ describe("catalog pre-warm (wire)", () => {
     expect(sys).toContain("NODE CATALOG");
     expect(sys).toContain("loadcsv [source] CSV laden");
     expect(sys).toContain("(inputs: A/B)");
+  });
+});
+
+describe("write policy (2nd write needs an approved plan)", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+  });
+
+  it("direct op + uninvited connect: the second write is refused with the plan requirement", async () => {
+    const { UserStore } = (await import("@/services/UserStore"));
+    const userStore = UserStore();
+    // the relay client verifies its own token — neuter the check for the
+    // mocked relay (jose signing inside jsdom is flaky in vitest)
+    vi.spyOn(userStore as any, "jwtVerify").mockResolvedValue(true);
+    userStore.$patch({ token: "test-token", key: "test-key" } as any);
+
+    const { useDesignOps } = await import("@/services/designOps");
+    useDesignOps().register({
+      addNode: async () => "N1",
+      configureNode: async () => true,
+      connectNode: async () => "E-1",
+      removeNode: async () => true,
+      removeEdge: async () => true,
+      getState: () => ({ nodes: [], edges: [], journal: [] }),
+      getPreview: () => [],
+      getCatalog: () => ({ classnames: [] }),
+      getPorts: () => [],
+    } as any);
+    // relay: round 1 = addNode (direct op ok), round 2 = connectNode (2nd
+    // write in an unapproved run -> refused), round 3 = plain text
+    const calls: Array<any> = [
+      {
+        status: "ok",
+        model: "m",
+        provider: "p",
+        message: {
+          role: "assistant",
+          content: "",
+          tool_calls: [
+            { id: "c1", type: "function", function: { name: "addNode", arguments: '{"type":"loadcsv"}' } },
+          ],
+        },
+      },
+      {
+        status: "ok",
+        model: "m",
+        provider: "p",
+        message: {
+          role: "assistant",
+          content: "",
+          tool_calls: [
+            { id: "c2", type: "function", function: { name: "connectNode", arguments: '{"from":"N1","to":"N9"}' } },
+          ],
+        },
+      },
+      {
+        status: "ok",
+        model: "m",
+        provider: "p",
+        message: { role: "assistant", content: "Ich habe den Knoten hinzugefügt.", tool_calls: null },
+      },
+    ];
+    let n = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: true,
+        status: 200,
+        json: async () => calls[Math.min(n++, calls.length - 1)],
+      }))
+    );
+
+    const { useAgent } = await import("@/services/agent");
+    const agent = useAgent();
+    await agent.send("lade csv und schau es dir an", "de");
+
+    const texts = agent.messages.map((m) => String(m.content));
+    // the SECOND write was refused with the approved-plan requirement
+    expect(texts.some((t) => t.includes("needs an approved plan"))).toBe(true);
+    expect(agent.messages.filter((m) => m.role === "tool").length).toBe(2);
   });
 });
