@@ -126,6 +126,12 @@ hand-over now live here on `main`.
     retries") now pause honestly with texts.backendBusy and keep
     proxyState up instead of burning a 90 s tools-flip retry or blaming
     the server; new tests/agentBackendBusy.test.ts.
+13. Relay+client double guard for the HTTP-200 wrapper variant (the provider
+    answers 200 with "[ERROR: … timed out … None after all retries]" AS the
+    model message — debug log 2026-12-12): agentChat.php does ONE bounded
+    retry inside the remaining caller timeout (3 s pause, both shapes
+    checked), the client keeps wrapped failures out of history and shows
+    texts.backendBusy.
 12. BUDGET-note noise removed (live test): the "Ich halte hier an" note
     was appended even when the run finished cleanly at maxSteps — now only
     on genuinely truncated runs (last turn already spoke → no note) and

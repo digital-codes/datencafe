@@ -31,6 +31,14 @@ function isTransientBackendError(err: string): boolean {
   return /timed?\s*out|after all retries|returned\s+none|overloaded|try again later|rate.?limit|backend timeout/i.test(err);
 }
 
+// the provider sometimes answers HTTP 200 with the failure AS the model
+// message ("[ERROR: Agent failed (… timed out …), API failed (… None after
+// all retries)]") — catch that wrapper before it pollutes the history
+function backendFailureInMessage(content: unknown): boolean {
+  const s = String(content ?? "").slice(0, 400).trim();
+  return /^\[?\s*ERROR\b/i.test(s) && isTransientBackendError(s);
+}
+
 // write tools change the design structure — the next chat request then
 // carries a debugStatus dump (nodes/edges/configs; no data rows) for the
 // optional server-side debug log (config.ini [DEBUG])
@@ -465,6 +473,14 @@ export const useAgent = defineStore("agent", {
           }
 
           const msg = res.message ?? {};
+          if (backendFailureInMessage(msg.content)) {
+            // HTTP-200-with-failure wrapper (hosted model busy): keep the
+            // junk out of history, pause honestly (relay is up)
+            this.proxyState = "up";
+            this.lastError = String(msg.content ?? "");
+            this.push({ role: "assistant", content: prompt.texts.backendBusy, trace });
+            break;
+          }
           // ---- native tool-calling path
           if (useTools && Array.isArray(msg.tool_calls) && msg.tool_calls.length > 0) {
             this.push({
@@ -672,6 +688,11 @@ export const useAgent = defineStore("agent", {
           this.model = res.model;
           this.provider = res.provider;
           const content = String(res.message?.content ?? "");
+          if (backendFailureInMessage(content)) {
+            this.lastError = content;
+            this.push({ role: "assistant", content: prompt.texts.backendBusy, trace });
+            break;
+          }
           const parsed = this.tryParseEnvelope(content);
           const extractedTxt = extractToolCalls(content);
           const action = (() => {

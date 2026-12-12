@@ -42,6 +42,31 @@ describe("transient backend timeouts (backendBusy)", () => {
     expect(last?.content).not.toContain("Schritt-");
   });
 
+
+  it("catches the HTTP-200 wrapper: failure text as the model message", async () => {
+    const agent = useAgent();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          status: "ok",
+          model: "nvidia/NVIDIA-Nemotron-3.5-Lightning",
+          provider: "remote",
+          message: { role: "assistant", content: `[ERROR: ${TRANSIENT}]`, tool_calls: null },
+        }),
+      }))
+    );
+    await agent.send("hallo", "de");
+    const last = agent.messages.at(-1);
+    expect(last?.content).toBe(agentPrompts("de").texts.backendBusy);
+    expect(agent.proxyState).toBe("up");
+    // the failure text must NOT land in the history/journal
+    const blob = JSON.stringify(agent.messages);
+    expect(blob).not.toContain("process_single_item_agent");
+  });
+
   it("non-transient relay errors keep the existing degradation path", async () => {
     const agent = useAgent();
     mockRelayHttpException(500, "Internal relay error");

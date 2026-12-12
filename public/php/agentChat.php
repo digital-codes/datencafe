@@ -309,6 +309,18 @@ function remoteQuery(array $cfg, array $body, int $timeoutSec): array
     return ['status' => 'ok', 'message' => $result['choices'][0]['message']];
 }
 
+// transient upstream busy/timeout markers (hosted serverless models cap
+// at e.g. 90 s and sometimes answer HTTP-200 with the failure wrapped in
+// the assistant message instead of an error status)
+function isTransientUpstream(string $text): bool
+{
+    $t = strtolower($text);
+    foreach (['timed out', 'after all retries', 'returned none', 'overloaded', 'rate limit', 'agent failed', 'api failed'] as $needle) {
+        if (strpos($t, $needle) !== false) return true;
+    }
+    return false;
+}
+
 $timeoutSec = (int) ($useLocal ? ($LOCAL['timeout'] ?? 180) : ($REMOTE['timeout'] ?? 180));
 if ($useLocal) {
     require __DIR__ . '/locking.php';
@@ -325,6 +337,28 @@ if (isset($data['debugStatus'])) {
 }
 debugLog("request user=$user provider=$provider model=" . $cfg['model'] . ' messages=' . json_encode($messages));
 $response = remoteQuery($cfg, $body, $timeoutSec);
+$startedAt = microtime(true);
+$response = remoteQuery($cfg, $body, $timeoutSec);
+
+// ONE bounded retry when the hosted model side reports busy/timeout — the
+// second attempt often lands on a healthy instance. The failure can arrive
+// as an HTTP error OR as HTTP-200 with the error text inside the message
+// content, so both shapes are checked. Stays inside the caller timeout.
+$transient = $response['status'] === 'error'
+    ? isTransientUpstream(($response['error'] ?? '') . ' ' . ($response['detail'] ?? ''))
+    : isTransientUpstream((string) ($response['message']['content'] ?? ''));
+if ($transient) {
+    $elapsed = (int) (microtime(true) - $startedAt);
+    $remaining = $timeoutSec - $elapsed;
+    if ($remaining >= 25) {
+        debugLog("upstream busy -> one retry after {$elapsed}s (remaining {$remaining}s)");
+        sleep(3);
+        $response = remoteQuery($cfg, $body, min($timeoutSec, max(30, $remaining - 5)));
+    } else {
+        debugLog("upstream busy -> NO retry, caller timeout budget spent ({$elapsed}s)");
+    }
+}
+
 if ($useLocal) {
     releaseLock('agent');
 }
