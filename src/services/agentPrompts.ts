@@ -30,6 +30,7 @@ export interface AgentPrompts {
     repairNote: string;
     modelNoise: string;
     stateAnchor: string;
+    catalogAnchor: string;
     toolErrorStop: string;
     traceLabels: Record<string, string>;
   };

@@ -321,7 +321,11 @@ export const useAgent = defineStore("agent", {
     buildWire(prompt: AgentPrompts, extraSystem?: string): Array<Record<string, unknown>> {
       const systemContent = extraSystem ? `${prompt.system}\n${extraSystem}` : prompt.system;
       const anchor = this.stateAnchor(prompt);
-      const system = [{ role: "system", content: anchor ? `${systemContent}\n${anchor}` : systemContent }];
+      const catalog = this.catalogAnchor(prompt);
+      const system = [{
+        role: "system",
+        content: `${systemContent}\n${[anchor, catalog].filter(Boolean).join("\n")}`.trimEnd(),
+      }];
       let hist = this.wireContents(this.trimmedHistory(prompt)).slice(1);
       hist = hist.map((m) =>
         m.role === "tool" ? { ...m, content: String(m.content).slice(0, WIRE_TOOL_CAP) } : m
@@ -352,6 +356,22 @@ export const useAgent = defineStore("agent", {
         return `${prompt.texts.stateAnchor} ${nodes || "-"} | ${edges || "-"}`;
       } catch {
         return ""; // no sink (serverless): nothing to anchor
+      }
+    },
+
+    // catalog pre-warm (owner request 2026-12-12): the node type digest
+    // rides the SYSTEM content of every request, so the FIRST query can be
+    // planned without inventory narration or a getCatalog round-trip
+    catalogAnchor(prompt: AgentPrompts): string {
+      try {
+        const cat = useDesignOps().getCatalog();
+        if (!cat.classnames.length) return "";
+        const lines = cat.classnames
+          .slice(0, 24)
+          .map((c) => `${c.id} [${c.group}] ${c.label}: ${c.info}${c.inputs.length ? ` (inputs: ${c.inputs.join("/")})` : ""}`);
+        return `${prompt.texts.catalogAnchor}\n${lines.join("\n")}`;
+      } catch {
+        return "";
       }
     },
 

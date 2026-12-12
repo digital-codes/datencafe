@@ -138,6 +138,18 @@ hand-over now live here on `main`.
     maxSteps raised 12 → 24 (staged recipes need the room). The config
     popover head line shipped with round 3's bundle: if it is missing in
     the pane, the deployed zip predates it — redeploy.
+13b. Evidence check (2026-12-12, 19:24 zip): maxSteps:24, the suppression,
+     node-head/flow.groups and backendBusy are ALL in that archive — the
+     pane kept behaving like an old build because a stale cached
+     index.html serves old hashed chunks. dist/.htaccess (synced to
+     public/) now sets Cache-Control no-cache for index.html; hard-refresh
+     once after redeploying.
+14. CATALOG PRE-WARM (owner request): the bounded node digest rides the
+    SYSTEM content of every request (texts.catalogAnchor + system rule
+    "no inventory narration") — the FIRST query is plannable immediately
+    after app load/login without a getCatalog round-trip and without the
+    inventory-dump answer; getCatalog stays available for fresh reads.
+    Pinned in tests/agentLoop.test.ts (174 suite).
 
 ## Suggested next session order
 
