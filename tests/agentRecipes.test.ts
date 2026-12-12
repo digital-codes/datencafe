@@ -42,6 +42,7 @@ describe("agent recipes (skills layer)", () => {
     }
     expect(list.map((r) => r.id)).toContain("filter-by-data-class");
     expect(list.map((r) => r.id)).toContain("random-demo-with-trend");
+    expect(list.map((r) => r.id)).toContain("dataset-stats-table");
   });
 
   it("get_recipe returns the full ordered steps; unknown ids self-correct", async () => {
@@ -64,6 +65,15 @@ describe("agent recipes (skills layer)", () => {
     // two numeric columns are a hard prerequisite for the regression line
     expect(trend.result!.steps.join(" ")).toContain("cols: 2");
     expect(trend.result!.steps.join(" ")).toContain("linregress");
+
+    const stats = (await executeTool("get_recipe", { id: "dataset-stats-table" }, ctx)) as {
+      ok: boolean;
+      result?: { steps: string[]; notes: string };
+    };
+    expect(stats.ok).toBe(true);
+    // the pairing rule: datainfo always ships WITH its table output
+    expect(stats.result!.steps.join(" ")).toContain("tableplot");
+    expect(stats.result!.notes).toContain("SAME plan");
 
     const bad = (await executeTool("get_recipe", { id: "nope" }, ctx)) as {
       ok: boolean;

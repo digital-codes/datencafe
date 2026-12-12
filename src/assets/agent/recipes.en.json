@@ -30,6 +30,20 @@
         "Report: which nodes exist, which columns are x/y, and that the generator runs until run=0 (or the node is removed)."
       ],
       "notes": "Use this when the user asks for demo/random data instead of searching portals. 'Trend line' maps to the linregress node — its chart is scatter POINTS plus the trend line; it requires >= 2 numeric columns (x over y) and stays blank otherwise. cols > 2 gives more parallel streams; filtering to other columns is possible via the axis options."
+    },
+    {
+      "id": "dataset-stats-table",
+      "title": "Dataset description as a statistics table (datainfo + tableplot)",
+      "summary": "Show the describe-statistics of a loaded dataset: count, mean, std, min, quartiles, max per numeric column.",
+      "goal": "A table showing the per-column statistics — datainfo computes them, tableplot renders them (datainfo has no own display and is ALWAYS used together with a table).",
+      "steps": [
+        "Load the dataset with loadcsv (or reuse an existing source) and read the real column names via getPreview/getState.",
+        "addNode 'datainfo' and connectNode the source -> datainfo (port A). datainfo is a pass-through: its OUTPUT is the statistics frame — it never shows anything itself.",
+        "addNode 'tableplot' and connectNode datainfo -> tableplot. This pairing is not optional: without the table the statistics stay invisible.",
+        "If the dataset has NA values: getState datainfo shows the static 'fillna' option (0/1) — configureNode datainfo {fillna: 1} replaces NAs with 0 before the statistics run (NA prevents describe).",
+        "Verify with getPreview on the tableplot node and report the per-column stats (or why they are NaN for non-numeric columns)."
+      ],
+      "notes": "datainfo's output columns mirror the input columns; non-numeric columns get NaN statistic rows. Always add the table in the SAME plan — the two nodes form one unit."
     }
   ]
 }

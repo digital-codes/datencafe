@@ -79,11 +79,11 @@
         "consent": false,
         "en": {
             "label": "Date description",
-            "info": "Shows dataset facts (row/column counts). Has its own options."
+            "info": "Pass-through: emits the describe-statistics of numeric columns (count, mean, std, min, quartiles, max) — needs a downstream table (e.g. tableplot) to show them."
         },
         "de": {
             "label": "Datenbeschreibung",
-            "info": "Zeigt Datenfakten (Zeilen-/Spaltenzahl). Hat eigene Optionen."
+            "info": "Durchreich-Knoten: gibt die Beschreibungs-Statistik der numerischen Spalten aus (Anzahl, Mittelwert, Std, Min, Quartile, Max) — braucht eine nachgeschaltete Tabelle (z. B. tableplot), um sie anzuzeigen."
         },
         "expert": false,
         "exturl": false,

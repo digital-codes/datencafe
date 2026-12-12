@@ -110,6 +110,9 @@ hand-over now live here on `main`.
     cols<2 skip now logs a visible hint and marks the node unconfigured);
     config popovers show the node type head line
     („label (classname) · group") above the settings for all nodes.
+    Recipe #3 "dataset-stats-table": datainfo (Datenbeschreibung) is a
+    pass-through — its describe-statistics output must always flow into a
+    tableplot (added together in one plan); node info texts updated.
 
 ## Suggested next session order
 

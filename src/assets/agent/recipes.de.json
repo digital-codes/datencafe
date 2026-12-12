@@ -30,6 +30,20 @@
         "Melde: welche Knoten existieren, welche Spalten x/y sind, und dass der Generator bis run=0 (oder Knoten-Entfernung) läuft."
       ],
       "notes": "Nutze dies, wenn Demodaten/Zufallszahlen gewünscht sind statt einer Portalsuche. 'Trendlinie' entspricht dem linregress-Knoten — sein Diagramm ist Punktwolke PLUS Trendlinie; er braucht >= 2 numerische Spalten (x über y), sonst bleibt er leer. cols > 2 liefert weitere parallele Ströme; die Achsen-Optionen wählen die Spalten."
+    },
+    {
+      "id": "dataset-stats-table",
+      "title": "Datenbeschreibung als Statistiktabelle (datainfo + tableplot)",
+      "summary": "Zeigt die Beschreibungs-Statistik eines geladenen Datensatzes: Anzahl, Mittelwert, Std, Min, Quartile, Max je numerischer Spalte.",
+      "goal": "Eine Tabelle mit den Spalten-Statistiken — datainfo berechnet sie, tableplot zeigt sie (datainfo hat keine eigene Anzeige und wird IMMER zusammen mit einer Tabelle genutzt).",
+      "steps": [
+        "Lade den Datensatz mit loadcsv (oder nutze eine vorhandene Quelle) und lies die ECHTEN Spaltennamen über getPreview/getState.",
+        "addNode 'datainfo' und connectNode der Quelle -> datainfo (Port A). datainfo reicht durch: seine AUSGABE ist die Statistik-Tabelle — er zeigt selbst nichts an.",
+        "addNode 'tableplot' und connectNode datainfo -> tableplot. Diese Paarung ist Pflicht: ohne die Tabelle bleibt die Statistik unsichtbar.",
+        "Wenn der Datensatz NA-Werte hat: getState datainfo zeigt die statische Option 'fillna' (0/1) — configureNode datainfo {fillna: 1} ersetzt NAs vor der Statistik durch 0 (NA verhindert describe).",
+        "Prüfe mit getPreview am tableplot-Knoten und melde die Spalten-Statistiken (oder warum sie für nicht-numerische Spalten NaN sind)."
+      ],
+      "notes": "Die Ausgabespalten von datainfo entsprechen den Eingabespalten; nicht-numerische Spalten erhalten NaN-Statistikzeilen. Die Tabelle immer im selben Plan miterzeugen — beide Knoten bilden eine Einheit."
     }
   ]
 }
