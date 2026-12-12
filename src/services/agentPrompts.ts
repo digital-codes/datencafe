@@ -24,6 +24,8 @@ export interface AgentPrompts {
     connected: string;
     budgetStop: string;
     writeRefused: string;
+    repairNote: string;
+    modelNoise: string;
     traceLabels: Record<string, string>;
   };
 }

@@ -51,6 +51,8 @@ const modeChip = computed(() =>
 // honest gating: the pane only disables on an unreachable proxy; a missing
 // login shows the login affordance instead of silently swallowing input
 const disabled = computed(() => agent.proxyState === "down");
+// wire-only feedback (repair complaints) stays out of the chat view
+const visibleMessages = computed(() => agent.messages.filter((m) => !m.hidden));
 const needsLogin = computed(() => !disabled.value && !userStore.exists());
 
 // proactive reachability probe (stateless relay, no auto chatter)
@@ -68,6 +70,7 @@ const scrollBottom = () => {
   });
 };
 watch(() => agent.messages.length, scrollBottom);
+watch(() => agent.messages.filter((m) => m.hidden).length, scrollBottom);
 
 const send = () => {
   const text = input.value.trim();
@@ -134,7 +137,7 @@ const undoStep = () => {
 
     <div v-if="open" ref="listEl" class="agentList">
       <p v-if="agent.empty" class="placeholder">{{ i18n.t("titles.agent.placeholder") }}</p>
-      <template v-for="m in agent.messages" :key="m.id">
+      <template v-for="m in visibleMessages" :key="m.id">
         <!-- trace chips: every tool call / write (educational transparency) -->
         <div v-if="m.trace?.length" class="trace">
           <span
@@ -194,27 +197,33 @@ const undoStep = () => {
 
 <style scoped>
 .agentPane {
+  /* overlay drawer pinned to the pane bottom: layout-stable by design —
+     it can never push the canvas or grow with the conversation */
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 45vh;
   border-top: 1px solid var(--dc-border);
   background: var(--dc-bg, #fff);
   display: flex;
   flex-direction: column;
-  max-height: 45vh;
-}
-.agentPane.fullscreen {
-  position: static;
+  min-height: 0;
+  overflow: hidden;
+  z-index: 5;
 }
 @media (max-width: 900px) {
-  .agentPane.fullscreen {
+  .agentPane {
     position: fixed;
     inset: auto 0 0 0;
-    max-height: 85vh;
+    height: 85vh;
     background: var(--va-background-primary);
     box-shadow: 0 -4px 18px rgba(0, 0, 0, 0.25);
   }
 }
 .agentPane.collapsed {
-  max-height: 2.4rem;
-  overflow: hidden;
+  height: 2.4rem;
+  cursor: pointer;
 }
 .agentHead {
   display: flex;
@@ -254,10 +263,10 @@ const undoStep = () => {
   color: #a33;
 }
 .agentList {
-  flex: 1;
+  flex: 1 1 auto;
+  min-height: 0; /* the ONLY scroll region: the drawer never grows */
   overflow-y: auto;
   padding: 0.3rem 0.8rem;
-  min-height: 6rem;
 }
 .placeholder,
 .budget {
@@ -336,6 +345,7 @@ const undoStep = () => {
   font-weight: 600;
 }
 .agentInput {
+  flex: 0 0 auto;
   display: flex;
   gap: 0.4rem;
   padding: 0.4rem 0.6rem;

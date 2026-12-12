@@ -48,7 +48,9 @@
       "undo": "undone"
     },
     "loginNeeded": "The assistant is reachable, but you are not signed in. Please log in first (you can stay on this page; a default account exists for testing).",
-    "connected": "verbunden"
+    "connected": "verbunden",
+    "repairNote": "The model produced an unusable tool call (no tool name) — asking it again.",
+    "modelNoise": "This model repeatedly produced unusable tool calls. Try a tool-capable model (e.g. Mistral Small, nemotron) or rephrase the request as plain text."
   },
   "jsonFallback": "You are running without native tool support. Reply ONLY with one JSON object per turn: {\"action\": {\"tool\": \"<name>\", \"arguments\": {...}}} to call exactly one tool, or {\"reply\": \"<text>\"} when you present results or a plan to the user. Never output both and never output anything outside the JSON object."
 }

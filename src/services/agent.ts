@@ -53,6 +53,7 @@ export interface ChatMessage {
   id: number;
   role: AgentRole;
   content: string;
+  hidden?: boolean; // wire-only feedback (repair complaints) — never displayed
   // typed payloads the pane renders as cards/chips
   cards?: DatasetCard[];
   plan?: PlanStep[];
@@ -257,6 +258,8 @@ export const useAgent = defineStore("agent", {
       const trace: TraceEntry[] = [];
       let steps = 0;
       let useTools = true; // flips off when the backend rejects tool payloads
+      const repairCap = 2; // unusable tool calls tolerated before stopping
+      let repairs = 0;
       const ctxWriteAllowed = (): boolean => this.planApproved || !this.pendingPlan;
 
       try {
@@ -361,12 +364,19 @@ export const useAgent = defineStore("agent", {
           }
           if (extracted.repairable) {
             // tag envelope present but unusable (e.g. missing tool name):
-            // repair round with a precise complaint, bounded by maxSteps
-            this.push({ role: "assistant", content: extracted.stripped, trace });
+            // bounded repair rounds — the complaint goes to the model as
+            // hidden wire context, the pane only shows the short note
+            repairs++;
+            if (repairs > repairCap) {
+              this.push({ role: "assistant", content: prompt.texts.modelNoise, trace });
+              break;
+            }
+            this.push({ role: "assistant", content: prompt.texts.repairNote, trace });
             this.push({
               role: "user",
               content: "Invalid tool call: the tool name is missing. " + prompt.jsonFallback,
-            });
+              hidden: true,
+            } as Partial<ChatMessage> as any);
             continue;
           }
 

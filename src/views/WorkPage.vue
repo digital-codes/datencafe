@@ -239,6 +239,7 @@ const scrollToTop = () => {
 }
 
 .pane section {
+  position: relative; /* anchor for the agent overlay drawer */
   display: flex;
   flex-direction: column;
   flex: 1 1 auto;
