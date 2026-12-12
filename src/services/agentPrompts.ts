@@ -7,7 +7,9 @@
 
 import en from "@/assets/agent/prompts.en.json";
 import de from "@/assets/agent/prompts.de.json";
-import { initTools, setToolDescriptions } from "@/services/agentTools";
+import recipesEn from "@/assets/agent/recipes.en.json";
+import recipesDe from "@/assets/agent/recipes.de.json";
+import { initTools, setToolDescriptions, setRecipes, AgentRecipe } from "@/services/agentTools";
 
 export type AgentLocale = "de" | "en";
 
@@ -49,6 +51,13 @@ function deepMerge<T>(base: T, override: unknown): T {
 
 const LOCALES: Record<AgentLocale, unknown> = { en, de };
 
+// curated procedures ("recipes"/skills) — english base, german override,
+// same merge policy as the prompts themselves
+const RECIPE_LOCALES: Record<AgentLocale, unknown> = {
+  en: recipesEn,
+  de: deepMerge(recipesEn, recipesDe),
+};
+
 let initialised = false;
 
 // prompts for a locale; german is layered over english so a partial de-file
@@ -61,5 +70,8 @@ export function agentPrompts(locale: AgentLocale = "en"): AgentPrompts {
     initialised = true;
   }
   setToolDescriptions(merged.tools ?? {});
+  setRecipes(
+    ((RECIPE_LOCALES[locale] as { recipes?: AgentRecipe[] }).recipes ?? [])
+  );
   return merged;
 }

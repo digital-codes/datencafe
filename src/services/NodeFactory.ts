@@ -16,6 +16,7 @@ import { LoadGeo } from "@/classes/LoadGeo";
 import { SelCell } from "@/classes/SelCell";
 import { SelCols } from "@/classes/SelCols";
 import { SelRows } from "@/classes/SelRows";
+import { SelValues } from "@/classes/SelValues";
 import { JoinData } from "@/classes/JoinData";
 import { ScalarMath } from "@/classes/ScalarMath";
 import { AddRows } from "@/classes/AddRows";
@@ -69,6 +70,8 @@ export const nodeFactory = async (id: string, type: any) => {
       return await new SelCols(id, type);
     case "selrows":
       return await new SelRows(id, type);
+    case "selvalues":
+      return await new SelValues(id, type);
     case "scalarmath":
       return await new ScalarMath(id, type);
     case "loadcsv":

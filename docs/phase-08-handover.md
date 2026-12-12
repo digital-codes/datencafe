@@ -73,14 +73,14 @@ hand-over now live here on `main`.
 7. NOTED 2026-12-12 (explorer session, owner deferred): **agent recipes /
    "skills" as a future change** — not a migration away from the tool loop,
    but a knowledge layer on top: committed de/en recipe JSON (curated
-   procedures, e.g. "3 outputs → configure `cols`, one chart per port",
-   "join on named key") behind two bounded read tools
+   procedures) behind two bounded read tools
    (`list_recipes`/`get_recipe`) so models pull a recipe only when the
    task matches; helps small models (explicit sequences shrink the
-   decision space), larger models benefit more. Feedstock = repeatable
-   patterns from live sessions ([DEBUG] log); open an OpenSpec change
-   (extension of the `agent-assistant` capability) once 3–5 recipes are
-   verified live.
+   decision space), larger models benefit more. PARTLY STARTED the same
+   day (owner request): first node `selvalues` ("Gruppenwerte auswählen" —
+   distinct values of one column as the data-class list) + the
+   `filter-by-data-class` recipe + both read tools; more recipes only
+   when verified live.
 8. RESOLVED 2026-12-12 (live-test hardening round 2): basedir-first
    auth/config resolution (config.php removed, access.ini [PROXY]
    allow-list), login always via users.csv (localhost demo bypass gone),

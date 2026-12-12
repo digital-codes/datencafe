@@ -328,11 +328,63 @@ export function buildTools(): Tool[] {
         return { ok: true };
       },
     },
+    {
+      // recipe read tools (the "skills" layer, first use 2026-12-12): the
+      // model pulls a curated procedure only when the task matches, so the
+      // context stays bounded even for small models
+      name: "list_recipes",
+      description: "",
+      write: false,
+      inputSchema: { type: "object", properties: {} },
+      execute: async () => ({ recipes: listRecipes() }),
+    },
+    {
+      name: "get_recipe",
+      description: "",
+      write: false,
+      inputSchema: {
+        type: "object",
+        properties: { id: { type: "string", description: "recipe id from list_recipes" } },
+        required: ["id"],
+      },
+      execute: async (args) => {
+        const id = String(args.id ?? "");
+        const found = recipes.find((r) => r.id === id);
+        if (!found) {
+          throw new Error(
+            `unknown recipe "${id}" — valid ids: ${recipes.map((r) => r.id).join(", ")}`
+          );
+        }
+        return found;
+      },
+    },
   ];
 }
 
 // runtime registry: manifests get their prompt text from the locale files
 let tools: Tool[] = [];
+
+// curated procedures ("recipes"/skills), loaded from the committed locale
+// JSON by agentPrompts (setRecipes) — title/steps in de/en, fallback en
+export interface AgentRecipe {
+  id: string;
+  title: string;
+  summary: string;
+  goal: string;
+  steps: string[];
+  notes: string;
+}
+
+let recipes: AgentRecipe[] = [];
+
+export function setRecipes(list: AgentRecipe[]) {
+  recipes = Array.isArray(list) ? list : [];
+}
+
+// bounded read for list_recipes (id/title/summary only)
+export function listRecipes(): Array<Pick<AgentRecipe, "id" | "title" | "summary">> {
+  return recipes.map((r) => ({ id: r.id, title: r.title, summary: r.summary }));
+}
 
 export function initTools(): ToolManifest[] {
   if (tools.length === 0) {

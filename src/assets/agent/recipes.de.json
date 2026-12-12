@@ -1,0 +1,20 @@
+{
+  "recipes": [
+    {
+      "id": "filter-by-data-class",
+      "title": "Zeilen nach einer Datenklasse filtern (z. B. nach Stadtteil)",
+      "summary": "Eine geladene Tabelle auf genau einen Klassenwert einer Kategoriespalte (z. B. einen Stadtteil) filtern und danach geordnet nach Jahr visualisieren.",
+      "goal": "Die Nutzerseite sieht ein Diagramm/eine Tabelle mit den Zeilen für GENAU EINEN Klassenwert (z. B. Stadtteil = Innenstadt-Ost), geordnet nach Jahr.",
+      "steps": [
+        "Lade den Datensatz mit loadcsv und lies die ECHTEN Spaltennamen über getPreview/getState — Spalten niemals erfinden.",
+        "addNode 'selvalues' und connectNode der CSV-Quelle -> selvalues (Port A). Aufgabe dieses Knotens: die eindeutigen Werte einer Spalte.",
+        "configureNode selvalues mit {columns: '<Klassenspalte, z. B. Stadtteil>'} — die Options-Id stammt aus dem getState dieses Knotens.",
+        "addNode 'selrows' und connectNode der CSV-Quelle -> selrows (Port A) und connectNode selvalues -> selrows (Port B) — der freie Eingabeport wird automatisch gewählt.",
+        "getState von selrows, dann configureNode selrows mit {mode: 'equal', columns: '<Klassenspalte>', filter: '<ein Wert AUS DER FILTERLISTE im getState>'} — Filterwerte, die nicht in der Liste stehen, sind ungültig; die gültigen Werte sind genau die Ausgabe des selvalues-Knotens.",
+        "connectNode selrows -> das Ziel-Diagramm (oder an das bestehende Diagramm) und setze die Achsen-Option (z. B. X-Achse = Jahr), damit die gefilterten Zeilen nach Jahr geordnet angezeigt werden.",
+        "Prüfe mit getPreview am Diagrammknoten und melde, was gebaut wurde."
+      ],
+      "notes": "Pro selrows-Knoten wird genau ein Klassenwert ausgewählt; für zwei Stadtteile einen zweiten selrows an derselben selvalues-Ausgabe ansetzen (oder 'equal' vs. 'not equal'). Der Vergleichsmodus (less/greater/…) funktioniert auch bei numerischen Klassenspalten."
+    }
+  ]
+}

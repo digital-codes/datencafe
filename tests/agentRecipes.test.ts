@@ -1,0 +1,75 @@
+// recipes/skills layer (first use 2026-12-12): list_recipes/get_recipe —
+// curated procedures loaded from the committed locale JSON (en base, de
+// override); the filter-by-data-class recipe is pinned here because the
+// live owner flow (csv -> selvalues -> selrows port B) depends on it.
+import { describe, it, expect } from "vitest";
+import { createPinia, setActivePinia } from "pinia";
+
+setActivePinia(createPinia()); // agentTools imports TestFetch -> UserStore at load
+
+const { executeTool, getTools } = await import("@/services/agentTools");
+const { agentPrompts } = await import("@/services/agentPrompts");
+const ctx = { actor: "agent", writeAllowed: false } as Parameters<typeof executeTool>[2];
+
+describe("agent recipes (skills layer)", () => {
+  it("registers list_recipes and get_recipe as read-only tools", () => {
+    agentPrompts("en"); // initialises the registry
+    const names = getTools().map((t) => t.name);
+    expect(names).toContain("list_recipes");
+    expect(names).toContain("get_recipe");
+    expect(getTools().find((t) => t.name === "list_recipes")?.write).toBe(false);
+    expect(getTools().find((t) => t.name === "get_recipe")?.write).toBe(false);
+  });
+
+  it("tool descriptions travel from the locale files (no empty manifests)", () => {
+    agentPrompts("en");
+    for (const t of getTools()) {
+      expect(t.description.length).toBeGreaterThan(0);
+    }
+  });
+
+  it("list_recipes is bounded to id/title/summary and ships the pinned flow", async () => {
+    agentPrompts("en");
+    const out = (await executeTool("list_recipes", {}, ctx)) as {
+      ok: boolean;
+      result?: { recipes: Array<{ id: string; title: string; summary: string }> };
+    };
+    expect(out.ok).toBe(true);
+    const list = out.result!.recipes;
+    expect(list.length).toBeGreaterThan(0);
+    for (const r of list) {
+      expect(Object.keys(r).sort()).toEqual(["id", "summary", "title"]);
+    }
+    expect(list.map((r) => r.id)).toContain("filter-by-data-class");
+  });
+
+  it("get_recipe returns the full ordered steps; unknown ids self-correct", async () => {
+    agentPrompts("en");
+    const out = (await executeTool("get_recipe", { id: "filter-by-data-class" }, ctx)) as {
+      ok: boolean;
+      result?: { goal: string; steps: string[]; notes: string };
+    };
+    expect(out.ok).toBe(true);
+    expect(out.result!.steps.length).toBeGreaterThanOrEqual(5);
+    expect(out.result!.steps[0]).toMatch(/loadcsv/);
+    expect(JSON.stringify(out.result)).toContain("selvalues");
+    expect(JSON.stringify(out.result)).toContain("selrows");
+
+    const bad = (await executeTool("get_recipe", { id: "nope" }, ctx)) as {
+      ok: boolean;
+      error?: string;
+    };
+    expect(bad.ok).toBe(false);
+    expect(bad.error).toContain("valid ids: filter-by-data-class");
+  });
+
+  it("german locale serves the german recipe text (merge override)", async () => {
+    agentPrompts("de");
+    const out = (await executeTool("list_recipes", {}, ctx)) as {
+      ok: boolean;
+      result?: { recipes: Array<{ id: string; title: string }> };
+    };
+    const entry = out.result!.recipes.find((r) => r.id === "filter-by-data-class");
+    expect(entry?.title).toContain("Datenklasse");
+  });
+});

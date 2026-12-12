@@ -449,6 +449,24 @@
         "exturl": false,
         "backend": false
     },
+    "selvalues": {
+        "name": "selvalues",
+        "group": "processing",
+        "implemented": true,
+        "thumb": "/img/widgets/GroupBy.png",
+        "consent": false,
+        "en": {
+            "label": "Select group values",
+            "info": "Distinct values of one column as a single-column list — data classes for Select rows (port B)"
+        },
+        "de": {
+            "label": "Gruppenwerte ausw\u00e4hlen",
+            "info": "Eindeutige Werte einer Spalte als einspaltige Liste \u2014 Datenklassen f\u00fcr Zeilen ausw\u00e4hlen (Port B)"
+        },
+        "expert": true,
+        "exturl": false,
+        "backend": false
+    },
     "scalarmath": {
         "name": "scalarmath",
         "group": "processing",

@@ -146,6 +146,11 @@ export const useDesignOps = defineStore("designOps", {
             `cannot configure node "${id}" (unknown node id — check getState)`
           );
         }
+        if (node.options.length === 0) {
+          throw new Error(
+            `cannot configure node "${id}" — no options yet: connect its data input first, then getState`
+          );
+        }
         const valid = node.options.map((o) => o.id).join(", ");
         throw new Error(
           `cannot configure node "${id}" — invalid option id(s): ${Object.keys(currents).join(", ")}; valid ids: ${valid}`

@@ -14,6 +14,11 @@ export class SelRows extends DcNode {
   static _type = NodeSpec.PROC
   private updCnt = 0
   static _display = false
+  // column the current port-B-less filter list was built from (dirty flag
+  // for the 2026-12-12 owner change: port B is optional — without it the
+  // filter choices are the DISTINCT values of the selected column of A,
+  // so a single input turns the first column into a data class selector)
+  private lastFilterCol = ""
   // constructor
   constructor(id: string, typeInfo: any) {
     const ports: string[] = ['A', 'B']
@@ -28,11 +33,9 @@ export class SelRows extends DcNode {
   get display() { return SelRows._display }
   // methods
   async configure(optionString: string) {
-    // check the sources first
-    // both ports need to be connect, so we must have 2 signals
+    // port B is optional: one attached data source is enough to configure
     DcNode.print("Signals attached:" + JSON.stringify(this.signals))
-    // check if complete
-    if (this.signals.length < 2) {
+    if (this.signals.length < 1) {
       this.config.options = []
       this.specs = []
       return
@@ -49,31 +52,30 @@ export class SelRows extends DcNode {
   }
   // ---------------------------------------------------------
   async updated(msg: string, y?: any) {
-    // update only when both ports attached
-    // with 2 source we are neet to check if both are valid
-    // check with "hasData"
+    // port A is the data to filter; port B (optional) supplies the filter
+    // value list. Without B the choices are the distinct values of the
+    // selected column of A — the column acts as its data class. Rebuild
+    // that list whenever the selected column changes.
     DcNode.print("Update for " + msg + ", " + this.id + "," + JSON.stringify(this.signals))
     // check ports
-    if (this.signals.length < 2) {
+    if (this.signals.length < 1) {
       DcNode.print("Update. Too few sources for " + this.id)
       this.config.options = []
       return
     }
 
-    // both ports connected. check columns and create config
-    // in this case, we need to iterate over the attached signals to find the sources
-    // to be more precise, we need to find source for port a and b selectively
+    // find the source for port a (b selectively, it may be unattached)
     const sigA = this.signals.find(s => s.port == "A")
     const sigB = this.signals.find(s => s.port == "B")
-    if ((sigA == undefined) || (sigB === undefined))
+    if (sigA == undefined)
       throw (new Error("Invalid signals"))
-    // even if sources attached, data might not be available. check this first
+    // even if source attached, data might not be available. check this first
     if (!DcNode.providers.hasData(sigA.signal.split("-")[1])) {
       DcNode.print("No data port A")
       this.config.options = []
       return
     }
-    if (!DcNode.providers.hasData(sigB.signal.split("-")[1])) {
+    if (sigB !== undefined && !DcNode.providers.hasData(sigB.signal.split("-")[1])) {
       DcNode.print("No data port B")
       this.config.options = []
       return
@@ -86,13 +88,19 @@ export class SelRows extends DcNode {
     const dtA = await DcNode.providers.getDataById(sigA.signal.split("-")[1])
     const dfA = await new DcNode.dfd.DataFrame(dtA)
     const colsA = dfA.columnNames()
-    const dtB = await DcNode.providers.getDataById(sigB.signal.split("-")[1])
-    const dfB = await new DcNode.dfd.DataFrame(dtB)
-    const colsB = dfB.columnNames()
-    if (colsB.length != 1) {
-      alert("Invalid data on port B. Expect exactly 1 column")
-      DcNode.print("Invalid data on port B. Expect exactly 1 column")
-      return
+    // port B value list (optional single-column data class source)
+    let valueList: unknown[] = []
+    let dfB: any = null
+    if (sigB !== undefined) {
+      const dtB = await DcNode.providers.getDataById(sigB.signal.split("-")[1])
+      dfB = await new DcNode.dfd.DataFrame(dtB)
+      const colsB = dfB.columnNames()
+      if (colsB.length != 1) {
+        alert("Invalid data on port B. Expect exactly 1 column")
+        DcNode.print("Invalid data on port B. Expect exactly 1 column")
+        return
+      }
+      valueList = dfB.column(colsB[0]).values as unknown[]
     }
     const oldSpecs = this.specs;
     const specs: DataSpecs[] = [
@@ -101,18 +109,24 @@ export class SelRows extends DcNode {
         columns: colsA,
         types: DcNode.dfd.ctypes(dfA),
       },
-      {
-        port: "B",
-        columns: colsB,
-        types: DcNode.dfd.ctypes(dfB),
-      },
     ];
+    if (dfB !== null) {
+      specs.push({
+        port: "B",
+        columns: dfB.columnNames(),
+        types: DcNode.dfd.ctypes(dfB),
+      });
+    }
     if (oldSpecs.length == 0 || this.specsChanged(specs)) {
       this.specs = specs;
-      // set new config, default pick first column as x
+      // set new config, default pick first column as filter column
       const config = this.config;
       config.pop = "mixed";
       config.options = []
+      const firstCol = colsA[0]
+      const firstList = sigB !== undefined
+        ? valueList
+        : (Array.from(new Set(dfA.column(firstCol).values as unknown[])))
       config.options.push(
         {
           id: "mode",
@@ -131,7 +145,7 @@ export class SelRows extends DcNode {
           label: "Columns",
           select: true,
           value: colsA,
-          current: colsA[0],
+          current: firstCol,
         }
       )
       // push filters
@@ -141,10 +155,11 @@ export class SelRows extends DcNode {
           type: "string",
           label: "Filter",
           select: true,
-          value: dfB.column(dfB.columnNames()[0]).values,
-          current: colsA[0],
+          value: firstList,
+          current: (firstList[0] as unknown) ?? "",
         }
       )
+      this.lastFilterCol = firstCol
       this.config = config;
       // we're done
       DcNode.print("New config. cancel update")
@@ -156,6 +171,20 @@ export class SelRows extends DcNode {
     const filterCol = this.config.options.find((o: any) => o.id == "columns").current
     let filterVal = this.config.options.find((o: any) => o.id == "filter").current
     const mode = this.config.options.find((o: any) => o.id == "mode").current
+    // port B absent: the filter list is the distinct values of the selected
+    // column (its data classes). Keep it in sync when the column changes —
+    // and fall through, so ONE configure round applies the filter.
+    if (sigB === undefined) {
+      const distinct = Array.from(new Set(dfA.column(filterCol).values as unknown[]))
+      const filterOpt = this.config.options.find((o: any) => o.id == "filter")
+      if (this.lastFilterCol !== filterCol || !distinct.includes(filterVal)) {
+        filterOpt.value = distinct
+        if (!distinct.includes(filterVal)) filterOpt.current = (distinct[0] as unknown) ?? ""
+        this.lastFilterCol = filterCol
+        filterVal = this.config.options.find((o: any) => o.id == "filter").current
+        DcNode.print("Filter list rebuilt for column " + filterCol)
+      }
+    }
     // find index in columns
     const colIdx = colsA.findIndex((c: string) => c == filterCol)
     const filterType = DcNode.dfd.ctypes(dfA)[colIdx]

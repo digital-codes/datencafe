@@ -217,6 +217,23 @@ EOF
 → `corsProxy` (hosts must be allow-listed in `access.ini [PROXY]` — see
 `access.ini.example`).
 
+## Recipes (skills layer, first use 2026-12-12)
+
+Curated procedures live in committed locale JSON
+(`src/assets/agent/recipes.{de,en}.json` — English base, German override,
+same merge policy as the prompts). Two bounded read-only tools surface them:
+
+- `list_recipes` → id/title/summary of each recipe
+- `get_recipe {id}` → goal, ordered steps, notes (unknown ids are refused
+  with the valid ids, like the other validation errors)
+
+The first recipe, `filter-by-data-class`, encodes the owner flow
+csv → `selvalues` ("Gruppenwerte auswählen": distinct values of one column —
+the data classes) → SelectRows port B → filter `mode/columns/filter` →
+chart ordered by year. New recipes are added by editing the JSON — no code
+(this started the recipe idea noted in the phase-08 handover; the loop
+feeds on verified live sessions).
+
 ## Journal and undo
 
 Every design modification — agent *and* manual (toolbar add, ctx-menu

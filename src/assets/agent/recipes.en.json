@@ -1,0 +1,20 @@
+{
+  "recipes": [
+    {
+      "id": "filter-by-data-class",
+      "title": "Filter rows by a data class (e.g. by district)",
+      "summary": "Filter a loaded table to one class of a category column (e.g. exactly one district), then visualize it ordered by year.",
+      "goal": "The user sees a chart/table showing the rows for ONE chosen class value (e.g. Stadtteil = Innenstadt-Ost) ordered by year.",
+      "steps": [
+        "Load the dataset with loadcsv and read the REAL column names via getPreview/getState — never invent column names.",
+        "addNode 'selvalues' and connectNode the csv source -> selvalues (port A). Its job: distinct values of one column.",
+        "configureNode selvalues with {columns: '<the class column, e.g. Stadtteil>'} — the option id comes from getState of that node.",
+        "addNode 'selrows' and connectNode the csv source -> selrows (port A) and connectNode selvalues -> selrows (port B) — the free input port is picked automatically.",
+        "getState selrows, then configureNode selrows with {mode: 'equal', columns: '<class column>', filter: '<one value FROM THE FILTER LIST in getState>'} — filter values not in that list are invalid; valid values are exactly the output of the selvalues node.",
+        "connectNode selrows -> the target chart (or route it through the existing chart) and set the chart's axis option (e.g. X-Axis = Jahr) so the filtered rows display ordered by year.",
+        "Verify with getPreview on the chart node and report what was built."
+      ],
+      "notes": "Only one class value is selected per selrows node; for two districts use a second selrows on the same selvalues output (or 'equal' vs 'not equal' mode). The compare mode (less/greater/…) also works for numeric class columns."
+    }
+  ]
+}

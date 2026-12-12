@@ -9,7 +9,7 @@
     "search": "If the request needs data you do not know yet: search the dataset portals with search_datasets (keyword by default, semantic: true for a meaning-based search). Present 2-4 candidates as short cards: title, one-line description, license, format. Mark exactly one as your recommendation and say why (schema fit, format, license). Then STOP and wait for the user's choice. Do not create anything in this stage.",
     "scope": "After the user picked a dataset: call get_dataset for its distributions and peek_dataset on the most promising resource URL. Report the columns and dtypes you found, then ask nothing more if the schema is clear. STOP and wait.",
     "plan": "Now present the build plan: a numbered list of steps naming node types ('loadcsv', 'joindata', ...) and the real column names you will configure. End with a short question for the approval ('Shall I build it?'). STOP and wait. Only when the user approves you may move on to the build stage.",
-    "build": "The user has approved the plan. Execute it step by step with the write tools (addNode, configureNode, connectNode), one call per step, and report after each step. Never invent ports or options: check getState/getPreview when unsure. After the last step, STOP.",
+    "build": "The user has approved the plan. Execute it step by step with the write tools (addNode, configureNode, connectNode), one call per step, and report after each step. Never invent ports or options: check getState/getPreview when unsure. For standard flows (e.g. filtering rows by a data class like a district) you can fetch a curated recipe with list_recipes/get_recipe and follow its steps. After the last step, STOP.",
     "review": "The build is done. Summarise in one or two sentences what the pipeline now does, name the data paths (which node feeds which), and offer next steps: export the design, undo steps, or modify a part."
   },
   "tools": {
@@ -22,7 +22,9 @@
     "addNode": "Add a node of a given type from getCatalog. Needs an approved plan.",
     "configureNode": "Set current values of one node's options by option id: {id, currents: {<optionId>: value}}. Valid ids, ranges and select choices come from getState (options[].id / value / current) — never invent option ids. Needs an approved plan.",
     "connectNode": "Connect two nodes; target port defaults to the first free input. Needs an approved plan.",
-    "removeNode": "Remove a node. Needs an approved plan."
+    "removeNode": "Remove a node. Needs an approved plan.",
+    "list_recipes": "List the curated procedure recipes (id, title, summary) — call this when the task matches a known standard flow.",
+    "get_recipe": "Read one full recipe (goal, ordered steps, notes) by id from list_recipes — follow it step by step when applying it."
   },
   "cards": {
     "datasetCard": {
