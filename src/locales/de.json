@@ -77,7 +77,8 @@
       "download": "Herunterladen",
       "upload": "Hochladen",
       "remove": "Löschen",
-      "rename": "Umbenennen"
+      "rename": "Umbenennen",
+      "edge": "Kante"
     },
     "cfg": {
       "params": "Einstellungen",

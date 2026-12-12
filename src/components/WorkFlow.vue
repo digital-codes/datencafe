@@ -230,6 +230,7 @@ const cfgValueKey = ref(0);
 const cfgSelectKey = ref(0);
 const cfgMixedKey = ref(0);
 const ctxOpen = ref(false);
+const ctxHead = ref("");
 const inputselOpen = ref(false);
 const nodeOpen = ref(false);
 const importOpen = ref(false);
@@ -296,7 +297,7 @@ async function onNodeHold(id: string) {
     default:
       options.push("connect");
   }
-  const nodeAction = await openCtxPopover(options.sort());
+  const nodeAction = await openCtxPopover(options.sort(), nodeHead(instance));
   if (nodeAction.role != "button") return;
   console.log("Action:", nodeAction);
   switch (nodeAction.data) {
@@ -323,7 +324,7 @@ async function onNodeHold(id: string) {
 
 async function onEdgeHold(edgeId: string) {
   const options = ["remove"];
-  const action = await openCtxPopover(options.sort());
+  const action = await openCtxPopover(options.sort(), i18n.global.t("flow.ctx.edge") + " (" + String(edgeId) + ")");
   if (action.role != "button") return;
   switch (action.data) {
     case "remove": {
@@ -889,9 +890,10 @@ const ctxClosed = () => {
   popover.value.open = false;
 };
 
-const openCtxPopover = async (options: any) => {
+const openCtxPopover = async (options: any, head = "") => {
   ctxResult.value = null;
   ctxChoices.value = options;
+  ctxHead.value = head;
   ctxOpen.value = true;
   popover.value = { open: true, dismiss: ctxFinish };
   const x = await new Promise<PopResult>((resolve) => {
@@ -1144,7 +1146,6 @@ function nodeHead(instance: any): string {
 async function configNode(instance: any) {
   console.log("Node config:", instance.id);
   console.log("Config:", instance.config);
-  console.log("Head:", nodeHead(instance)); // TEMP diagnosis (popover head line)
   if (instance.config.pop === undefined) {
     console.log("No config");
     return;
@@ -2545,7 +2546,7 @@ const openSettings = () => {
     @close="ctxClosed"
   >
     <div class="pop-panel">
-      <CtxPopover signal="popUp" :options="ctxChoices" />
+      <CtxPopover signal="popUp" :options="ctxChoices" :head="ctxHead" />
     </div>
   </va-dropdown>
   <va-dropdown

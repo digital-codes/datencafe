@@ -8,6 +8,7 @@ setActivePinia(createPinia());
 
 const { default: CfgValuePop } = await import("@/components/popovers/CfgValuePopover.vue");
 const { default: CfgMixedPop } = await import("@/components/popovers/CfgMixedPopover.vue");
+const { default: CtxPopover } = await import("@/components/popovers/CtxPopover.vue");
 const { default: i18n } = await import("@/i18n");
 
 describe("config popover head line", () => {
@@ -41,6 +42,23 @@ describe("config popover head line", () => {
     );
     expect(w.find(".node-head").exists()).toBe(true);
     expect(w.text()).toContain("selrows");
+  });
+
+  it("renders the node type above 'Aktionen' (ctx popover)", () => {
+    const w = mount(
+      CtxPopover,
+      {
+        props: {
+          signal: "popUp",
+          head: "Zufallsdaten-Generator (randomgen) · Quelle",
+          options: ["config", "remove"],
+        },
+        global: { plugins: [i18n] },
+      }
+    );
+    expect(w.find(".node-head").exists()).toBe(true);
+    expect(w.find(".node-head").text()).toContain("randomgen");
+    expect(w.text()).toContain("Aktionen");
   });
 
   it("hides the head line when empty (backwards compat)", () => {

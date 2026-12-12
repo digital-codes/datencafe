@@ -1,5 +1,6 @@
 <template>
   <div v-if="open" class="pop-content dc-pad">
+    <p v-if="head" class="node-head">{{ head }}</p>
     <p>{{ $t("flow.ctx.actions") }}</p>
     <div>
     <span v-for="option in options" :key="option">
@@ -19,6 +20,7 @@ import eventBus from '@/services/eventBus';
 const props = withDefaults(
   defineProps<{
     signal: string
+    head?: string
     options: string[]
     open?: boolean
   }>(),

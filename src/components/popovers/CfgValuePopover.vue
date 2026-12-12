@@ -55,11 +55,6 @@ const props = withDefaults(
 const emit = defineEmits<{ (e: "dismiss", payload?: unknown): void }>()
 
 onMounted(() => {
-  // TEMP diagnosis (popover head line): runtime props + rendered elements
-  const mid = "cfgvalue"; setTimeout(() => {
-    console.log(`[head-diag ${mid}] open=${props.open} head=${JSON.stringify(props.head)}` +
-      ` els=${document.querySelectorAll(".node-head").length}`);
-  }, 400);
 
   props.options.forEach(e => vals.value.push(e.value as string | undefined))
 })
