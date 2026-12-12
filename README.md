@@ -147,7 +147,8 @@ portals (CKAN keyword + BGE-M3 vector search) and edits the design through
 the app's validated node paths — with plans the learner approves, trace
 entries for every call and undoable steps. Setup (config.ini tiers, index
 build, prompts) lives in [docs/agent-assistant.md](docs/agent-assistant.md)
-(modernization phase 08).
+(modernization phase 08); curated procedures/skills (recipes + the roadmap
+to real MCP skills) in [docs/agent-skills.md](docs/agent-skills.md).
 
 
 ## Development

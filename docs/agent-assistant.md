@@ -216,12 +216,14 @@ EOF
 `package_search`/`package_show` ride the phase-05 transport: direct fetch
 → `corsProxy` (hosts must be allow-listed in `access.ini [PROXY]` — see
 `access.ini.example`).
-
 ## Recipes (skills layer, first use 2026-12-12)
 
 Curated procedures live in committed locale JSON
 (`src/assets/agent/recipes.{de,en}.json` — English base, German override,
-same merge policy as the prompts). Two bounded read-only tools surface them:
+same merge policy as the prompts). Format, adding rules and the roadmap
+to real MCP skills are documented in
+[agent-skills.md](agent-skills.md). Two bounded read-only tools surface
+them:
 
 - `list_recipes` → id/title/summary of each recipe
 - `get_recipe {id}` → goal, ordered steps, notes (unknown ids are refused
