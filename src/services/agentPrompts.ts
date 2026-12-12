@@ -26,6 +26,8 @@ export interface AgentPrompts {
     writeRefused: string;
     repairNote: string;
     modelNoise: string;
+    stateAnchor: string;
+    toolErrorStop: string;
     traceLabels: Record<string, string>;
   };
 }

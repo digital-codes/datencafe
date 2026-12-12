@@ -193,16 +193,20 @@ export const useAgent = defineStore("agent", {
     },
 
     // execute tagged tool calls from small models; failures land as trace
-    // entries and become repair context in the next round
+    // entries and become repair context in the next round. Returns the
+    // number of consecutive failures at the END of the batch (for the
+    // caller's tool-error cap).
     async runExtractedCalls(
       extracted: ExtractedCall[],
       trace: TraceEntry[],
       prompt: AgentPrompts,
       writeAllowed: boolean
-    ): Promise<void> {
+    ): Promise<number> {
+      let consec = 0;
       for (const c of extracted) {
         const toolCtx: ToolContext = { actor: "agent", writeAllowed };
         const outcome = await executeTool(c.tool, c.arguments, toolCtx);
+        consec = outcome.ok ? 0 : consec + 1;
         if (outcome.ok && WRITE_TOOLS.has(c.tool)) this.statusDirty = true;
         const label =
           prompt.texts.traceLabels[c.tool] ??
@@ -224,14 +228,18 @@ export const useAgent = defineStore("agent", {
           toolMsg.__wire = true;
         }
       }
+      return consec;
     },
 
     // wire assembly shared by both run modes: system (+optional extra
     // instruction), tool payloads capped, oldest entries dropped until the
-    // context estimate fits the budget — trimming instead of stopping
+    // context estimate fits the budget — trimming instead of stopping.
+    // Every wire re-states the CURRENT design ids (state anchor): trimmed
+    // history must never leave the model assuming ids that no longer hold.
     buildWire(prompt: AgentPrompts, extraSystem?: string): Array<Record<string, unknown>> {
       const systemContent = extraSystem ? `${prompt.system}\n${extraSystem}` : prompt.system;
-      const system = [{ role: "system", content: systemContent }];
+      const anchor = this.stateAnchor(prompt);
+      const system = [{ role: "system", content: anchor ? `${systemContent}\n${anchor}` : systemContent }];
       let hist = this.wireContents(this.trimmedHistory(prompt)).slice(1);
       hist = hist.map((m) =>
         m.role === "tool" ? { ...m, content: String(m.content).slice(0, 1500) } : m
@@ -242,6 +250,27 @@ export const useAgent = defineStore("agent", {
         hist = hist.slice(1);
       }
       return [...system, ...hist];
+    },
+
+    // compact live node/edge digest for the wire (from the designOps sink,
+    // so stale addNode results trimmed out of history cannot mislead the
+    // model into building phantom ids like N10..N12 — live test 2026-12-12)
+    stateAnchor(prompt: AgentPrompts): string {
+      try {
+        const st = useDesignOps().getState();
+        if (st.nodes.length === 0 && st.edges.length === 0) return "";
+        const nodes = st.nodes
+          .map((n) => `${n.id} ${n.classname}`)
+          .slice(0, 40)
+          .join(", ");
+        const edges = st.edges
+          .map((e) => `${e.from}->${e.to}${e.toPort ? ":" + e.toPort : ""}`)
+          .slice(0, 40)
+          .join(", ");
+        return `${prompt.texts.stateAnchor} ${nodes || "-"} | ${edges || "-"}`;
+      } catch {
+        return ""; // no sink (serverless): nothing to anchor
+      }
     },
 
     wireContents(history: ChatMessage[]): Array<Record<string, unknown>> {
@@ -299,6 +328,9 @@ export const useAgent = defineStore("agent", {
       let useTools = true; // flips off when the backend rejects tool payloads
       const repairCap = 2; // unusable tool calls tolerated before stopping
       let repairs = 0;
+      const toolErrorCap = 3; // consecutive failed tool calls before an
+                              // honest stop (the live test replay loop)
+      let consecErrors = 0;
       const journal = useJournal();
       if (journal.entries.length !== this.lastJournalLen) {
         // manual or agent design changes since the last request
@@ -376,6 +408,7 @@ export const useAgent = defineStore("agent", {
               const toolCtx: ToolContext = { actor: "agent", writeAllowed: ctxWriteAllowed() };
               const outcome = await executeTool(name, args, toolCtx);
               if (outcome.ok && WRITE_TOOLS.has(name)) this.statusDirty = true;
+              consecErrors = outcome.ok ? 0 : consecErrors + 1;
               const label =
                 prompt.texts.traceLabels[name] ??
                 prompt.texts.traceLabels[name.replace(/^(add|configure|connect|remove)/, (m0: string) => m0.toLowerCase())] ??
@@ -400,6 +433,13 @@ export const useAgent = defineStore("agent", {
               const toolMsg: any = this.messages[this.messages.length - 1];
               toolMsg.__wire = true;
             }
+            if (consecErrors >= toolErrorCap) {
+              // honest early stop: this failure loop (live test: repeated
+              // addNode + failing configureNode while ids drifted) would
+              // otherwise burn the whole step budget rebuilding
+              this.push({ role: "assistant", content: prompt.texts.toolErrorStop, trace });
+              break;
+            }
             continue; // next round with the tool results
           }
 
@@ -407,7 +447,17 @@ export const useAgent = defineStore("agent", {
           const extracted = extractToolCalls(msg.content ?? "");
           if (extracted.calls.length > 0) {
             this.push({ role: "assistant", content: extracted.stripped, trace });
-            await this.runExtractedCalls(extracted.calls, trace, prompt, ctxWriteAllowed());
+            const trailingErrors = await this.runExtractedCalls(
+              extracted.calls,
+              trace,
+              prompt,
+              ctxWriteAllowed()
+            );
+            consecErrors = trailingErrors;
+            if (consecErrors >= toolErrorCap) {
+              this.push({ role: "assistant", content: prompt.texts.toolErrorStop, trace });
+              break;
+            }
             continue; // next round with the tool results
           }
           if (extracted.repairable) {

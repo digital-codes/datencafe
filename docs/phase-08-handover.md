@@ -70,6 +70,23 @@ hand-over now live here on `main`.
 6. RESOLVED 2026-12-12: `origin` push complete — datencafe `main` (clean
    ff) and the phase branches of all companion libs are on GitHub, all
    identical to local `main`; mirrors in sync.
+7. NOTED 2026-12-12 (explorer session, owner deferred): **agent recipes /
+   "skills" as a future change** — not a migration away from the tool loop,
+   but a knowledge layer on top: committed de/en recipe JSON (curated
+   procedures, e.g. "3 outputs → configure `cols`, one chart per port",
+   "join on named key") behind two bounded read tools
+   (`list_recipes`/`get_recipe`) so models pull a recipe only when the
+   task matches; helps small models (explicit sequences shrink the
+   decision space), larger models benefit more. Feedstock = repeatable
+   patterns from live sessions ([DEBUG] log); open an OpenSpec change
+   (extension of the `agent-assistant` capability) once 3–5 recipes are
+   verified live.
+8. RESOLVED 2026-12-12 (live-test hardening round 2): basedir-first
+   auth/config resolution (config.php removed, access.ini [PROXY]
+   allow-list), login always via users.csv (localhost demo bypass gone),
+   logout in the TitleBar user menu, `configureNode` width-contract fix
+   with self-correcting errors, wire state-anchor against id drift,
+   consecutive tool-error stop (3) — see commits `4287042`..`768c9bd`.
 
 ## Suggested next session order
 
