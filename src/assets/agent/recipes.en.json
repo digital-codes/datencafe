@@ -73,6 +73,21 @@
         "Keep the user INSIDE the app: never produce external HTML/Leaflet snippets, never mention non-existent nodes ('csvloader' does not exist — it is 'loadcsv'), never invent sample data like placeholder coordinates."
       ],
       "notes": "Popups: polygons bind feature.properties.name, points bind NAME (or popupContent). More than 1000 features are truncated by loadgeo already; pointmap draws up to 1000."
+    },
+    {
+      "id": "drop-or-rename-columns",
+      "title": "Rename or drop columns (renamecols)",
+      "summary": "One renamecols node does both: renaming maps a column to a new name, dropping maps it to an EMPTY string.",
+      "goal": "A table whose columns are renamed and/or reduced as requested.",
+      "steps": [
+        "Load the dataset and read the REAL column names via getPreview/getState.",
+        "addNode 'renamecols' and connectNode the source -> renamecols (port A).",
+        "getState the renamecols node: EVERY input column appears as its own option, option id = column name, current = the effective name.",
+        "To RENAME a column: configureNode { '<column>': '<newName>' }.",
+        "To DROP a column: configureNode { '<column>': '' } — an EMPTY target string drops it (no separate remove tool needed).",
+        "Several renames/drops go into ONE configureNode call, verify with getPreview and report the resulting column set."
+      ],
+      "notes": "The rename option values are free-form (no select list). Dropping ALL columns leaves an empty table — keep only what the user asked to keep. Unknown option ids are refused with the valid column list."
     }
   ]
 }

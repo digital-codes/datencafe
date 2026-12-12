@@ -45,6 +45,7 @@ describe("agent recipes (skills layer)", () => {
     expect(list.map((r) => r.id)).toContain("dataset-stats-table");
     expect(list.map((r) => r.id)).toContain("geojson-wrapped-in-json");
     expect(list.map((r) => r.id)).toContain("show-geo-map");
+    expect(list.map((r) => r.id)).toContain("drop-or-rename-columns");
   });
 
   it("get_recipe returns the full ordered steps; unknown ids self-correct", async () => {
@@ -100,6 +101,17 @@ describe("agent recipes (skills layer)", () => {
     expect(blob).toContain("pointmap");
     expect(blob).toContain("NO options");
     expect(blob).toContain("never produce external HTML");
+
+    const drop = (await executeTool("get_recipe", { id: "drop-or-rename-columns" }, ctx)) as {
+      ok: boolean;
+      result?: { steps: string[]; notes: string };
+    };
+    expect(drop.ok).toBe(true);
+    const dropBlob = drop.result!.steps.join(" ");
+    // the drop rule: empty target string, same node, one call, verified
+    expect(dropBlob).toContain("''");
+    expect(dropBlob).toContain("configureNode");
+    expect(dropBlob).toContain("getPreview");
 
     const bad = (await executeTool("get_recipe", { id: "nope" }, ctx)) as {
       ok: boolean;

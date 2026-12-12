@@ -73,6 +73,21 @@
         "Bleib in der App: nie externe HTML/Leaflet-Schnipsel erzeugen, nie nicht existierende Knoten erwähnen ('csvloader' gibt es nicht — es heißt 'loadcsv'), nie Beispieldaten wie Platzhalter-Koordinaten erfinden."
       ],
       "notes": "Popups: Polygone binden feature.properties.name, Punkte NAME (oder popupContent). Mehr als 1000 Features wurden von loadgeo schon beschnitten; pointmap zeichnet bis 1000."
+    },
+    {
+      "id": "drop-or-rename-columns",
+      "title": "Spalten umbenennen oder entfernen (renamecols)",
+      "summary": "Ein renamecols-Knoten macht beides: Umbenennen mappt eine Spalte auf einen neuen Namen, Entfernen mappt sie auf einen LEEREN String.",
+      "goal": "Eine Tabelle, deren Spalten wie gewünscht umbenannt und/oder reduziert wurden.",
+      "steps": [
+        "Lade den Datensatz und lies die ECHTEN Spaltennamen über getPreview/getState.",
+        "addNode 'renamecols' und connectNode der Quelle -> renamecols (Port A).",
+        "getState des renamecols-Knotens: JEDE Eingabespalte ist eine eigene Option, Options-Id = Spaltenname, current = der effektive Name.",
+        "Zum UMBENENNEN einer Spalte: configureNode { '<Spalte>': '<neuerName>' }.",
+        "Zum ENTFERNEN einer Spalte: configureNode { '<Spalte>': '' } — ein LEERES Ziel-Attribut lässt die Spalte fallen (kein extra Entfernen-Werkzeug nötig).",
+        "mehrere Umbenennungen/Entfernungen in EINEN configureNode-Aufruf, dann mit getPreview prüfen und das resultierende Spaltenbild melden."
+      ],
+      "notes": "Die Umbenennungs-Werte sind freitextlich (keine Auswahlliste). Alle Spalten entfernen ergibt eine leere Tabelle — nur behalten, was der Nutzer wollte. Unbekannte Options-Ids werden mit der gültigen Spaltenliste abgewiesen."
     }
   ]
 }

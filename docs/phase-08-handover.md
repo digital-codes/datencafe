@@ -180,6 +180,9 @@ hand-over now live here on `main`.
      mocked-relay run. NOTE: reload wipes canvas/journal (session-scoped
      by design) — anything visible after a reload was built inside the
      current session; there is no cross-session persistence.
+ 20. RECIPE #6 "drop-or-rename-columns" (owner live test): renamecols does
+     BOTH — mapping a column to an empty string DROPS it (RenameCols.ts
+     dropCols path); recipe + corrected nodeTypes info texts (de/en).
  16. removeEdge TOOLS for the agent (owner question "agent doesn't know
      removeEdge"): the split-08 tool set had no edge removal — a wrong
      connection forced node removal. New write tool removeEdge {id} or

@@ -349,11 +349,11 @@
         "consent": false,
         "en": {
             "label": "Rename/drop columns",
-            "info": "Renames one or more columns. Options appear after data is connected."
+            "info": "Renames and/or DROPS columns: every input column is one option (name -> new name); an EMPTY target drops the column. Options appear after data is connected."
         },
         "de": {
             "label": "Spalten umbenennen/löschen",
-            "info": "Benennt eine oder mehrere Spalten um. Optionen erscheinen nach Datenanschluss."
+            "info": "Benennt Spalten um und/oder ENTFERNT sie: jede Eingabespalte ist eine Option (Name -> neuer Name); ein LEERES Ziel lässt die Spalte fallen. Optionen erscheinen nach Datenanschluss."
         },
         "expert": false,
         "exturl": false,
