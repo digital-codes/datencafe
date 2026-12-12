@@ -8,6 +8,7 @@
 // Write tools are gated: execute() refuses them without writeAllowed.
 
 import { useDesignOps } from "@/services/designOps";
+import { useJournal } from "@/services/journal";
 import testFetch from "@/services/TestFetch";
 import { sniffDelimiter, parseCsv } from "@/services/csvParse";
 import datasetTemplate from "@/../public/assets/datasets.template.json";
@@ -326,6 +327,26 @@ export function buildTools(): Tool[] {
       execute: async (args) => {
         await ops().removeNode(String(args.id ?? ""));
         return { ok: true };
+      },
+    },
+    {
+      name: "revertDesign",
+      description: "",
+      write: true,
+      inputSchema: {
+        type: "object",
+        properties: {
+          steps: {
+            type: "number",
+            description: "journal entries to revert (default 1; large numbers clamp to the journal tip)",
+          },
+        },
+      },
+      execute: async (args) => {
+        const journal = useJournal();
+        const requested = Math.max(1, Math.floor(Number(args.steps ?? 1) || 1));
+        const { undone, refused } = await journal.undoSteps(requested, "agent");
+        return { requested, undone, ...(refused ? { refused } : {}) };
       },
     },
     {

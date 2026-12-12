@@ -57,7 +57,7 @@ describe("agent prompts contract", () => {
   it("gives every registered tool a description in both locales", () => {
     agentPrompts("en");
     const enManifests = manifests();
-    expect(enManifests.length).toBeGreaterThanOrEqual(10);
+    expect(enManifests.length).toBeGreaterThanOrEqual(13); // incl. revertDesign + recipe tools
     for (const m of enManifests) expect(m.description.length).toBeGreaterThan(10);
     agentPrompts("de");
     for (const m of manifests()) expect(m.description.length).toBeGreaterThan(10);

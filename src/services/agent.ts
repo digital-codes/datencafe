@@ -26,7 +26,7 @@ import { DEVPROXY } from "@/services/GlobalDefs";
 // write tools change the design structure — the next chat request then
 // carries a debugStatus dump (nodes/edges/configs; no data rows) for the
 // optional server-side debug log (config.ini [DEBUG])
-const WRITE_TOOLS = new Set(["addNode", "configureNode", "connectNode", "removeNode"]);
+const WRITE_TOOLS = new Set(["addNode", "configureNode", "connectNode", "removeNode", "revertDesign"]);
 
 export type AgentRole = "user" | "assistant" | "system" | "tool";
 

@@ -14,7 +14,7 @@ digital-codes/ragExample/search (vector service).
 | semantic dataset search | `public/php/agentSearch.php` |
 | offline index builder | `tools/agentIndex.py` |
 | flat vector backend | `tools/flatSearch.py` |
-| tool registry (12 tools) | `src/services/agentTools.ts` |
+| tool registry (13 tools) | `src/services/agentTools.ts` |
 | validated write/read seam | `src/services/designOps.ts` (sink registered by `WorkFlow.vue`) |
 | chat store + tool loop | `src/services/agent.ts` |
 | change journal / undo | `src/services/journal.ts` |
@@ -98,7 +98,13 @@ zero server-side session state.
 
 The loop is client-side (`services/agent.ts`); the page owns the graph.
 Reads run freely; writes (`addNode`, `configureNode`, `connectNode`,
-`removeNode`) are gated on an approved plan (or single direct ops).
+`removeNode`, `revertDesign`) are gated on an approved plan (or single
+direct ops). `revertDesign {steps}` is the chat-level undo: it pops the
+requested number of journal entries in reverse order through the same
+executor as the pane's undo button (agent actor, nothing discarded),
+reports exactly which labels it reversed and refuses honestly when the
+journal tip is reached or drifted — the model sees real column/state
+data after every revert, so it plans "modify" flows against actual state.
 `getCatalog` carries per-node knowledge so the model plans correctly:
 localized label + description from `nodeTypes.json` (`en`/`de` info texts
 state what a node does and whether/when it is configurable — e.g.

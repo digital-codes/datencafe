@@ -228,15 +228,38 @@ export const useJournal = defineStore("journal", {
       return true;
     },
 
-    // revert N steps (chat "revert build"); stops at the first refusal
-    async undoSteps(steps: number, actor: JournalActor = "user"): Promise<number> {
-      let done = 0;
-      for (let i = 0; i < steps; i++) {
-        // skip reversal entries implicitly via tip search
-        if (!(await this.undo(actor))) break;
-        done++;
+    // revert N steps (chat "revert build"); stops at the first refusal.
+    // Returns the undone entries (labels + actors, in hand-back order =
+    // reverse application) and an honest refused reason when fewer were
+    // possible than requested (empty journal / drift / missing inverse).
+    async undoSteps(
+      steps: number,
+      actor: JournalActor = "user"
+    ): Promise<{
+      undone: Array<{ id: number; label: string; actor: JournalActor; kind: string }>;
+      refused?: string;
+    }> {
+      const undone: Array<{ id: number; label: string; actor: JournalActor; kind: string }> = [];
+      let refused: string | undefined;
+      const n = Math.max(0, steps);
+      for (let i = 0; i < n; i++) {
+        const entry = this.tip;
+        if (!(await this.undo(actor))) {
+          refused = !entry
+            ? undone.length > 0
+              ? `reverted ${undone.length} of ${n} requested — journal tip reached`
+              : "nothing to undo"
+            : this.lastError || "executor refused (state drift or missing inverse)";
+          break;
+        }
+        undone.push({
+          id: entry!.id,
+          label: entry!.label,
+          actor: entry!.actor,
+          kind: entry!.kind,
+        });
       }
-      return done;
+      return { undone, refused };
     },
 
     async applyInverse(entry: JournalEntry): Promise<boolean> {

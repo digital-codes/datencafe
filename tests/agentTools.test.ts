@@ -94,7 +94,7 @@ describe("agent tools", () => {
       expect(m.inputSchema.properties).toBeTypeOf("object");
     }
     const writes = getTools().filter((t) => t.write).map((t) => t.name);
-    expect(writes).toEqual(["addNode", "configureNode", "connectNode", "removeNode"]);
+    expect(writes).toEqual(["addNode", "configureNode", "connectNode", "removeNode", "revertDesign"]);
   });
 
   it("refuses write tools without an approved plan", async () => {
@@ -198,6 +198,91 @@ describe("agent tools", () => {
       '\nTool use limit: 1\n\n{"name": "getCatalog", "arguments": {}}\n\nI can\'t use the tool because I already used it once and now I have reached my tool use limit.<|tool_use_failed_reason|>You are allowed only';
     const ex = extractToolCalls(chatter);
     expect(ex.calls).toEqual([{ tool: "getCatalog", arguments: {} }]);
+  });
+});
+
+describe("revertDesign (chat revert)", () => {
+  it("is registered as a write tool", () => {
+    const t = getTools().find((x) => x.name === "revertDesign");
+    expect(t?.write).toBe(true);
+  });
+
+  it("is gated like every write", async () => {
+    const r = await executeTool("revertDesign", {}, ctxNoWrite);
+    expect(r.ok).toBe(false);
+    expect(r.error).toContain("needs an approved plan");
+  });
+
+  it("reverses through the journal executor, agent actor, labels reported", async () => {
+    setActivePinia(createPinia());
+    const { useJournal } = await import("@/services/journal");
+    const journal = useJournal();
+    const nCalls: string[] = [];
+    journal.registerExecutor({
+      addNode: async (spec) => {
+        nCalls.push("addNode:" + spec.node.json.id);
+        return true;
+      },
+      configureNode: async (spec) => {
+        nCalls.push("configureNode:" + spec.id);
+        return true;
+      },
+      connectNode: async () => true,
+      removeNode: async (spec) => {
+        nCalls.push("removeNode:" + spec.id);
+        return true;
+      },
+      removeEdge: async () => true,
+      clearWorkspace: async () => true,
+      importSnapshot: async () => true,
+    });
+    journal.recordAdd("agent", "loadcsv1");
+    journal.recordConfigure("user", "loadcsv1", [{ id: "sep", current: ";" }]);
+
+    const r = await executeTool("revertDesign", { steps: 2 }, ctxWrite);
+    expect(r.ok).toBe(true);
+    const res = r.result as {
+      requested: number;
+      undone: Array<{ kind: string; actor: string; label: string }>;
+    };
+    expect(res.requested).toBe(2);
+    expect(res.undone.map((u) => [u.kind, u.actor])).toEqual([
+      ["configureNode", "user"],
+      ["addNode", "agent"],
+    ]);
+    // reverse-order executor calls: configure undone first, then the add
+    expect(nCalls[0]).toBe("configureNode:loadcsv1");
+    expect(nCalls[1]).toBe("removeNode:loadcsv1");
+  });
+
+  it("excess request reverts what the tip offers and refuses honestly", async () => {
+    setActivePinia(createPinia());
+    const { useJournal } = await import("@/services/journal");
+    const journal = useJournal();
+    journal.registerExecutor({
+      addNode: async () => true,
+      configureNode: async () => true,
+      connectNode: async () => true,
+      removeNode: async () => true,
+      removeEdge: async () => true,
+      clearWorkspace: async () => true,
+      importSnapshot: async () => true,
+    });
+    journal.recordAdd("agent", "n1");
+    const r = await executeTool("revertDesign", { steps: 4 }, ctxWrite);
+    expect(r.ok).toBe(true);
+    const res = r.result as { undone: unknown[]; refused: string };
+    expect(res.undone.length).toBe(1);
+    expect(res.refused).toContain("reverted 1 of 4");
+  });
+
+  it("empty journal is a plain outcome, not an error", async () => {
+    setActivePinia(createPinia());
+    const r = await executeTool("revertDesign", {}, ctxWrite);
+    expect(r.ok).toBe(true);
+    const res = r.result as { undone: unknown[]; refused?: string };
+    expect(res.undone).toEqual([]);
+    expect(res.refused).toBe("nothing to undo");
   });
 });
 

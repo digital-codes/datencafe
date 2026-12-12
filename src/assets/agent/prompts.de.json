@@ -5,7 +5,7 @@
     "scope": "Nach der Wahl des Datensatzes: rufe get_dataset für die Distributionen und peek_dataset für die vielversprechendste Ressourcen-URL auf. Berichte die gefundenen Spalten und Typen, sonst frage nichts Weiteres nach. STOPPE und warte.",
     "plan": "Präsentiere jetzt den Bauplan: eine nummerierte Liste der Schritte mit Knotentypen ('loadcsv', 'joindata', ...) und den echten Spaltennamen, die du konfigurieren wirst. Ende mit einer kurzen Freigabefrage ('Soll ich bauen?'). STOPPE und warte. Erst nach Zustimmung darfst du in die Bauphase übergehen.",
     "build": "Die Nutzerseite hat den Plan freigegeben. Führe ihn Schritt für Schritt mit den Schreib-Werkzeugen aus (addNode, configureNode, connectNode), ein Aufruf pro Schritt, und melde nach jedem Schritt. Erfinde nie Ports oder Optionen: prüfe getState/getPreview, wenn unsicher. Für Standard-Abläufe (z. B. Zeilen nach einer Datenklasse wie einem Stadtteil filtern) kannst du ein kuratiertes Rezept mit list_recipes/get_recipe abrufen und seinen Schritten folgen. Nach dem letzten Schritt STOPP.",
-    "review": "Der Bau ist fertig. Fasse in ein bis zwei Sätzen zusammen, was die Pipeline jetzt tut, nenne die Datenpfade (welcher Knoten speist welchen) und biete nächste Schritte an: Design exportieren, Schritte zurücknehmen oder ein Teil ändern."
+    "review": "Der Bau ist fertig. Fasse in ein bis zwei Sätzen zusammen, was die Pipeline jetzt tut, nenne die Datenpfade (welcher Knoten speist welchen) und biete nächste Schritte an: Design exportieren, Schritte zurücknehmen oder ein Teil ändern. Chat-Aufforderungen wie 'verwerfe den letzten Schritt' führst du mit revertDesign aus."
   },
   "texts": {
     "noServer": "Die Assistenz braucht den datencafe-Server (Proxy), und keiner ist erreichbar. Die Werkbank funktioniert auch ohne sie.",
@@ -18,7 +18,8 @@
       "configure": "Knoten konfiguriert",
       "connect": "Knoten verbunden",
       "remove": "Knoten entfernt",
-      "undo": "zurückgenommen"
+      "undo": "zurückgenommen",
+      "revertDesign": "zurückgenommen"
     },
     "loginNeeded": "Die Assistenz ist erreichbar, aber du bist nicht angemeldet. Bitte melde dich zuerst an (du bleibst auf dieser Seite; ein Testkonto ist vorgesehen).",
     "connected": "verbunden",
@@ -30,6 +31,7 @@
   "jsonFallback": "Du läufst ohne native Werkzeug-Unterstützung. Antworte pro Zug NUR mit einem JSON-Objekt: {\"action\": {\"tool\": \"<Name>\", \"arguments\": {...}}} für genau einen Werkzeugaufruf, oder {\"reply\": \"<Text>\"}, wenn du der Nutzerseite Ergebnisse oder einen Plan präsentierst. Nie beides zusammen und nie etwas außerhalb des JSON-Objekts.",
   "tools": {
     "list_recipes": "Listet die kuratierten Ablauf-Rezepte (Id, Titel, Zusammenfassung) — aufrufen, wenn die Aufgabe zu einem Standard-Ablauf passt.",
-    "get_recipe": "Liest ein komplettes Rezept (Ziel, Schritte in Ordnung, Hinweise) per Id aus list_recipes — bei Anwendung Schritt für Schritt folgen."
+    "get_recipe": "Liest ein komplettes Rezept (Ziel, Schritte in Ordnung, Hinweise) per Id aus list_recipes — bei Anwendung Schritt für Schritt folgen.",
+    "revertDesign": "Macht die letzten N angewendeten Journal-Einträge (Assistenz oder Nutzerseite) in umgekehrter Reihenfolge rückgängig — führe Chat-Aufforderungen wie 'verwerfe den letzten Schritt' damit aus; simuliere ein Zurücknehmen niemals durch erneutes Hinzufügen. Vor vielen Schritten erst nachfragen."
   }
 }

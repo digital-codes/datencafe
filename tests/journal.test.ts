@@ -174,10 +174,39 @@ describe("change journal", () => {
     journal.recordAdd("agent", "n1");
     journal.recordAdd("agent", "n2");
 
-    const done = await journal.undoSteps(2, "user");
-    expect(done).toBe(2);
+    const { undone, refused } = await journal.undoSteps(2, "user");
+    expect(undone.map((u) => u.label)).toEqual(["added node n2", "added node n1"]);
+    expect(undone.map((u) => u.kind)).toEqual(["addNode", "addNode"]);
+    expect(undone.map((u) => u.actor)).toEqual(["agent", "agent"]);
+    expect(refused).toBeUndefined();
     expect(h.calls.at(-1)).toBe("removeNode:n1");
     expect(journal.entries.filter((e: JournalEntry) => e.kind === "undo").length).toBe(2);
+  });
+
+  it("undoSteps: reverse-order mix of actors, undo entries not undoable, honest excess report", async () => {
+    const h = makeFakeExecutor();
+    journal.registerExecutor(h.executor);
+
+    // caller applies first, records afterwards (WorkFlow contract)
+    await h.executor.addNode({ node: { json: { id: "n10" }, edges: [] } });
+    journal.recordAdd("agent", "n10");
+    journal.recordConfigure("user", "n10", [{ id: "url", current: "/a.csv" }]);
+
+    // request more than the tip can give: both available entries revert,
+    // the over-request is reported honestly
+    const { undone, refused } = await journal.undoSteps(5, "agent");
+    expect(undone.map((u) => [u.kind, u.actor])).toEqual([
+      ["configureNode", "user"],
+      ["addNode", "agent"],
+    ]);
+    expect(refused).toBe("reverted 2 of 5 requested — journal tip reached");
+    // the two reversal entries exist and are NOT undoable (canUndo false)
+    const undoEntries = journal.entries.filter((e: JournalEntry) => e.kind === "undo");
+    expect(undoEntries.length).toBe(2);
+    // each reversal ran through the executor: configure-restore + node removal
+    expect(h.calls.filter((c: string) => c.startsWith("configureNode")).length).toBe(1);
+    expect(h.calls.filter((c: string) => c.startsWith("removeNode")).length).toBe(1);
+    expect(journal.canUndo).toBe(false);
   });
 
   it("undo without executor or entries refuses cleanly", async () => {

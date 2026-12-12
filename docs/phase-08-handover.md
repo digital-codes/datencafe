@@ -94,6 +94,11 @@ hand-over now live here on `main`.
    after connect, never-configurable tableplot/addrows), multi-candidate
    search stage; selvalues node + SelectRows optional port B +
    filter-by-data-class recipe (round 3 commits `fa982dd`..`71a6ae8`).
+10. RESOLVED 2026-12-12 (`agent-revert-chat` change, applied): the last
+    archived-spec gap is closed — chat reverts run through the new
+    `revertDesign` write tool (gate + trace parity, honest bounded
+    refusals); `journal.undoSteps` returns labels/actors/refusal. Agent
+    tuning stays the explicit next change, not part of this one.
 
 ## Suggested next session order
 
