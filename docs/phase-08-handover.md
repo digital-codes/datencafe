@@ -169,6 +169,17 @@ hand-over now live here on `main`.
      add (agent AND manual), reAddNode (undo) REFUSES to restore over a
      living id (journal reports the drift instead of renaming), and edge
      labels get numeric suffixes on collision (e1-A.2, ...).
+ 19. WRITE-POLICY tightened (owner live test: "ich habe nichts von
+     verbinden gesagt" — the agent did addNode + connectNode without an
+     approved plan): ONE unapproved write per run stays a direct op, the
+     SECOND write is refused ("needs an approved plan") in all three run
+     paths (shared per-run writes.direct state); narration discipline
+     added to the system prompt (report only anchor/getState facts, no
+     invented history — the hallucinated "frühere Sitzung/entfernte
+     Kante" story). Pinned in tests/agentLoop.test.ts with a full
+     mocked-relay run. NOTE: reload wipes canvas/journal (session-scoped
+     by design) — anything visible after a reload was built inside the
+     current session; there is no cross-session persistence.
  16. removeEdge TOOLS for the agent (owner question "agent doesn't know
      removeEdge"): the split-08 tool set had no edge removal — a wrong
      connection forced node removal. New write tool removeEdge {id} or
