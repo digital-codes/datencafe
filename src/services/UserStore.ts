@@ -106,6 +106,15 @@ export const UserStore = defineStore({
       this.tags = clr1.tags;
       this.text = clr1.text;
     },
+    logout() {
+      // sign out: drop the persisted session and the in-memory state
+      console.log("logout");
+      localStorage.removeItem(PreFixes.LSTOKPREFIX);
+      localStorage.removeItem(PreFixes.LSKEYPREFIX);
+      localStorage.removeItem(PreFixes.LSLOCPREFIX);
+      this.clear();
+      this.role = "user";
+    },
     async setToken(tok = clr.token, key = clr.key) {
       console.log("set tok",tok,key)
       const ok = await this.jwtVerify(tok,key)

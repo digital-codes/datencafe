@@ -34,7 +34,7 @@
           @update:model-value="selectLanguage"
         />
 
-        <va-dropdown placement="bottom-end" :offset="[0, 8]">
+        <va-dropdown v-model="userOpen" placement="bottom-end" :offset="[0, 8]">
           <template #anchor>
             <va-button preset="secondary" :aria-label="userText">
               <font-awesome-icon
@@ -45,6 +45,21 @@
           </template>
           <div class="user-pop">
             <p>{{ $t(userText) }}</p>
+            <va-button
+              v-if="hasToken"
+              preset="secondary"
+              class="user-action"
+              @click="signOut"
+            >
+              {{ $t("nav.logout") }}
+            </va-button>
+            <va-button
+              v-else
+              class="user-action"
+              @click="goLogin"
+            >
+              {{ $t("nav.login") }}
+            </va-button>
           </div>
         </va-dropdown>
       </div>
@@ -141,6 +156,23 @@ const hasToken = computed(() => {
 const userText = computed(() => {
   return hasToken.value ? "tooltip.signedin" : "tooltip.signedout";
 });
+
+const userOpen = ref(false);
+
+const goLogin = () => {
+  userOpen.value = false;
+  if (route.name !== "Login") {
+    router.push("/login");
+  }
+};
+
+const signOut = () => {
+  userOpen.value = false;
+  userStore.logout();
+  if (route.name !== "Login") {
+    router.push("/login");
+  }
+};
 
 const language = ref<string>(locale.value);
 
@@ -248,6 +280,11 @@ onBeforeMount(async () => {
   border-radius: 0.25rem;
   padding: 0.5rem 0.75rem;
   box-shadow: 0 0.25rem 0.5rem var(--va-shadow, rgba(0, 0, 0, 0.12));
+}
+
+.user-action {
+  width: 100%;
+  margin-top: 0.5rem;
 }
 
 @media only screen and (max-width: 576px) {

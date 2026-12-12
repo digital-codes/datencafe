@@ -31,14 +31,15 @@ require 'vendor/autoload.php';
 // upgrade to public key
 
 // cors proxy login — auth resolution via accessLib.php (phase 08: rag_demo
-// style basedir.txt + access.ini + users.csv; config.php remains the
-// fallback for existing deployments). Fail safe: 500.
+// style basedir.txt + access.ini + users.csv; basedir-first, ./-dev copies
+// for local access only). Fail safe: "no config path" 500.
 require_once __DIR__ . '/accessLib.php';
-if (!is_file(accessFiles()['access']) && !is_file(__DIR__ . '/config.php')) {
-    http_response_code(500);
-    exit('Proxy not configured: provide access.ini (basedir) or config.php');
-}
 $__FILES = accessFiles();
+// login mints tokens: it needs the full set (public+private+users+jti)
+if (!accessConfigOk($__FILES) || !is_file($__FILES['private']) || !is_file($__FILES['csv'])) {
+    http_response_code(500);
+    exit('no config path: provide basedir.txt + access.ini (JTI) + public.pem + private.pem + users.csv in the basedir');
+}
 $csv_file = $__FILES['csv'];
 $public_file = $__FILES['public'];
 $private_file = $__FILES['private'];
@@ -156,8 +157,8 @@ function makeToken($username, $role = "user", $durationMinutes = 240) {
       // Configures a new claim, called "uid"
       ->withClaim('uid', $username)
       // user tier (phase 05): "user" for real accounts, "dummy" for the
-      // demo/test account and forced localhost logins — lets the app and
-      // later phases distinguish limited users from full users
+      // test account — distinguishes limited from full users; the role
+      // ALWAYS comes from the users.csv row
       ->withClaim('role', $role)
       // Configures a new header, called "foo"
       //->withHeader('foo', 'bar')
@@ -169,24 +170,11 @@ function makeToken($username, $role = "user", $durationMinutes = 240) {
 
 function login() {
     global $csv_file, $public_file, $private_file, $token_exp_time;
-    // check if we are running on localhost. forced login then
-    //echo("Server:" . ($_SERVER === null)?"null":"x" . PHP_EOL);
-    if (($_SERVER === null) || ($_SERVER['SERVER_NAME'] === 'localhost') || ($_SERVER['REMOTE_ADDR'] === '127.0.0.1')) {
-      // forced demo session only when FORCECHECK is not set (accessLib)
-      if (!empty(accessIni()['FORCECHECK'])) {
-        http_response_code(401);
-        exit(json_encode(array("error" => "FORCECheck: localhost demo login disabled")));
-      }
-      $csv_file = accessFiles()['csv'];
-      $public_file = accessFiles()['public'];
-      $private_file = accessFiles()['private'];
-      $token = makeToken("LOCALHOST", "dummy"); // forced localhost login is a demo session
-
-      $publicKey = file_get_contents($public_file);
-      checkToken($token,$publicKey); // throws on error here 
-      echo json_encode(array("token" => $token,"key" => $publicKey));
-      return;
-    }
+    // 2026-12-12 (owner decision): the former forced localhost demo login
+    // (uid=LOCALHOST, role=dummy) is REMOVED — credentials are validated
+    // against users.csv in ALL cases, and the JWT role always comes from
+    // the users.csv row. Localhost only affects WHICH files accessLib
+    // resolves (basedir-first, ./-dev fallback unless FORCECHECK=1).
 
     // Extract the username and password from the request
     $params = extractUsernameAndPassword();

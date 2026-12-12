@@ -31,6 +31,7 @@
     "data": "Offene Daten",
     "stories": "Geschichten",
     "login": "Anmelden",
+    "logout": "Abmelden",
     "agent": {
       "title": "Assistenz",
       "placeholder": "Stell eine Frage oder beschreibe den Datensatz, den du brauchst."
