@@ -210,3 +210,36 @@ describe("wire normalisation (tagged-path tool results)", () => {
     expect(flattened).toBeTruthy();
   });
 });
+
+describe("wire budget trimming (buildWire)", () => {
+  it("drops oldest history instead of stopping when the estimate overflows", async () => {
+    setActivePinia(createPinia());
+    const { useAgent } = await import("@/services/agent");
+    const agent = useAgent();
+    const prompt = (await import("@/services/agentPrompts")).agentPrompts("en");
+    // flood history with big tool results (as the dead-locked session had)
+    for (let i = 0; i < 20; i++) {
+      agent.push({ role: "user", content: `question ${i}` } as any);
+      agent.push({ role: "assistant", content: "x".repeat(2000) } as any);
+      agent.push({ role: "tool", content: "y".repeat(4000), toolName: "getCatalog", __wire: true } as any);
+    }
+    const wire = agent.buildWire(prompt);
+    const size = JSON.stringify(wire).length;
+    expect(size).toBeLessThanOrEqual(prompt.config.maxChars);
+    // the system prompt always survives; the newest entries are the last
+    expect(wire[0].role).toBe("system");
+    expect(wire.length > 2).toBe(true);
+    expect(String((wire[wire.length - 1] as any).content).length).toBeLessThanOrEqual(4000);
+  });
+
+  it("caps individual tool payloads on the wire", async () => {
+    setActivePinia(createPinia());
+    const { useAgent } = await import("@/services/agent");
+    const agent = useAgent();
+    const prompt = (await import("@/services/agentPrompts")).agentPrompts("en");
+    agent.push({ role: "tool", content: "z".repeat(20000), toolName: "getState", __wire: true } as any);
+    const wire = agent.buildWire(prompt);
+    const big = wire.find((m) => m.role === "tool");
+    expect(String(big?.content).length).toBeLessThanOrEqual(1500);
+  });
+});

@@ -217,6 +217,24 @@ export const useAgent = defineStore("agent", {
       }
     },
 
+    // wire assembly shared by both run modes: system (+optional extra
+    // instruction), tool payloads capped, oldest entries dropped until the
+    // context estimate fits the budget — trimming instead of stopping
+    buildWire(prompt: AgentPrompts, extraSystem?: string): Array<Record<string, unknown>> {
+      const systemContent = extraSystem ? `${prompt.system}\n${extraSystem}` : prompt.system;
+      const system = [{ role: "system", content: systemContent }];
+      let hist = this.wireContents(this.trimmedHistory(prompt)).slice(1);
+      hist = hist.map((m) =>
+        m.role === "tool" ? { ...m, content: String(m.content).slice(0, 1500) } : m
+      );
+      const size = (arr: Array<Record<string, unknown>>) => JSON.stringify(arr).length;
+      const limit = prompt.config.maxChars;
+      while (size([...system, ...hist]) > limit && hist.length > 1) {
+        hist = hist.slice(1);
+      }
+      return [...system, ...hist];
+    },
+
     wireContents(history: ChatMessage[]): Array<Record<string, unknown>> {
       return history
         .filter((m) => m.role !== "tool" || (m as any).__wire)
@@ -235,9 +253,11 @@ export const useAgent = defineStore("agent", {
               // tagged-path result (extracted from model text): no native
               // anchor exists — relay as user context so providers with
               // strict tool-message validation accept the history
+              // (payload capped: the budget trimming runs on user entries too,
+              // but the cap keeps each blob small from the start)
               return {
                 role: "user",
-                content: `[tool result ${m.toolName ?? ""}] ${m.content}`,
+                content: `[tool result ${m.toolName ?? ""}] ${String(m.content).slice(0, 1500)}`,
               };
             }
           }
@@ -277,14 +297,7 @@ export const useAgent = defineStore("agent", {
         while (steps < prompt.config.maxSteps) {
           steps++;
           this.stepBudgetUsed = steps;
-          const wire = [
-            { role: "system", content: prompt.system },
-            ...this.wireContents(this.trimmedHistory(prompt)).slice(1),
-          ];
-          if (estimateTokens(wire) * 4 > prompt.config.maxChars) {
-            this.push({ role: "assistant", content: prompt.texts.budgetStop, trace });
-            break;
-          }
+          const wire = this.buildWire(prompt);
           const body: Record<string, unknown> = {
             messages: wire,
             temperature: 0.4,
@@ -444,11 +457,7 @@ export const useAgent = defineStore("agent", {
       const trace: TraceEntry[] = [];
       try {
         for (let step = 0; step < prompt.config.maxSteps; step++) {
-          const wire = [
-            { role: "system", content: prompt.system },
-            { role: "system", content: prompt.jsonFallback },
-            ...this.wireContents(this.trimmedHistory(prompt)).slice(1),
-          ];
+          const wire = this.buildWire(prompt, prompt.jsonFallback);
           const res = await callProxy({ messages: wire, temperature: 0.4 });
           if (res.status !== "ok") {
             this.proxyState = "down";
