@@ -44,6 +44,7 @@ describe("agent recipes (skills layer)", () => {
     expect(list.map((r) => r.id)).toContain("random-demo-with-trend");
     expect(list.map((r) => r.id)).toContain("dataset-stats-table");
     expect(list.map((r) => r.id)).toContain("geojson-wrapped-in-json");
+    expect(list.map((r) => r.id)).toContain("show-geo-map");
   });
 
   it("get_recipe returns the full ordered steps; unknown ids self-correct", async () => {
@@ -87,6 +88,18 @@ describe("agent recipes (skills layer)", () => {
     expect(marker).toContain('"type": "featurecollection"');
     expect(marker).toContain("loadgeo");
     expect(marker).toContain("pointmap");
+
+    const map = (await executeTool("get_recipe", { id: "show-geo-map" }, ctx)) as {
+      ok: boolean;
+      result?: { steps: string[]; notes: string };
+    };
+    expect(map.ok).toBe(true);
+    const blob = map.result!.steps.join(" ");
+    // the app shows maps itself: option-less pointmap, no external HTML,
+    // no invented nodes (the live test drifted into Leaflet html + "csvloader")
+    expect(blob).toContain("pointmap");
+    expect(blob).toContain("NO options");
+    expect(blob).toContain("never produce external HTML");
 
     const bad = (await executeTool("get_recipe", { id: "nope" }, ctx)) as {
       ok: boolean;

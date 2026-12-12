@@ -223,11 +223,11 @@
         "consent": false,
         "en": {
             "label": "Geo Map",
-            "info": "Map with point shapes from GeoJSON. Field options appear after GeoJSON is connected."
+            "info": "Map with the GeoJSON features of its input rendered automatically — NO options, no configuration needed. Popups show feature property 'name' (polygons) / 'NAME' (points)."
         },
         "de": {
             "label": "Karte",
-            "info": "Karte mit Punktformen aus GeoJSON. Feld-Optionen erscheinen nach Anschluss der GeoJSON-Daten."
+            "info": "Karte mit den GeoJSON-Features des Eingangs, automatisch gerendert — KEINE Optionen, keine Konfiguration nötig. Popups zeigen die Objekt-Eigenschaft 'name' (Polygone) bzw. 'NAME' (Punkte)."
         },
         "expert": false,
         "exturl": false,

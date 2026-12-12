@@ -117,6 +117,15 @@ hand-over now live here on `main`.
     GeoJSON FeatureCollections in .json files — peek_dataset first, route
     FeatureCollections to loadgeo (loadjson refuses them), CRS 25832 ->
     WGS84 handled, pointmap is the display; >1000 features are truncated.
+    Recipe #5 "show-geo-map": map display INSIDE the app — pointmap is
+    option-less and auto-renders on connect (popups from 'name'/'NAME');
+    the recipe forbids the small-model drift of handing out HTML/Leaflet
+    snippets and invented nodes ("csvloader"). pointmap's nodeTypes info
+    text corrected accordingly. TRANSIENT backend timeouts (hosted model
+    "process_single_item_agent timed out after 90.0 s", "None after all
+    retries") now pause honestly with texts.backendBusy and keep
+    proxyState up instead of burning a 90 s tools-flip retry or blaming
+    the server; new tests/agentBackendBusy.test.ts.
 
 ## Suggested next session order
 

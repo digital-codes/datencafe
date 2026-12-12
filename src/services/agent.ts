@@ -23,6 +23,14 @@ import { useJournal } from "@/services/journal";
 import { useDesignOps } from "@/services/designOps";
 import { DEVPROXY } from "@/services/GlobalDefs";
 
+// transient backend failures: the MODEL side timed out or returned empty
+// after its own retries (hosted serverless functions, e.g. 90 s caps) — the
+// relay is fine, so surface an honest busy-pause instead of burning the
+// step budget (tools-flip retry) or blaming the server
+function isTransientBackendError(err: string): boolean {
+  return /timed?\s*out|after all retries|returned\s+none|overloaded|try again later|rate.?limit|backend timeout/i.test(err);
+}
+
 // write tools change the design structure — the next chat request then
 // carries a debugStatus dump (nodes/edges/configs; no data rows) for the
 // optional server-side debug log (config.ini [DEBUG])
@@ -431,6 +439,13 @@ export const useAgent = defineStore("agent", {
             this.proxyState = "up";
             this.model = res.model;
             this.provider = res.provider;
+          } else if (isTransientBackendError(String(res.error ?? "")) && (res.code ?? 0) !== 0) {
+            // relay reachable, MODEL busy/timeout (its own retries exhausted):
+            // honest busy-pause — no pointless second 90 s tools-flip retry
+            this.proxyState = "up";
+            this.lastError = res.error;
+            this.push({ role: "assistant", content: prompt.texts.backendBusy, trace });
+            break;
           } else if (useTools) {
             // upstream servers without tool support (or with picky tool
             // templates — llama.cpp, older Ollama model templates) refuse
@@ -633,6 +648,12 @@ export const useAgent = defineStore("agent", {
           const wire = this.buildWire(prompt, prompt.jsonFallback);
           const res = await callProxy({ messages: wire, temperature: 0.4 });
           if (res.status !== "ok") {
+            if (isTransientBackendError(String(res.error ?? "")) && (res.code ?? 0) !== 0) {
+              this.proxyState = "up";
+              this.lastError = res.error;
+              this.push({ role: "assistant", content: prompt.texts.backendBusy, trace });
+              break;
+            }
             this.proxyState = "down";
             this.push({ role: "assistant", content: prompt.texts.noServer, trace });
             break;

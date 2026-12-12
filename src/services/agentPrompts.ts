@@ -22,6 +22,7 @@ export interface AgentPrompts {
   cards: Record<string, Record<string, string>>;
   texts: {
     noServer: string;
+    backendBusy: string;
     loginNeeded: string;
     connected: string;
     budgetStop: string;

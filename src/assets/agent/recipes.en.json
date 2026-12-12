@@ -55,10 +55,24 @@
         "Call peek_dataset on the candidate resource URL: if the sample text shows \"type\": \"FeatureCollection\" or \"features\" markers, the file is a GeoJSON FeatureCollection even if the extension is .json.",
         "If it IS a FeatureCollection: addNode 'loadgeo' (NEVER loadjson - the JSON loader refuses FeatureCollections with 'Use GeoJson loader') and configureNode {url: <resource>, license: <license id>, attribution: <source>}.",
         "loadgeo handles the details silently: file extension does not matter, CRS EPSG:25832 coordinates are transformed to WGS84, and more than 1000 features are truncated.",
-        "Connect the loadgeo output to 'pointmap' for the map display; check with getState pointmap (field options appear after connect).",
-        "Report which loader was chosen and the FeatureCollection facts (feature fields, CRS handling, count at most 1000)."
+        "Connect the loadgeo output to 'pointmap' for the map display — pointmap renders automatically and has NO options to configure (popups come from the feature 'name' properties).",
+        "Report which loader was chosen and the FeatureCollection facts (feature fields, CRS handling, count at most 1000). For the map display follow the recipe 'show-geo-map'."
       ],
-      "notes": "The extension is irrelevant - the content decides. A FeatureCollection routed to loadcsv/loadjson is a dead end (alert/refusal). Non-geo JSON goes to loadjson as usual."
+      "notes": "The extension is irrelevant - the content decides. A FeatureCollection routed to loadcsv/loadjson is a dead end (alert/refusal). Non-geo JSON goes to loadjson as usual. Map display: recipe 'show-geo-map'."
+    },
+    {
+      "id": "show-geo-map",
+      "title": "Show a map (pointmap) for geo data",
+      "summary": "Display a loaded GeoJSON FeatureCollection on the app's own map — pointmap renders it automatically; never hand out HTML/Leaflet code or use nodes that do not exist.",
+      "goal": "A map node on the canvas showing the districts/points with popups, while the data nodes stay as built.",
+      "steps": [
+        "Check the geo source: a 'loadgeo' node whose input was a FeatureCollection (storagetype FEATURESET). If the user's data is not loaded as geo yet, follow the recipe 'geojson-wrapped-in-json' first.",
+        "addNode 'pointmap' and connectNode the geo source -> pointmap (port A).",
+        "Do NOT configure anything: pointmap has NO options — it renders the features automatically (polygons coloured by index, points as markers).",
+        "Verify with getState: the edge exists and the pointmap node shows a display context; report which feature property appears in the popups ('name' for polygons, 'NAME' for points).",
+        "Keep the user INSIDE the app: never produce external HTML/Leaflet snippets, never mention non-existent nodes ('csvloader' does not exist — it is 'loadcsv'), never invent sample data like placeholder coordinates."
+      ],
+      "notes": "Popups: polygons bind feature.properties.name, points bind NAME (or popupContent). More than 1000 features are truncated by loadgeo already; pointmap draws up to 1000."
     }
   ]
 }

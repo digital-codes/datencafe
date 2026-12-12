@@ -55,10 +55,24 @@
         "Rufe peek_dataset auf die Kandidaten-Ressource: wenn der Text \"type\": \"FeatureCollection\" oder \"features\" zeigt, ist die Datei eine GeoJSON-FeatureCollection - auch wenn die Endung .json ist.",
         "Wenn es eine FeatureCollection ist: addNode 'loadgeo' (NIEMALS loadjson - der JSON-Loader lehnt FeatureCollections mit 'Use GeoJson loader' ab) und configureNode {url: <Ressource>, license: <Lizenz>, attribution: <Quelle>}.",
         "loadgeo erledigt den Rest selbst: die Dateiendung ist egal, CRS EPSG:25832 wird nach WGS84 transformiert, mehr als 1000 Features werden abgeschnitten.",
-        "Verbinde die loadgeo-Ausgabe mit 'pointmap' fuer die Kartendarstellung; pruefe mit getState pointmap (Feld-Optionen erscheinen nach Anschluss).",
-        "Melde, welcher Loader gewaehlt wurde und die FeatureCollection-Fakten (Feature-Felder, CRS-Behandlung, max. 1000 Features)."
+        "Verbinde die loadgeo-Ausgabe mit 'pointmap' für die Kartendarstellung — pointmap rendert automatisch und hat KEINE Optionen (Popups kommen aus den Objekt-Eigenschaften 'name').",
+        "Melde, welcher Loader gewählt wurde und die FeatureCollection-Fakten (Feature-Felder, CRS-Behandlung, max. 1000 Features). Für die Kartendarstellung folge dem Rezept 'show-geo-map'."
       ],
-      "notes": "Die Dateiendung entscheidet nicht - der Inhalt. Eine FeatureCollection ueber loadcsv/loadjson ist eine Sackgasse (Alert/Verweigerung). Normales JSON geht wie gewohnt an loadjson."
+      "notes": "Die Dateiendung entscheidet nicht - der Inhalt. Eine FeatureCollection ueber loadcsv/loadjson ist eine Sackgasse (Alert/Verweigerung). Normales JSON geht wie gewohnt an loadjson. Kartendarstellung: Rezept 'show-geo-map'."
+    },
+    {
+      "id": "show-geo-map",
+      "title": "Karte anzeigen (pointmap) für Geodaten",
+      "summary": "Zeige eine geladene GeoJSON-FeatureCollection auf der eigenen Karte der App — pointmap rendert automatisch; nie HTML/Leaflet-Code ausgeben und keine Knoten erfinden.",
+      "goal": "Ein Karten-Knoten auf der Leinwand, der die Stadtteile/Punkte mit Popups zeigt, während die Datenknoten bestehen bleiben.",
+      "steps": [
+        "Prüfe die Geo-Quelle: ein 'loadgeo'-Knoten, dessen Eingang eine FeatureCollection war (Speichertyp FEATURESET). Falls die Daten noch nicht als Geo geladen sind, zuerst dem Rezept 'geojson-wrapped-in-json' folgen.",
+        "addNode 'pointmap' und connectNode der Geo-Quelle -> pointmap (Port A).",
+        "Nichts konfigurieren: pointmap hat KEINE Optionen — es rendert die Features automatisch (Polygone farbig nach Index, Punkte als Marker).",
+        "Prüfe mit getState: die Kante existiert und der pointmap-Knoten zeigt einen Anzeigekontext; melde, welche Objekt-Eigenschaft in den Popups erscheint ('name' für Polygone, 'NAME' für Punkte).",
+        "Bleib in der App: nie externe HTML/Leaflet-Schnipsel erzeugen, nie nicht existierende Knoten erwähnen ('csvloader' gibt es nicht — es heißt 'loadcsv'), nie Beispieldaten wie Platzhalter-Koordinaten erfinden."
+      ],
+      "notes": "Popups: Polygone binden feature.properties.name, Punkte NAME (oder popupContent). Mehr als 1000 Features wurden von loadgeo schon beschnitten; pointmap zeichnet bis 1000."
     }
   ]
 }
