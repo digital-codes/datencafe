@@ -158,10 +158,8 @@ foreach ($messages as $m) {
         http_response_code(400);
         exit(json_encode(['status' => 'error', 'error' => 'Invalid message role']));
     }
-    if ($r === 'tool' && !isset($m['tool_call_id'])) {
-        http_response_code(400);
-        exit(json_encode(['status' => 'error', 'error' => 'Tool message without tool_call_id']));
-    }
+    // tool results arrive anchored (native tool_calls) or as labelled user
+    // context (tagged-path results) — the relay forwards either as-is
     if (($r === 'system' || $r === 'user') && !is_string($m['content'] ?? null)) {
         http_response_code(400);
         exit(json_encode(['status' => 'error', 'error' => 'Message without content']));

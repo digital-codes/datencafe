@@ -227,8 +227,19 @@ export const useAgent = defineStore("agent", {
             if (toolCalls) wire.tool_calls = toolCalls;
           }
           if (m.role === "tool") {
-            wire.tool_call_id = m.toolCallId;
-            wire.name = m.toolName;
+            if (m.toolCallId) {
+              // native path: anchored to the assistant's tool_calls
+              wire.tool_call_id = m.toolCallId;
+              wire.name = m.toolName;
+            } else {
+              // tagged-path result (extracted from model text): no native
+              // anchor exists — relay as user context so providers with
+              // strict tool-message validation accept the history
+              return {
+                role: "user",
+                content: `[tool result ${m.toolName ?? ""}] ${m.content}`,
+              };
+            }
           }
           return wire;
         });

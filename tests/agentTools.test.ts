@@ -190,3 +190,23 @@ describe("agent tools", () => {
     expect(ex.calls).toEqual([{ tool: "getCatalog", arguments: {} }]);
   });
 });
+
+describe("wire normalisation (tagged-path tool results)", () => {
+  it("relays tagged tool results as user context, native ones anchored", async () => {
+    setActivePinia(createPinia());
+    const { useAgent } = await import("@/services/agent");
+    const agent = useAgent();
+    // native path result: anchored (the loop marks wire-included messages)
+    agent.push({ role: "tool", content: "{}", toolCallId: "call_1", toolName: "getCatalog", __wire: true } as any);
+    // tagged path result: no tool_call_id, also wire-marked by runExtractedCalls
+    agent.push({ role: "tool", content: "{...}", toolName: "getState", __wire: true } as any);
+    const wire = agent.wireContents(agent.messages);
+    const native = wire.find((m) => m.role === "tool");
+    expect(native).toBeTruthy();
+    expect((native as any).tool_call_id).toBe("call_1");
+    const flattened = wire.find(
+      (m) => m.role === "user" && String(m.content).startsWith("[tool result getState]")
+    );
+    expect(flattened).toBeTruthy();
+  });
+});
