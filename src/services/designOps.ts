@@ -107,6 +107,25 @@ export function boundCatalogInfo(info: string, max = 100): string {
   return s.length > max ? s.slice(0, max - 1) + "…" : s;
 }
 
+// hard id uniqueness (owner rule after live test: the agent minted 4
+// nodes with the same name — after a design import nextNode resets and
+// blind counters can collide): bumps a numeric suffix until the id is
+// free; exported for tests
+export function uniqueIdWithin(
+  existing: string[],
+  desired: string
+): { id: string; changed: boolean } {
+  const taken = new Set(existing.map(String));
+  if (!taken.has(desired)) return { id: desired, changed: false };
+  const m = desired.match(/^(.*?)(\d+)$/);
+  const prefix = m ? m[1] : desired;
+  let k = m ? parseInt(m[2], 10) : 0;
+  do {
+    k += 1;
+  } while (taken.has(prefix + k));
+  return { id: prefix + k, changed: true };
+}
+
 // pick/validate a connection port: a requested port must be declared; without
 // one, the first free input is picked
 export function validatePort(

@@ -147,7 +147,8 @@ function proxyBase(): string {
 }
 
 async function callProxy(
-  body: Record<string, unknown>
+  body: Record<string, unknown>,
+  signal?: AbortSignal
 ): Promise<{ status: "ok"; message: any; model: string; provider: string } | { status: "error"; error: string; code?: number }> {
   const { UserStore } = await import("@/services/UserStore");
   const { DEVPROXY } = await import("@/services/GlobalDefs");
@@ -165,6 +166,7 @@ async function callProxy(
         Authorization: `Bearer ${token}`,
       },
       body: JSON.stringify(body),
+      signal,
     });
     const data = await r.json().catch(() => ({ status: "error", error: `HTTP ${r.status}` }));
     if (data.status !== "ok") {
@@ -192,6 +194,8 @@ export const useAgent = defineStore("agent", {
     lastError: "",
     statusDirty: false,
     lastJournalLen: 0,
+    stopRequested: false,
+    runController: null as AbortController | null,
   }),
   getters: {
     empty: (s) => s.messages.length === 0,
@@ -405,6 +409,14 @@ export const useAgent = defineStore("agent", {
         });
     },
 
+    // user stop (pane Stop button): flag + abort the pending relay call —
+    // a hung backend (90 s hosted timeouts) must be interruptible
+    stop() {
+      if (!this.running) return;
+      this.stopRequested = true;
+      this.runController?.abort();
+    },
+
     // ---------------- the loop ----------------
     async send(userText: string, locale: "de" | "en" = "en"): Promise<void> {
       if (this.running) return;
@@ -435,6 +447,9 @@ export const useAgent = defineStore("agent", {
       const trace: TraceEntry[] = [];
       let steps = 0;
       let useTools = true; // flips off when the backend rejects tool payloads
+      this.stopRequested = false;
+      const runController = new AbortController();
+      this.runController = runController;
       const repairCap = 2; // unusable tool calls tolerated before stopping
       let repairs = 0;
       const toolErrorCap = 3; // consecutive failed tool calls before an
@@ -448,9 +463,15 @@ export const useAgent = defineStore("agent", {
         this.lastJournalLen = journal.entries.length;
       }
       const ctxWriteAllowed = (): boolean => this.planApproved || !this.pendingPlan;
+      let stopNoted = false;
+      const pushStopNote = () => {
+        if (stopNoted) return;
+        stopNoted = true;
+        this.push({ role: "assistant", content: prompt.texts.stopNote, trace });
+      };
 
       try {
-        while (steps < prompt.config.maxSteps) {
+        while (steps < prompt.config.maxSteps && !this.stopRequested) {
           steps++;
           this.stepBudgetUsed = steps;
           const wire = this.buildWire(prompt);
@@ -469,7 +490,12 @@ export const useAgent = defineStore("agent", {
             this.statusDirty = false;
           }
 
-          const res = await callProxy(body);
+          const res = await callProxy(body, runController.signal);
+          if (this.stopRequested) {
+            // aborted while waiting for the (possibly slow) backend
+            pushStopNote();
+            break;
+          }
           if (res.status === "ok") {
             this.proxyState = "up";
             this.model = res.model;
@@ -650,6 +676,9 @@ export const useAgent = defineStore("agent", {
           trace.length = 0;
           break; // presentation turn ends the run
         }
+        if (this.stopRequested) {
+          pushStopNote();
+        }
         if (steps >= prompt.config.maxSteps) {
           // the note only belongs to a TRUNCATED run: when the last step
           // already produced a complete assistant turn, a trailing
@@ -664,7 +693,9 @@ export const useAgent = defineStore("agent", {
           }
         }
       } finally {
+        this.runController = null;
         this.running = false;
+        this.stopRequested = false;
       }
     },
 
@@ -696,10 +727,21 @@ export const useAgent = defineStore("agent", {
       this.running = true;
       const trace: TraceEntry[] = [];
       const repeatState = { lastSig: "", count: 0 };
+      this.stopRequested = false;
+      const runController = new AbortController();
+      this.runController = runController;
+      let stopNoted = false;
       try {
-        for (let step = 0; step < prompt.config.maxSteps; step++) {
+        for (let step = 0; step < prompt.config.maxSteps && !this.stopRequested; step++) {
           const wire = this.buildWire(prompt, prompt.jsonFallback);
-          const res = await callProxy({ messages: wire, temperature: 0.4 });
+          const res = await callProxy({ messages: wire, temperature: 0.4 }, runController.signal);
+          if (this.stopRequested) {
+            if (!stopNoted) {
+              stopNoted = true;
+              this.push({ role: "assistant", content: prompt.texts.stopNote, trace });
+            }
+            break;
+          }
           if (res.status !== "ok") {
             if (isTransientBackendError(String(res.error ?? "")) && (res.code ?? 0) !== 0) {
               this.proxyState = "up";
@@ -787,7 +829,9 @@ export const useAgent = defineStore("agent", {
           } as Partial<ChatMessage> as any);
         }
       } finally {
+        this.runController = null;
         this.running = false;
+        this.stopRequested = false;
       }
     },
   },

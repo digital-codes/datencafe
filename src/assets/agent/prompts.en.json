@@ -40,6 +40,7 @@
   },
   "texts": {
     "noServer": "The assistant needs the datencafe server (proxy) and none is reachable. The workbench works without it.",
+    "stopNote": "Run stopped by you — the design stays as it is; journal undo can roll back applied steps.",
     "backendBusy": "The model backend timed out (its own retries exhausted). Nothing was changed in the design — wait a moment and send the request again, or switch to a smaller model in the tier settings.",
     "budgetStop": "I stopped here — this run reached its step/time budget. You can continue with 'continue' or adjust the request.",
     "writeRefused": "I cannot write yet — a build needs your approval of the plan first.",

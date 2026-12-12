@@ -76,3 +76,37 @@ describe("transient backend timeouts (backendBusy)", () => {
     expect(msgs).toContain(agentPrompts("en").texts.noServer);
   });
 });
+
+describe("user stop (loop breaker)", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    UserStore().$patch({ token: "test-token", key: "test-key" } as any);
+  });
+
+  it("aborts a hung relay call and notes the stop", async () => {
+    const agent = useAgent();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((_url: string, init?: { signal?: AbortSignal }) => {
+        return new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => {
+            const e = new Error("aborted");
+            (e as any).name = "AbortError";
+            reject(e);
+          });
+        });
+      })
+    );
+    const run = agent.send("loop please", "de");
+    await new Promise((r) => setTimeout(r, 30));
+    expect(agent.running).toBe(true);
+    agent.stop();
+    await run;
+    expect(agent.stopRequested).toBe(false);
+    expect(agent.running).toBe(false);
+    const last = agent.messages.at(-1);
+    expect(last?.content).toBe(agentPrompts("de").texts.stopNote);
+    // the relay state stays untouched by a user stop
+    expect(agent.proxyState).toBe("unknown");
+  });
+});

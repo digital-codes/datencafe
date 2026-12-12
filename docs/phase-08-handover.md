@@ -157,6 +157,18 @@ hand-over now live here on `main`.
      ("label (classname) · Gruppe"; the edge menu shows "Kante (<id>)").
      Temp diagnostics removed. Pinned in tests/popoverHead.test.ts
      (183 suite).
+ 17. USER STOP for the agent (owner: "way to stop agent when it is in a
+     loop"): the pane send button becomes a stop button while the agent
+     runs — agent.stop() sets the flag AND aborts the pending relay fetch
+     (AbortController), so a hung 90 s backend call is cut instantly; the
+     run ends with texts.stopNote (de/en), proxy state untouched, design
+     unchanged. Pinned in tests/agentBackendBusy.test.ts.
+ 18. HARD id/name uniqueness (owner: 4 nodes with the same name — after a
+     design import nextNode resets and the blind counter collided):
+     uniqueIdWithin() bumps numeric suffixes; createFlowNode guards every
+     add (agent AND manual), reAddNode (undo) REFUSES to restore over a
+     living id (journal reports the drift instead of renaming), and edge
+     labels get numeric suffixes on collision (e1-A.2, ...).
  16. removeEdge TOOLS for the agent (owner question "agent doesn't know
      removeEdge"): the split-08 tool set had no edge removal — a wrong
      connection forced node removal. New write tool removeEdge {id} or

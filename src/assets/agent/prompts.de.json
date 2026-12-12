@@ -9,6 +9,7 @@
   },
   "texts": {
     "noServer": "Die Assistenz braucht den datencafe-Server (Proxy), und keiner ist erreichbar. Die Werkbank funktioniert auch ohne sie.",
+    "stopNote": "Lauf von dir gestoppt — das Design bleibt unverändert; über das Journal kannst du Schritte rückgängig machen.",
     "backendBusy": "Das Modell-Backend hat ein Timeout (eigene Wiederholungen erschöpft). Am Design wurde nichts geändert — warte einen Moment und schicke die Anfrage erneut, oder wechsle in den Tier-Einstellungen auf ein kleineres Modell.",
     "budgetStop": "Ich halte hier an — dieser Lauf hat sein Schritt-/Zeitbudget erreicht. Du kannst mit 'weiter' fortfahren oder die Anfrage anpassen.",
     "writeRefused": "Ich darf noch nicht schreiben — ein Bau braucht zuerst deine Freigabe des Plans.",

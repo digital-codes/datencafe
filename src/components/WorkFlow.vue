@@ -49,7 +49,7 @@ const userStore = UserStore();
 // change journal (phase 08): all design modifications — agent and manual —
 // traced here at the chokepoints and undoable from the agent pane
 import { useJournal, type JournalActor, type NodeSnapshot } from "@/services/journal";
-import { useDesignOps, mapCurrents, validatePort, boundCatalogInfo } from "@/services/designOps"; const designOps = useDesignOps();
+import { useDesignOps, mapCurrents, validatePort, boundCatalogInfo, uniqueIdWithin } from "@/services/designOps"; const designOps = useDesignOps();
 const journal = useJournal();
 
 // delay timer
@@ -359,11 +359,22 @@ async function wireEdge(
   if (targetIdx == -1) throw new Error("Invalid instance");
   const targetInstance = nodeList.value[targetIdx];
 
+  // edge label uniqueness (owner rule): first use keeps the base label,
+  // collisions get numeric suffixes (e1-A, e1-A.2, ...)
+  const takenLabels = new Set(
+    (pipeline.value?.getEdges() ?? []).map((e) => String(e.label))
+  );
+  let edgeLabel = p.label ?? edgeTypeString(p.toPort);
+  if (takenLabels.has(edgeLabel)) {
+    let k = 2;
+    while (takenLabels.has(`${edgeLabel}.${k}`)) k++;
+    edgeLabel = `${edgeLabel}.${k}`;
+  }
   const edgeId = await pipeline.value?.addEdge({
     from: p.from,
     to: p.to,
     toPort: p.toPort,
-    label: p.label ?? edgeTypeString(p.toPort),
+    label: edgeLabel,
   });
   if (!edgeId) {
     console.log("Edge rejected by canvas");
@@ -1198,7 +1209,14 @@ async function createFlowNode(
   actor: JournalActor | null = "user",
   position?: { x: number; y: number }
 ) {
-  const newId = "N" + String(nextNode.value++);
+  // hard id/n uniqueness: imports/undo can collide with the blind counter
+  const proposed = "N" + String(nextNode.value++);
+  const free = uniqueIdWithin(nodeList.value.map((n) => n.id), proposed);
+  const newId = free.id;
+  if (free.changed) {
+    console.log("node id collision:", proposed, "->", newId);
+    nextNode.value = Math.max(nextNode.value, Number(newId.replace(/^N/, "")) + 1);
+  }
   const nodeIcon = nodeTypeDefs[nodeType]?.thumb;
   const instance: any = await nodeFactory(newId, nodeTypeDefs[nodeType]);
   const place = position ?? centrePlacement(pipeline.value?.getViewRect() ?? { x1: 0, y1: 0, w: 400, h: 300 }, nextInsertedX.value++);
@@ -1573,6 +1591,13 @@ async function screenShot() {
 async function reAddNode(node: NodeSnapshot): Promise<boolean> {
   try {
     const json = node.json as any;
+    // hard id uniqueness: undo must RESTORE the captured id; if a live
+    // node already owns it (import/counter reuse), the restoration is a
+    // hard refusal (journal reports the drift) — never a rename
+    if (nodeList.value.some((n) => n.id == json.id)) {
+      console.log("reAddNode: id already in use:", json.id);
+      return false;
+    }
     const instance: any = await nodeFactory(json.id, nodeTypeDefs[json.classname]);
     instance.config = json.config;
     instance.specs = json.specs ?? [];

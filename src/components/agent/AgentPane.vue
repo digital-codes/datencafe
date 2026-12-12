@@ -114,13 +114,20 @@ const undoStep = () => {
       <span class="chip">{{ modeChip }}</span>
       <button
         v-if="open"
-        class="ghost"
+        class="undoBtn"
         :disabled="agent.running || !journal.canUndo"
         :title="journal.canUndo ? `undo: ${journal.tip?.label ?? ''}` : ''"
-        :aria-label="'undo'"
+        aria-label="undo"
         @click.stop="undoStep"
       >
         <font-awesome-icon aria-hidden="true" :icon="['fas', 'arrow-rotate-left']" />
+        <span>
+          {{
+            locale === "de"
+              ? (journal.canUndo ? "Schritt zurück" : "nichts zurückzunehmen")
+              : (journal.canUndo ? "Undo step" : "nothing to undo")
+          }}
+        </span>
       </button>
       <button class="ghost" :aria-label="'toggle'" @click.stop="open = !open">
         {{ open ? "▾" : "▴" }}
@@ -188,14 +195,25 @@ const undoStep = () => {
         :placeholder="locale === 'de' ? 'Frag die Assistenz …' : 'Ask the assistant …'"
         @keydown.enter.exact.prevent="send"
       />
-      <va-button :disabled="agent.running || disabled || !input.trim()" aria-label="send" @click="send">
+      <va-button
+        v-if="!agent.running"
+        :disabled="disabled || !input.trim()"
+        aria-label="send"
+        @click="send"
+      >
         <font-awesome-icon aria-hidden="true" :icon="['fas', 'paper-plane']" />
+      </va-button>
+      <va-button v-else :disabled="disabled" aria-label="stop" class="stopBtn" @click="agent.stop()">
+        <font-awesome-icon aria-hidden="true" :icon="['fas', 'stop']" />
       </va-button>
     </div>
   </section>
 </template>
 
 <style scoped>
+.stopBtn {
+  color: var(--dc-danger);
+}
 .agentPane {
   /* overlay drawer pinned to the pane bottom: layout-stable by design —
      it can never push the canvas or grow with the conversation */
@@ -254,6 +272,26 @@ const undoStep = () => {
   cursor: pointer;
 }
 .ghost[disabled] {
+  opacity: 0.4;
+  cursor: default;
+}
+.undoBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.72rem;
+  border: 1px solid var(--dc-border);
+  border-radius: 999px;
+  padding: 0.1rem 0.6rem;
+  height: 1.55rem; /* same line height as badge/chip: usable touch target */
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.undoBtn span {
+  white-space: nowrap;
+}
+.undoBtn[disabled] {
   opacity: 0.4;
   cursor: default;
 }

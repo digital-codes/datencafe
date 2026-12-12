@@ -23,6 +23,7 @@ export interface AgentPrompts {
   texts: {
     noServer: string;
     backendBusy: string;
+    stopNote: string;
     loginNeeded: string;
     connected: string;
     budgetStop: string;

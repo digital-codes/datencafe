@@ -5,7 +5,7 @@
 // misleading "invalid option" message.
 import { describe, it, expect, beforeEach } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
-import { useDesignOps, boundCatalogInfo, type DesignOpsSink } from "@/services/designOps";
+import { useDesignOps, boundCatalogInfo, uniqueIdWithin, type DesignOpsSink } from "@/services/designOps";
 
 const baseSink = (over: Partial<DesignOpsSink> = {}): DesignOpsSink => ({
   addNode: async () => "N1",
@@ -80,5 +80,18 @@ describe("boundCatalogInfo (one-result catalog digest)", () => {
     expect(boundCatalogInfo("x".repeat(150)).length).toBe(100);
     expect(boundCatalogInfo("x".repeat(150)).endsWith("…")).toBe(true);
     expect(boundCatalogInfo("short")).toBe("short");
+  });
+});
+
+describe("uniqueIdWithin (hard name uniqueness)", () => {
+  it("keeps a free id unchanged", () => {
+    expect(uniqueIdWithin(["N1", "N2"], "N3")).toEqual({ id: "N3", changed: false });
+  });
+  it("bumps until free, skipping taken numbers", () => {
+    expect(uniqueIdWithin(["N1", "N2", "N3"], "N2")).toEqual({ id: "N4", changed: true });
+    expect(uniqueIdWithin(["N1", "N3", "N4"], "N3")).toEqual({ id: "N5", changed: true });
+  });
+  it("handles non-numeric desired names", () => {
+    expect(uniqueIdWithin(["loadcsv"], "loadcsv")).toEqual({ id: "loadcsv1", changed: true });
   });
 });
