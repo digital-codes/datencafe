@@ -12,6 +12,7 @@ const baseSink = (over: Partial<DesignOpsSink> = {}): DesignOpsSink => ({
   configureNode: async () => true,
   connectNode: async () => "E1",
   removeNode: async () => true,
+  removeEdge: async () => true,
   getState: () => ({
     nodes: [
       {

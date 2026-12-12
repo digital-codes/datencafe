@@ -25,7 +25,8 @@
     "removeNode": "Remove a node. Needs an approved plan.",
     "list_recipes": "List the curated procedure recipes (id, title, summary) — call this when the task matches a known standard flow.",
     "get_recipe": "Read one full recipe (goal, ordered steps, notes) by id from list_recipes — follow it step by step when applying it.",
-    "revertDesign": "Revert the last N applied journal entries (agent or user) in reverse order — execute chat requests like 'discard the last step' or 'revert everything' through this tool; never simulate a rollback by re-adding nodes. Confirm with the user before reverting many steps."
+    "revertDesign": "Revert the last N applied journal entries (agent or user) in reverse order — execute chat requests like 'discard the last step' or 'revert everything' through this tool; never simulate a rollback by re-adding nodes. Confirm with the user before reverting many steps.",
+    "removeEdge": "Remove ONE connection (edge) between two nodes: either by id from getState, or via from/to node ids. Removing a node also removes all its edges."
   },
   "cards": {
     "datasetCard": {

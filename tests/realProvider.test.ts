@@ -34,6 +34,7 @@ useDesignOps().register({
   configureNode: async () => false,
   connectNode: async () => null,
   removeNode: async () => false,
+  removeEdge: async () => false,
   getState: () => ({ nodes: [], edges: [], journal: [] }),
   getPreview: () => [],
   getCatalog: () => ({

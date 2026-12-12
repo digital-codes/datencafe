@@ -330,6 +330,41 @@ export function buildTools(): Tool[] {
       },
     },
     {
+      name: "removeEdge",
+      description: "",
+      write: true,
+      inputSchema: {
+        type: "object",
+        properties: {
+          id: { type: "string", description: "edge id from getState" },
+          from: { type: "string", description: "source node id (alternative to id)" },
+          to: { type: "string", description: "target node id (with from)" },
+        },
+      },
+      execute: async (args) => {
+        const ops = useDesignOps();
+        let id = String(args.id ?? "");
+        if (id === "" && (args.from || args.to)) {
+          const from = args.from ? String(args.from) : "";
+          const to = args.to ? String(args.to) : "";
+          const edges = ops.getState().edges;
+          const hit = edges.find((e) =>
+            (from === "" || e.from === from) && (to === "" || e.to === to)
+          );
+          if (!hit) {
+            throw new Error(
+              `no edge matches from=${from || "*"} to=${to || "*"} — valid edges: ${
+                edges.map((e) => `${e.id}:${e.from}->${e.to}`).join(", ") || "none"
+              }`
+            );
+          }
+          id = hit.id;
+        }
+        await ops.removeEdge(id);
+        return { ok: true };
+      },
+    },
+    {
       name: "revertDesign",
       description: "",
       write: true,

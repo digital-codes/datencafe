@@ -14,7 +14,7 @@ digital-codes/ragExample/search (vector service).
 | semantic dataset search | `public/php/agentSearch.php` |
 | offline index builder | `tools/agentIndex.py` |
 | flat vector backend | `tools/flatSearch.py` |
-| tool registry (13 tools) | `src/services/agentTools.ts` |
+| tool registry (14 tools) | `src/services/agentTools.ts` |
 | validated write/read seam | `src/services/designOps.ts` (sink registered by `WorkFlow.vue`) |
 | chat store + tool loop | `src/services/agent.ts` |
 | change journal / undo | `src/services/journal.ts` |

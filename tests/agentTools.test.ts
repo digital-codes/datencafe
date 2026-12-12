@@ -37,11 +37,14 @@ function makeSink(overrides: Partial<Record<string, any>> = {}) {
       this.called.push("removeNode:" + id);
       return id !== "ghost";
     },
+    async removeEdge(id: string) {
+      this.called.push("removeEdge:" + id);
+      return id !== "ghost";
+    },
     getState: () => ({
       nodes: [],
-      edges: [],
+      edges: overrides.edges ?? [],
       journal: [],
-      ...overrides,
     }),
     getPreview: () => [{ id: "N1", columns: ["a", "b"], rows: [["1", "x"]] }],
     getCatalog: () => ({
@@ -94,7 +97,7 @@ describe("agent tools", () => {
       expect(m.inputSchema.properties).toBeTypeOf("object");
     }
     const writes = getTools().filter((t) => t.write).map((t) => t.name);
-    expect(writes).toEqual(["addNode", "configureNode", "connectNode", "removeNode", "revertDesign"]);
+    expect(writes).toEqual(["addNode", "configureNode", "connectNode", "removeNode", "removeEdge", "revertDesign"]);
   });
 
   it("refuses write tools without an approved plan", async () => {
@@ -198,6 +201,52 @@ describe("agent tools", () => {
       '\nTool use limit: 1\n\n{"name": "getCatalog", "arguments": {}}\n\nI can\'t use the tool because I already used it once and now I have reached my tool use limit.<|tool_use_failed_reason|>You are allowed only';
     const ex = extractToolCalls(chatter);
     expect(ex.calls).toEqual([{ tool: "getCatalog", arguments: {} }]);
+  });
+});
+
+let edgeSink: ReturnType<typeof makeSink>;
+describe("removeEdge (edge editing)", () => {
+  it("is registered as a write tool and gated", async () => {
+    const t = getTools().find((x) => x.name === "removeEdge");
+    expect(t?.write).toBe(true);
+    const r = await executeTool("removeEdge", {}, ctxNoWrite);
+    expect(r.ok).toBe(false);
+    expect(r.error).toContain("needs an approved plan");
+  });
+
+  it("removes by id", async () => {
+    setActivePinia(createPinia());
+    agentPrompts("en");
+    edgeSink = makeSink();
+    useDesignOps().register(edgeSink as any);
+    const r = await executeTool("removeEdge", { id: "E-1" }, ctxWrite);
+    expect(r.ok).toBe(true);
+    expect(edgeSink.called).toContain("removeEdge:E-1");
+  });
+
+  it("resolves from/to to the edge id and grounds unknown matches", async () => {
+    // the resolver reads getState().edges — extend the sink state for it
+    setActivePinia(createPinia());
+    agentPrompts("en");
+    edgeSink = makeSink({
+      edges: [{ id: "E-1", from: "N1", to: "N2", toPort: "A", label: "e1-A" }],
+    });
+    useDesignOps().register(edgeSink as any);
+    const r = await executeTool(
+      "removeEdge",
+      { from: "N1", to: "N2" },
+      ctxWrite
+    );
+    expect(r.ok).toBe(true);
+    expect(edgeSink.called).toContain("removeEdge:E-1");
+
+    const r2 = await executeTool(
+      "removeEdge",
+      { from: "ghost", to: "N2" },
+      ctxWrite
+    );
+    expect(r2.ok).toBe(false);
+    expect(r2.error).toContain("no edge matches from=ghost to=N2");
   });
 });
 

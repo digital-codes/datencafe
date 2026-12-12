@@ -63,6 +63,7 @@ export interface DesignOpsSink {
     actor?: JournalActor
   ): Promise<string | null>;
   removeNode(id: string, actor?: JournalActor): Promise<boolean>;
+  removeEdge(id: string, actor?: JournalActor): Promise<boolean>;
   getState(): DesignState;
   getPreview(nodeId?: string): PreviewData[];
   getCatalog(): CatalogDigest;
@@ -196,6 +197,15 @@ export const useDesignOps = defineStore("designOps", {
       const ok = await this.require().removeNode(id, actor);
       if (!ok) {
         throw new Error(`cannot remove node "${id}" (unknown or protected)`);
+      }
+    },
+    async removeEdge(id: string, actor: JournalActor = "agent"): Promise<void> {
+      const ok = await this.require().removeEdge(id, actor);
+      if (!ok) {
+        const ids = this.require().getState().edges.map((e) => e.id).join(", ");
+        throw new Error(
+          `cannot remove edge "${id}" (unknown id) — valid edges: ${ids || "none"}`
+        );
       }
     },
     // ------------------------------------------------------------- reads

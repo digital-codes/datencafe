@@ -42,7 +42,7 @@ function backendFailureInMessage(content: unknown): boolean {
 // write tools change the design structure — the next chat request then
 // carries a debugStatus dump (nodes/edges/configs; no data rows) for the
 // optional server-side debug log (config.ini [DEBUG])
-const WRITE_TOOLS = new Set(["addNode", "configureNode", "connectNode", "removeNode", "revertDesign"]);
+const WRITE_TOOLS = new Set(["addNode", "configureNode", "connectNode", "removeNode", "removeEdge", "revertDesign"]);
 
 // tool payload caps: tool results render once at 6000 chars (a complete
 // getCatalog fits — a truncated catalog made small models re-call

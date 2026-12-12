@@ -157,6 +157,14 @@ hand-over now live here on `main`.
      ("label (classname) · Gruppe"; the edge menu shows "Kante (<id>)").
      Temp diagnostics removed. Pinned in tests/popoverHead.test.ts
      (183 suite).
+ 16. removeEdge TOOLS for the agent (owner question "agent doesn't know
+     removeEdge"): the split-08 tool set had no edge removal — a wrong
+     connection forced node removal. New write tool removeEdge {id} or
+     {from,to} (resolver over getState edges, grounded errors with the
+     valid edge list), same write gate/trace/journal contract (the undo
+     re-adds the captured edge); designOps sink removeEdge mirrors the
+     manual edge path (recordRemoveEdge actor-aware). Tool registry 14.
+     (183 suite).
 15. STORY (agentTasks): every user query lands in the data story as
     agentTasks (session list, 50-entry cap, 500 chars/query) — printed in
     the story html (pdf) as "Agent tasks"; carried in exported design

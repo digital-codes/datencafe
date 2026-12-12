@@ -1741,6 +1741,21 @@ designOps.register({
       return false;
     }
   },
+  async removeEdge(id, actor = "agent"): Promise<boolean> {
+    // same contract as the manual edge removal: capture the edge for the
+    // journal (undo re-adds it) before the pipeline drops it
+    const edge = (pipeline.value?.getEdges() ?? []).find((e) => String(e.id) === String(id));
+    if (!edge) return false;
+    await pipeline.value?.removeEdgeById(String(id));
+    journal.recordRemoveEdge(actor, {
+      id: String(edge.id),
+      from: edge.from,
+      to: edge.to,
+      toPort: edge.toPort,
+      label: edge.label,
+    });
+    return true;
+  },
   getState() {
     return {
       nodes: nodeList.value.map((inst: any) => ({
