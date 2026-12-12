@@ -128,3 +128,47 @@ describe("full session replay (owner scenarios)", () => {
     expect(texts).not.toContain("Ich halte hier an");
   });
 });
+
+describe("datainfo recipe auto-surfacing", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+  });
+
+  it("adding datainfo pushes the dataset-stats-table recipe as hidden context", async () => {
+    const { useDesignOps } = await import("@/services/designOps");
+    useDesignOps().register({
+      addNode: async () => "N4",
+      configureNode: async () => true,
+      connectNode: async () => "E-1",
+      removeNode: async () => true,
+      removeEdge: async () => true,
+      getState: () => ({ nodes: [], edges: [], journal: [] }),
+      getPreview: () => [],
+      getCatalog: () => ({ classnames: [] }),
+      getPorts: () => [],
+    } as any);
+    const { UserStore } = await import("@/services/UserStore");
+    const us = UserStore();
+    vi.spyOn(us as any, "jwtVerify").mockResolvedValue(true);
+    us.$patch({ token: "t", key: "k" } as any);
+    const { useAgent } = await import("@/services/agent");
+    const agent = useAgent();
+
+    vi.stubGlobal("fetch", vi.fn(async () => ({
+      ok: true, status: 200,
+      json: async () => ({
+        status: "ok", model: "m", provider: "p",
+        message: { role: "assistant", content: "", tool_calls: [
+          { id: "d1", type: "function", function: { name: "addNode", arguments: '{"type":"datainfo"}' } },
+        ]},
+      }),
+    })));
+    vi.spyOn(us as any, "jwtVerify").mockResolvedValue(true);
+    await agent.send("mach ein info fuer n1", "de");
+
+    const hidden = agent.messages.filter((m) => m.role === "user" && (m as any).hidden);
+    const hintBlob = hidden.map((m) => String(m.content)).join(" ");
+    expect(hintBlob).toContain("dataset-stats-table");
+    expect(hintBlob).toContain("tableplot");
+  });
+});

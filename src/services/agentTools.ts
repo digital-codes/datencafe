@@ -437,6 +437,11 @@ export function setRecipes(list: AgentRecipe[]) {
   recipes = Array.isArray(list) ? list : [];
 }
 
+// recipe lookup for the run-loop hints (auto-surfacing, see agent.ts)
+export function getRecipeById(id: string): AgentRecipe | null {
+  return recipes.find((r) => r.id === id) ?? null;
+}
+
 // bounded read for list_recipes (id/title/summary only)
 export function listRecipes(): Array<Pick<AgentRecipe, "id" | "title" | "summary">> {
   return recipes.map((r) => ({ id: r.id, title: r.title, summary: r.summary }));

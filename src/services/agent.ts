@@ -15,6 +15,7 @@ import {
   executeTool,
   extractToolCalls,
   openAITools,
+  getRecipeById,
   type ToolContext,
   type ExtractedCall,
 } from "@/services/agentTools";
@@ -63,6 +64,20 @@ const SAME_CALL_CAP = 3;
 // deterministic reads whose identical repeat adds nothing new (writes in
 // between change their results — the guard resets on every write)
 const REPEAT_GUARDED_READS = new Set(["getCatalog", "getState", "getPreview"]);
+
+// recipe auto-surfacing (owner live test: the datainfo recipe existed but
+// the model never CALLED list_recipes): adding a trigger node pushes the
+// matching recipe's steps as a hidden context message
+const ADD_NODE_HINTS: Record<string, string> = {
+  datainfo: "dataset-stats-table", // datainfo without a table stays invisible
+};
+function recipeHintMessage(type: string): string | null {
+  const rid = ADD_NODE_HINTS[type];
+  if (!rid) return null;
+  const r = getRecipeById(rid);
+  if (!r) return null;
+  return `[recipe ${rid} applies to ${type}] ${r.goal} Steps: ${r.steps.join(" | ")} Notes: ${r.notes}`;
+}
 
 // pure repeat-guard step for the run loops: updates the guard state and
 // decides whether the call may execute (exported for tests)
@@ -298,6 +313,16 @@ export const useAgent = defineStore("agent", {
         if (outcome.ok && isWrite) {
           this.statusDirty = true;
           if (!writeState.planApproved()) writeState.writes.direct++;
+        }
+        if (outcome.ok && c.tool === "addNode") {
+          const hint = recipeHintMessage(String((c.arguments as any)?.type ?? ""));
+          if (hint) {
+            this.push({
+              role: "user",
+              content: hint,
+              hidden: true,
+            } as Partial<ChatMessage> as any);
+          }
         }
         if (outcome.ok && WRITE_TOOLS.has(c.tool)) this.statusDirty = true;
         const label =
@@ -622,6 +647,16 @@ export const useAgent = defineStore("agent", {
               };
               const outcome = await executeTool(name, args, toolCtx);
               if (outcome.ok && isWrite && !this.planApproved) writes.direct++;
+              if (outcome.ok && name === "addNode") {
+                const hint = recipeHintMessage(String((args as any).type ?? ""));
+                if (hint) {
+                  this.push({
+                    role: "user",
+                    content: hint,
+                    hidden: true,
+                  } as Partial<ChatMessage> as any);
+                }
+              }
               if (
                 !outcome.ok &&
                 String(outcome.error ?? "").includes("needs an approved plan") &&
@@ -870,6 +905,16 @@ export const useAgent = defineStore("agent", {
           const toolCtx: ToolContext = { actor: "agent", writeAllowed: envCanWrite };
           const outcome = await executeTool(String(action.tool), action.arguments ?? {}, toolCtx);
           if (outcome.ok && envIsWrite && !this.planApproved) writesForFallback.direct++;
+          if (outcome.ok && String(action.tool) === "addNode") {
+            const hint = recipeHintMessage(String((action.arguments as any)?.type ?? ""));
+            if (hint) {
+              this.push({
+                role: "user",
+                content: hint,
+                hidden: true,
+              } as Partial<ChatMessage> as any);
+            }
+          }
           trace.push({
             tool: String(action.tool),
             label: outcome.ok ? String(action.tool) : String(action.tool) + "!",
