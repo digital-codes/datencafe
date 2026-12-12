@@ -126,6 +126,12 @@ hand-over now live here on `main`.
     retries") now pause honestly with texts.backendBusy and keep
     proxyState up instead of burning a 90 s tools-flip retry or blaming
     the server; new tests/agentBackendBusy.test.ts.
+12. BUDGET-note noise removed (live test): the "Ich halte hier an" note
+    was appended even when the run finished cleanly at maxSteps — now only
+    on genuinely truncated runs (last turn already spoke → no note) and
+    maxSteps raised 12 → 24 (staged recipes need the room). The config
+    popover head line shipped with round 3's bundle: if it is missing in
+    the pane, the deployed zip predates it — redeploy.
 
 ## Suggested next session order
 

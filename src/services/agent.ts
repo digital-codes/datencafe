@@ -608,7 +608,17 @@ export const useAgent = defineStore("agent", {
           break; // presentation turn ends the run
         }
         if (steps >= prompt.config.maxSteps) {
-          this.push({ role: "assistant", content: prompt.texts.budgetStop });
+          // the note only belongs to a TRUNCATED run: when the last step
+          // already produced a complete assistant turn, a trailing
+          // "budget reached" is just noise (live test annoyance)
+          const last = this.messages[this.messages.length - 1];
+          const finishedTurn =
+            !!last &&
+            last.role === "assistant" &&
+            String((last as any).content ?? "").trim() !== "";
+          if (!finishedTurn) {
+            this.push({ role: "assistant", content: prompt.texts.budgetStop });
+          }
         }
       } finally {
         this.running = false;
