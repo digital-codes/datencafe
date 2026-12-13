@@ -62,7 +62,6 @@ Personenbezogene Daten sind überlicherweise **keine** offenen Daten.
     * Transparenz + Kontrolle
     * Gesellschaftlicher und wirtschaftlichen Mehrwert
 
-[Folien](/assets/openData/zeppUni-public.pdf)
 
 ### Portale
 
@@ -81,5 +80,4 @@ Personenbezogene Daten sind überlicherweise **keine** offenen Daten.
 [DWD](https://www.dwd.de/DE/leistungen/cdc/climate-data-center.html)
 
 [ESA](https://climate.esa.int/de/odp/#/dashboard)
-
 

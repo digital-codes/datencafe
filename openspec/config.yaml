@@ -6,12 +6,15 @@ context: |
   -> visualise) by wiring nodes on a canvas. It is a teaching aid first;
   performance is not a primary goal, flexibility and clarity are.
 
-  Current state (after modernization phase 01 was applied on the datencafe
-  fork; see docs/phase-01-notes.md for outcomes and hand-over recommendations):
-  - Vue 3 + TypeScript SPA built with Vite 8 and Vuestic UI 1.10, packaged for
-    mobile with Capacitor 8 (appId digital.codes.datencafe); vue-router, i18n
+  Current state (after the modernization phases on the datencafe
+  fork; see docs/phase-01-notes.md and the archived OpenSpec changes for
+  outcomes and hand-over recommendations):
+  - Vue 3 + TypeScript SPA built with Vite 8 and Vuestic UI 1.10, deployable
+    as a static site and installable as a PWA (manifest + offline-shell
+    service worker); the native Capacitor targets were dropped 2026-12-13
+    (the runtime never imported any @capacitor package); vue-router, i18n
     (de/en) and vitest with a strict TypeScript 5.9 setup. The former Ionic 6
-    + Vue CLI + Capacitor 4 stack is gone.
+    + Vue CLI stack is gone.
   - Excel import runs on the in-house xlsxreader (vendored tarball); a SheetJS
     tarball remains only as danfojs's transitive dependency.
   - Pipeline canvas built with cytoscape.js + cytoscape-edgehandles.

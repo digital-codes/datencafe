@@ -1,0 +1,1 @@
+import{r as e}from"./index-CNZgfqxO.js";var t=function(e){return new Promise(t=>{setTimeout(()=>{t()},e)})},n=e({id:`printstore`,state:()=>({content:``}),actions:{set(e){this.content=e}},getters:{get:e=>()=>e.content}});export{t as n,n as t};

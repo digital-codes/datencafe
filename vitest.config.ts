@@ -12,5 +12,9 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     include: ['tests/**/*.test.ts'],
+    // 5 s default timed out under parallel import storms (known flake family,
+    // 2026-12-13: agentSession + chartOption, each green in isolation) — the
+    // real-api files set their own generous timeouts
+    testTimeout: 20000,
   },
 })

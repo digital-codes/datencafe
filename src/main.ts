@@ -161,3 +161,14 @@ app.use(router);
 router.isReady().then(() => {
   app.mount('#app');
 });
+
+// PWA offline shell (split-01): register the service worker in production
+// builds only — dev mode must never serve cached chunks (the long-lived
+// vite sessions run through the plain dev server)
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch((e) =>
+      console.log('service worker registration skipped:', String(e))
+    );
+  });
+}

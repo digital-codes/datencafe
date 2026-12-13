@@ -1,0 +1,38 @@
+; AGENT auth and debug configuration (phase 08 hand-over round) —
+; rag_demo-style: basedir.txt + access.ini + users.csv. Copy access.ini into
+; the basedir (see basedir.txt next to the php endpoints; default
+; /var/www/files/) and fill in real values — this example is committed, the
+; runtime file must never be served or committed.
+;
+; Resolution rule: files are taken from the basedir whenever basedir.txt is
+; set and the file exists there (access.ini, users.csv, .pem, config.ini —
+; always, local runs included). Otherwise, LOCAL access only, the ./-dev
+; copies next to the php dir are used. There is no other fallback: remote
+; callers without a usable basedir get a "no config path" 500.
+
+; JTI token id, written into the JWT payload (identifiedBy) and checked by
+; some endpoints (IdentifiedBy). It is EMBEDDED IN THE TOKEN, hence PUBLIC —
+; a deployment tag, not a secret: keep it deployment-specific, but there is
+; nothing to protect. The real secret is private.pem in the basedir.
+JTI="CHANGE-ME-deployment-token-id"
+
+; FORCECHECK=1 forbids the localhost ./-file fallback (dev convenience):
+; localhost callers are forced to the basedir files. Login itself needs no
+; extra flag — credentials are validated against users.csv in ALL cases
+; (the former forced localhost demo login was removed 2026-12-12).
+; Uncomment on production deployments.
+; FORCECHECK=1
+
+; Proxy host allow-list for corsProxyExec2.php (SSRF guard). Default (no
+; section or empty): '*' = any public host — private/internal addresses are
+; ALWAYS refused regardless (loopback, RFC1918, link-local, 0/8, ULA
+; fc00::/7, fe80::/10, IPv6 loopback; redirects are not followed).
+; For a locked-down deployment pin exact hosts, e.g. the CKAN portals
+; configured in the agent dataset template:
+;   transparenz.karlsruhe.de   (CKAN: ka-tp)
+;   govdata.de / www.govdata.de (CKAN: govdata)
+; Dot-prefixed entries match any subdomain.
+;[PROXY]
+;allowedHosts[] = transparenz.karlsruhe.de
+;allowedHosts[] = www.govdata.de
+;allowedHosts[] = .karlsruhe.de

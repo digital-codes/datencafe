@@ -188,3 +188,31 @@ describe("peek seam over geo FeatureSets (loadgeo, live report 2026-12-13)", () 
     expect(w.text()).not.toContain(i18n.global.t("flow.peek.noData"));
   });
 });
+
+describe("PWA shell (split-01: installable web app, native targets dropped)", () => {
+  it("ships a valid manifest with icons + maskable set and the index.html contract", async () => {
+    const { readFileSync } = await import("node:fs");
+    const manifest = JSON.parse(readFileSync("public/manifest.webmanifest", "utf-8"));
+    expect(manifest.display).toBe("standalone");
+    expect(manifest.start_url).toContain("index.html");
+    expect(manifest.icons.some((i: any) => i.purpose === "maskable")).toBe(true);
+    const html = readFileSync("index.html", "utf-8");
+    expect(html).toContain('/manifest.webmanifest');
+    expect(html).toContain('theme-color');
+    for (const f of ["public/img/logo/pwa/icon-192.png", "public/img/logo/pwa/icon-512.png"]) {
+      expect(readFileSync(f).byteLength).toBeGreaterThan(1000);
+    }
+  });
+
+  it("the service worker caches the shell, is network-first for navigations and never caches /php/", async () => {
+    const { readFileSync } = await import("node:fs");
+    const sw = readFileSync("public/sw.js", "utf-8");
+    expect(sw).toContain('CACHE = "datencafe-shell-v1"');
+    expect(sw).toContain('mode === "navigate"');
+    expect(sw.indexOf("network-first replacement marker") === -1).toBe(true);
+    // navigation branch precedes the cache-first branch (order matters)
+    expect(sw.indexOf("navigate")).toBeLessThan(sw.indexOf("cache-first (serialized"));
+    expect(sw).toContain('startsWith("/php/")'); // data/API passthrough
+    expect(sw).toContain("skipWaiting");
+  });
+});

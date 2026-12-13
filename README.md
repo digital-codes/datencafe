@@ -194,10 +194,15 @@ is `npm run bundle` (builds + zips, excluding `dist/php/vendor`).
 `tsconfig.base.json` holds the shared strict TypeScript base; companion
 libraries (dfLib, dfConverters, xlsxReader, dataPipes) extend it.
 
-### Mobile (Capacitor 8)
+### Mobile / PWA (installable web app)
 
-- build web assets and sync them into the native projects
- > npm run build && npx cap sync
-- open the native IDE projects in `android/` and `ios/`
+- the native Capacitor targets (Android/iOS) were dropped on 2026-12-13 —
+  the runtime never imported any `@capacitor/*` package; the mobile path is
+  now the same web build served as an installable PWA
+- the production build ships the PWA pieces (manifest, offline-shell service
+  worker, icons); install by opening the deployed site in a mobile browser
+  and using "Add to home screen"
+- the service worker is versioned (`datencafe-shell-v1` in `public/sw.js`);
+  bump the name when shipping a new shell generation
 
 

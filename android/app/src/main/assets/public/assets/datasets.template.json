@@ -1,0 +1,28 @@
+{
+  "portals": [
+    {
+      "id": "ka-tp",
+      "name": "Transparenzportal Karlsruhe",
+      "url": "https://transparenz.karlsruhe.de",
+      "api": "/api/3/action",
+      "type": "ckan"
+    },
+    {
+      "id": "govdata",
+      "name": "govdata.de (Data Portal for Germany)",
+      "url": "https://govdata.de",
+      "api": "/api/3/action",
+      "type": "ckan"
+    }
+  ],
+  "recommended": [
+    {
+      "portal": "ka-tp",
+      "id": "3d-gebaudemodell-der-stadt-karlsruhe",
+      "title": "3D building model of the city of Karlsruhe (LoD2, CityJSON)",
+      "notes": "Buildings of the whole city area as CityJSON",
+      "resource": "https://transparenz.karlsruhe.de/dataset/dd0b8e7d-c92b-45f5-939e-790f16c170d8/resource/4d9ff739-63cf-4a54-9a72-23ea62bb4e35/download/ka-lod2-cityjson.zip",
+      "format": "geojson"
+    }
+  ]
+}

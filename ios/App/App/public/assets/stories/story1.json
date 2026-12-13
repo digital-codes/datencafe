@@ -1,0 +1,1125 @@
+{
+  "version": "0.6",
+  "flow": {
+    "elements": {
+      "nodes": [
+        {
+          "data": {
+            "id": "N1",
+            "name": "N1",
+            "ports": {
+              "A": true
+            },
+            "instance": {
+              "id": "N1",
+              "name": "N1",
+              "type": "table",
+              "display": 1
+            },
+            "type": {
+              "name": "tableplot",
+              "shp": "rectangle",
+              "bd": "#0f0",
+              "img": "url('/img/widgets/Table.png')"
+            }
+          },
+          "position": {
+            "x": 463.11507422478087,
+            "y": 194.87718197606
+          },
+          "group": "nodes",
+          "removed": false,
+          "selected": false,
+          "selectable": true,
+          "locked": false,
+          "grabbable": true,
+          "pannable": false,
+          "classes": ""
+        },
+        {
+          "data": {
+            "id": "N2",
+            "name": "N2",
+            "ports": {
+              "A": true
+            },
+            "instance": {
+              "id": "N2",
+              "name": "N2",
+              "type": "table",
+              "display": 1
+            },
+            "type": {
+              "name": "tableplot",
+              "shp": "rectangle",
+              "bd": "#0f0",
+              "img": "url('/img/widgets/Table.png')"
+            }
+          },
+          "position": {
+            "x": 457.4207018323054,
+            "y": 423.17799334099533
+          },
+          "group": "nodes",
+          "removed": false,
+          "selected": false,
+          "selectable": true,
+          "locked": false,
+          "grabbable": true,
+          "pannable": false,
+          "classes": ""
+        },
+        {
+          "data": {
+            "id": "N3",
+            "name": "N3",
+            "ports": {
+              "A": true
+            },
+            "instance": {
+              "id": "N3",
+              "name": "N3",
+              "type": "proc",
+              "display": 0
+            },
+            "type": {
+              "name": "datainfo",
+              "shp": "roundrectangle",
+              "bd": "#000",
+              "img": "url('/img/widgets/DataInfo.png')"
+            }
+          },
+          "position": {
+            "x": 309.53685590666,
+            "y": 416.01319799203765
+          },
+          "group": "nodes",
+          "removed": false,
+          "selected": false,
+          "selectable": true,
+          "locked": false,
+          "grabbable": true,
+          "pannable": false,
+          "classes": ""
+        },
+        {
+          "data": {
+            "id": "N4",
+            "name": "N4",
+            "ports": {
+              "A": true
+            },
+            "instance": {
+              "id": "N4",
+              "name": "N4",
+              "type": "chart",
+              "display": 1
+            },
+            "type": {
+              "name": "lineplot",
+              "shp": "rectangle",
+              "bd": "#0f0",
+              "img": "url('/img/widgets/LineChart.png')"
+            }
+          },
+          "position": {
+            "x": 462.2640260379196,
+            "y": 269.9436545620619
+          },
+          "group": "nodes",
+          "removed": false,
+          "selected": false,
+          "selectable": true,
+          "locked": false,
+          "grabbable": true,
+          "pannable": false,
+          "classes": ""
+        },
+        {
+          "data": {
+            "id": "N5",
+            "name": "N5",
+            "ports": {
+              "A": true
+            },
+            "instance": {
+              "id": "N5",
+              "name": "N5",
+              "type": "chart",
+              "display": 1
+            },
+            "type": {
+              "name": "barplot",
+              "shp": "rectangle",
+              "bd": "#0f0",
+              "img": "url('/img/widgets/BarPlot.png')"
+            }
+          },
+          "position": {
+            "x": 464.35829397806754,
+            "y": 348.1822310870315
+          },
+          "group": "nodes",
+          "removed": false,
+          "selected": false,
+          "selectable": true,
+          "locked": false,
+          "grabbable": true,
+          "pannable": false,
+          "classes": ""
+        },
+        {
+          "data": {
+            "id": "N6",
+            "name": "N6",
+            "ports": {},
+            "instance": {
+              "id": "N6",
+              "name": "N6",
+              "type": "gen",
+              "display": 0
+            },
+            "type": {
+              "name": "randomgen",
+              "shp": "round-octagon",
+              "bd": "#00f",
+              "img": "url('/img/widgets/RandomData.png')"
+            }
+          },
+          "position": {
+            "x": 168.45443291443854,
+            "y": 202.2979796791052
+          },
+          "group": "nodes",
+          "removed": false,
+          "selected": false,
+          "selectable": true,
+          "locked": false,
+          "grabbable": true,
+          "pannable": false,
+          "classes": ""
+        },
+        {
+          "data": {
+            "id": "N7",
+            "name": "N7",
+            "ports": {},
+            "instance": {
+              "id": "N7",
+              "name": "N7",
+              "type": "gen",
+              "display": 0
+            },
+            "type": {
+              "name": "randomgen",
+              "shp": "round-octagon",
+              "bd": "#00f",
+              "img": "url('/img/widgets/RandomData.png')"
+            }
+          },
+          "position": {
+            "x": 150.07360494291913,
+            "y": 412.55981520030457
+          },
+          "group": "nodes",
+          "removed": false,
+          "selected": false,
+          "selectable": true,
+          "locked": false,
+          "grabbable": true,
+          "pannable": false,
+          "classes": ""
+        },
+        {
+          "data": {
+            "id": "N8",
+            "name": "N8",
+            "ports": {
+              "A": true,
+              "B": true
+            },
+            "instance": {
+              "id": "N8",
+              "name": "N8",
+              "type": "proc",
+              "display": 0
+            },
+            "type": {
+              "name": "addcols",
+              "shp": "roundrectangle",
+              "bd": "#000",
+              "img": "url('/img/widgets/MergeData.png')"
+            }
+          },
+          "position": {
+            "x": 314.03385777044576,
+            "y": 218.04642772115022
+          },
+          "group": "nodes",
+          "removed": false,
+          "selected": true,
+          "selectable": true,
+          "locked": false,
+          "grabbable": true,
+          "pannable": false,
+          "classes": ""
+        }
+      ],
+      "edges": [
+        {
+          "data": {
+            "source": "N8",
+            "target": "N1",
+            "id": "8050c1ec-2629-410c-9e94-fa4722c148f8",
+            "type": "e1-A",
+            "port": "A"
+          },
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "group": "edges",
+          "removed": false,
+          "selected": false,
+          "selectable": true,
+          "locked": false,
+          "grabbable": true,
+          "pannable": true,
+          "classes": ""
+        },
+        {
+          "data": {
+            "source": "N8",
+            "target": "N4",
+            "id": "57e81d20-f52b-45a6-aeb5-f52f2af9a80f",
+            "type": "e1-A",
+            "port": "A"
+          },
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "group": "edges",
+          "removed": false,
+          "selected": false,
+          "selectable": true,
+          "locked": false,
+          "grabbable": true,
+          "pannable": true,
+          "classes": ""
+        },
+        {
+          "data": {
+            "source": "N8",
+            "target": "N5",
+            "id": "845cc8ef-29ce-45c7-9e29-0ec3cc467ebb",
+            "type": "e1-A",
+            "port": "A"
+          },
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "group": "edges",
+          "removed": false,
+          "selected": false,
+          "selectable": true,
+          "locked": false,
+          "grabbable": true,
+          "pannable": true,
+          "classes": ""
+        },
+        {
+          "data": {
+            "source": "N3",
+            "target": "N2",
+            "id": "4512e242-f2b2-4e55-8894-24f8b0fb8798",
+            "type": "e1-A",
+            "port": "A"
+          },
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "group": "edges",
+          "removed": false,
+          "selected": false,
+          "selectable": true,
+          "locked": false,
+          "grabbable": true,
+          "pannable": true,
+          "classes": ""
+        },
+        {
+          "data": {
+            "source": "N7",
+            "target": "N3",
+            "id": "e959e54e-ce01-41fa-9b87-acbdada5630c",
+            "type": "e1-A",
+            "port": "A"
+          },
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "group": "edges",
+          "removed": false,
+          "selected": false,
+          "selectable": true,
+          "locked": false,
+          "grabbable": true,
+          "pannable": true,
+          "classes": ""
+        },
+        {
+          "data": {
+            "source": "N6",
+            "target": "N8",
+            "id": "6711f60e-da1d-42a0-9ff1-7cbbdacb3af2",
+            "type": "e1-A",
+            "port": "A"
+          },
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "group": "edges",
+          "removed": false,
+          "selected": false,
+          "selectable": true,
+          "locked": false,
+          "grabbable": true,
+          "pannable": true,
+          "classes": ""
+        },
+        {
+          "data": {
+            "source": "N7",
+            "target": "N8",
+            "id": "9ba0d485-3a03-4049-9427-1928a6b7a83a",
+            "type": "e1-B",
+            "port": "B"
+          },
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "group": "edges",
+          "removed": false,
+          "selected": false,
+          "selectable": true,
+          "locked": false,
+          "grabbable": true,
+          "pannable": true,
+          "classes": ""
+        }
+      ]
+    },
+    "style": [
+      {
+        "selector": "node[name]",
+        "style": {
+          "label": "data(name)",
+          "text-valign": "bottom",
+          "text-halign": "center",
+          "background-fit": "contain",
+          "background-color": "rgb(255,255,255)",
+          "shape": "rectangle",
+          "width": "30px",
+          "height": "30px",
+          "border-width": "2px"
+        }
+      },
+      {
+        "selector": "node[type.shp]",
+        "style": {
+          "shape": "data(type.shp)"
+        }
+      },
+      {
+        "selector": "node[type.bd]",
+        "style": {
+          "border-color": "data(type.bd)"
+        }
+      },
+      {
+        "selector": "node[type.img]",
+        "style": {
+          "background-image": "data(type.img)"
+        }
+      },
+      {
+        "selector": "edge",
+        "style": {
+          "width": "3px",
+          "line-color": "rgb(204,204,204)",
+          "target-arrow-color": "rgb(204,204,204)",
+          "target-arrow-shape": "triangle",
+          "curve-style": "bezier"
+        }
+      },
+      {
+        "selector": "edge[type]",
+        "style": {
+          "label": "data(type)",
+          "font-size": "10px",
+          "text-rotation": "autorotate",
+          "text-margin-x": "0px",
+          "text-margin-y": "0px"
+        }
+      },
+      {
+        "selector": "edge[dark]",
+        "style": {
+          "color": "rgb(255,136,136)",
+          "background-color": "rgb(0,0,0)"
+        }
+      },
+      {
+        "selector": ".eh-preview",
+        "style": {
+          "opacity": "1",
+          "background-color": "rgb(255,0,0)",
+          "line-color": "rgb(255,0,0)",
+          "target-arrow-color": "rgb(0,0,255)",
+          "source-arrow-color": "rgb(255,0,0)"
+        }
+      },
+      {
+        "selector": ".eh-ghost-edge",
+        "style": {
+          "opacity": "0",
+          "background-color": "rgb(0,128,0)",
+          "line-color": "rgb(0,128,0)",
+          "target-arrow-color": "rgb(0,0,255)",
+          "source-arrow-color": "rgb(255,0,0)"
+        }
+      },
+      {
+        "selector": ".eh-source",
+        "style": {
+          "border-width": "2px",
+          "border-color": "rgb(255,0,0)"
+        }
+      },
+      {
+        "selector": ".eh-target",
+        "style": {
+          "border-width": "2px",
+          "border-color": "rgb(0,0,255)"
+        }
+      }
+    ],
+    "data": {},
+    "zoomingEnabled": true,
+    "userZoomingEnabled": true,
+    "zoom": 2.4003352036977774,
+    "minZoom": 0.5,
+    "maxZoom": 10,
+    "panningEnabled": true,
+    "userPanningEnabled": true,
+    "pan": {
+      "x": -319.42125862745934,
+      "y": -390.1726468019958
+    },
+    "boxSelectionEnabled": true,
+    "renderer": {
+      "name": "canvas"
+    },
+    "wheelSensitivity": 0.2
+  },
+  "nodes": [
+    {
+      "id": "N1",
+      "name": "N1",
+      "classname": "tableplot",
+      "config": {},
+      "sigs": [
+        {
+          "signal": "UPD-N8",
+          "port": "A"
+        }
+      ]
+    },
+    {
+      "id": "N2",
+      "name": "N2",
+      "classname": "tableplot",
+      "config": {},
+      "sigs": [
+        {
+          "signal": "UPD-N3",
+          "port": "A"
+        }
+      ]
+    },
+    {
+      "id": "N3",
+      "name": "N3",
+      "classname": "datainfo",
+      "config": {
+        "pop": "value",
+        "options": [
+          {
+            "id": "fillna",
+            "type": "number",
+            "label": "FILL",
+            "value": "0",
+            "min": "0",
+            "max": "1"
+          }
+        ]
+      },
+      "sigs": [
+        {
+          "signal": "UPD-N7",
+          "port": "A"
+        }
+      ]
+    },
+    {
+      "id": "N4",
+      "name": "N4",
+      "classname": "lineplot",
+      "config": {
+        "pop": "mixed",
+        "options": [
+          {
+            "id": "xaxis",
+            "type": "string",
+            "label": "X-Axis",
+            "select": true,
+            "value": [
+              "COL1",
+              "COL2",
+              "COL3_A",
+              "TCOL1_B"
+            ],
+            "current": "TCOL1_B"
+          }
+        ]
+      },
+      "sigs": [
+        {
+          "signal": "UPD-N8",
+          "port": "A"
+        }
+      ]
+    },
+    {
+      "id": "N5",
+      "name": "N5",
+      "classname": "barplot",
+      "config": {
+        "pop": "mixed",
+        "options": [
+          {
+            "id": "xaxis",
+            "type": "string",
+            "label": "X-Axis",
+            "select": true,
+            "value": [
+              "COL1",
+              "COL2",
+              "COL3_A",
+              "TCOL1_B"
+            ],
+            "current": "TCOL1_B"
+          }
+        ]
+      },
+      "sigs": [
+        {
+          "signal": "UPD-N8",
+          "port": "A"
+        }
+      ]
+    },
+    {
+      "id": "N6",
+      "name": "N6",
+      "classname": "randomgen",
+      "config": {
+        "pop": "value",
+        "options": [
+          {
+            "id": "cols",
+            "type": "number",
+            "label": "Numeric",
+            "value": "3",
+            "min": "1",
+            "max": "5"
+          },
+          {
+            "id": "text",
+            "type": "number",
+            "label": "Text",
+            "value": "0",
+            "min": "0",
+            "max": "1"
+          },
+          {
+            "id": "rows",
+            "type": "number",
+            "label": "Rows",
+            "value": "10",
+            "min": "1",
+            "max": "30"
+          },
+          {
+            "id": "period",
+            "type": "number",
+            "label": "Period (s)",
+            "value": "5",
+            "min": "1",
+            "max": "60"
+          },
+          {
+            "id": "run",
+            "type": "number",
+            "label": "Run",
+            "value": "1",
+            "min": "0",
+            "max": "1"
+          }
+        ]
+      },
+      "sigs": []
+    },
+    {
+      "id": "N7",
+      "name": "N7",
+      "classname": "randomgen",
+      "config": {
+        "pop": "value",
+        "options": [
+          {
+            "id": "cols",
+            "type": "number",
+            "label": "Numeric",
+            "value": "2",
+            "min": "1",
+            "max": "5"
+          },
+          {
+            "id": "text",
+            "type": "number",
+            "label": "Text",
+            "value": "1",
+            "min": "0",
+            "max": "1"
+          },
+          {
+            "id": "rows",
+            "type": "number",
+            "label": "Rows",
+            "value": "10",
+            "min": "1",
+            "max": "30"
+          },
+          {
+            "id": "period",
+            "type": "number",
+            "label": "Period (s)",
+            "value": "5",
+            "min": "1",
+            "max": "60"
+          },
+          {
+            "id": "run",
+            "type": "number",
+            "label": "Run",
+            "value": "1",
+            "min": "0",
+            "max": "1"
+          }
+        ]
+      },
+      "sigs": []
+    },
+    {
+      "id": "N8",
+      "name": "N8",
+      "classname": "addcols",
+      "config": {
+        "pop": "mixed",
+        "options": [
+          {
+            "id": "COL1",
+            "type": "string",
+            "shared": true,
+            "label": "COL1",
+            "select": true,
+            "value": [
+              "Ignore",
+              "Only-A",
+              "Only-B",
+              "Append",
+              "Add",
+              "Sub",
+              "Mul",
+              "Div"
+            ],
+            "current": "Add"
+          },
+          {
+            "id": "COL2",
+            "type": "string",
+            "shared": true,
+            "label": "COL2",
+            "select": true,
+            "value": [
+              "Ignore",
+              "Only-A",
+              "Only-B",
+              "Append",
+              "Add",
+              "Sub",
+              "Mul",
+              "Div"
+            ],
+            "current": "Sub"
+          },
+          {
+            "id": "COL3_A",
+            "type": "string",
+            "shared": false,
+            "label": "COL3_A",
+            "select": true,
+            "value": [
+              "Ignore",
+              "Append"
+            ],
+            "current": "Append"
+          },
+          {
+            "id": "TCOL1_B",
+            "type": "string",
+            "shared": false,
+            "label": "TCOL1_B",
+            "select": true,
+            "value": [
+              "Ignore",
+              "Append"
+            ],
+            "current": "Append"
+          }
+        ]
+      },
+      "sigs": [
+        {
+          "signal": "UPD-N6",
+          "port": "A"
+        },
+        {
+          "signal": "UPD-N7",
+          "port": "B"
+        }
+      ]
+    }
+  ],
+  "data": [
+    {
+      "id": "N3",
+      "data": [
+        {
+          "Type": "count",
+          "COL1": 10,
+          "COL2": 10
+        },
+        {
+          "Type": "mean",
+          "COL1": 40.33927773044809,
+          "COL2": 57.29167959686538
+        },
+        {
+          "Type": "std",
+          "COL1": 28.919082234388856,
+          "COL2": 29.5849120678597
+        },
+        {
+          "Type": "min",
+          "COL1": 5.875947062041154,
+          "COL2": 20.21700763579024
+        },
+        {
+          "Type": "median",
+          "COL1": 37.17330288073184,
+          "COL2": 57.46472725722063
+        },
+        {
+          "Type": "max",
+          "COL1": 82.02812186791975,
+          "COL2": 98.49194539228506
+        },
+        {
+          "Type": "variance",
+          "COL1": 836.3133172793451,
+          "COL2": 875.2670220629906
+        }
+      ],
+      "root": false,
+      "loaded": true,
+      "meta": {
+        "storagetype": "dataframe"
+      }
+    },
+    {
+      "id": "N8",
+      "data": [
+        {
+          "COL1": 77.73841681403061,
+          "COL2": -22.028669098590413,
+          "COL3_A": 64.1015129607143,
+          "TCOL1_B": "IWHRE"
+        },
+        {
+          "COL1": 26.997902937226947,
+          "COL2": -20.406658863963777,
+          "COL3_A": 98.5928938870085,
+          "TCOL1_B": "JVTHF"
+        },
+        {
+          "COL1": 55.46933997389618,
+          "COL2": -31.261340694859065,
+          "COL3_A": 69.21237113281869,
+          "TCOL1_B": "YAXOY"
+        },
+        {
+          "COL1": 150.2119265895149,
+          "COL2": -71.2558276866484,
+          "COL3_A": 31.768531605663075,
+          "TCOL1_B": "OUUKM"
+        },
+        {
+          "COL1": 56.030954009652326,
+          "COL2": 10.297570223980003,
+          "COL3_A": 13.403583713286194,
+          "TCOL1_B": "QJICO"
+        },
+        {
+          "COL1": 125.55118248957608,
+          "COL2": -24.377303568650955,
+          "COL3_A": 24.086515240162154,
+          "TCOL1_B": "KWAMV"
+        },
+        {
+          "COL1": 59.73013567522234,
+          "COL2": 44.12981023055873,
+          "COL3_A": 7.80727605099475,
+          "TCOL1_B": "PSUHK"
+        },
+        {
+          "COL1": 110.11821944403687,
+          "COL2": -37.61617752423107,
+          "COL3_A": 11.864244256254242,
+          "TCOL1_B": "LNDRC"
+        },
+        {
+          "COL1": 142.73827159688707,
+          "COL2": 2.43877105131574,
+          "COL3_A": 77.0029717413303,
+          "TCOL1_B": "ABRBK"
+        },
+        {
+          "COL1": 110.53831517657673,
+          "COL2": -3.124578811804078,
+          "COL3_A": 58.46599876615094,
+          "TCOL1_B": "JNJGN"
+        }
+      ],
+      "root": false,
+      "loaded": true,
+      "meta": {
+        "storagetype": "dataframe"
+      }
+    },
+    {
+      "id": "N6",
+      "data": [
+        {
+          "COL1": 28.02478768617843,
+          "COL2": 76.46327629369465,
+          "COL3": 64.1015129607143
+        },
+        {
+          "COL1": 10.962514290616653,
+          "COL2": 25.522932602252148,
+          "COL3": 98.5928938870085
+        },
+        {
+          "COL1": 42.314562243245305,
+          "COL2": 0.726450651276711,
+          "COL3": 69.21237113281869
+        },
+        {
+          "COL1": 68.18380472159514,
+          "COL2": 1.5008942204559172,
+          "COL3": 31.768531605663075
+        },
+        {
+          "COL1": 50.15500694761117,
+          "COL2": 90.82238121177578,
+          "COL3": 13.403583713286194
+        },
+        {
+          "COL1": 73.44514695252667,
+          "COL2": 2.2388853570927902,
+          "COL3": 24.086515240162154
+        },
+        {
+          "COL1": 35.09715904161085,
+          "COL2": 64.34681786634897,
+          "COL3": 7.80727605099475
+        },
+        {
+          "COL1": 95.05741306064705,
+          "COL2": 31.383685523994266,
+          "COL3": 11.864244256254242
+        },
+        {
+          "COL1": 63.113343045147495,
+          "COL2": 98.5155354411589,
+          "COL3": 77.0029717413303
+        },
+        {
+          "COL1": 45.37814941296039,
+          "COL2": 28.1915320577103,
+          "COL3": 58.46599876615094
+        }
+      ],
+      "root": true,
+      "loaded": true,
+      "meta": {
+        "storagetype": "dataframe",
+        "generator": "random"
+      }
+    },
+    {
+      "id": "N7",
+      "data": [
+        {
+          "COL1": 49.71362912785219,
+          "COL2": 98.49194539228506,
+          "TCOL1": "IWHRE"
+        },
+        {
+          "COL1": 16.035388646610294,
+          "COL2": 45.929591466215925,
+          "TCOL1": "JVTHF"
+        },
+        {
+          "COL1": 13.15477773065088,
+          "COL2": 31.987791346135776,
+          "TCOL1": "YAXOY"
+        },
+        {
+          "COL1": 82.02812186791975,
+          "COL2": 72.75672190710432,
+          "TCOL1": "OUUKM"
+        },
+        {
+          "COL1": 5.875947062041154,
+          "COL2": 80.52481098779577,
+          "TCOL1": "QJICO"
+        },
+        {
+          "COL1": 52.10603553704941,
+          "COL2": 26.616188925743746,
+          "TCOL1": "KWAMV"
+        },
+        {
+          "COL1": 24.63297663361149,
+          "COL2": 20.21700763579024,
+          "TCOL1": "PSUHK"
+        },
+        {
+          "COL1": 15.060806383389814,
+          "COL2": 68.99986304822534,
+          "TCOL1": "LNDRC"
+        },
+        {
+          "COL1": 79.62492855173959,
+          "COL2": 96.07676438984316,
+          "TCOL1": "ABRBK"
+        },
+        {
+          "COL1": 65.16016576361635,
+          "COL2": 31.31611086951438,
+          "TCOL1": "JNJGN"
+        }
+      ],
+      "root": true,
+      "loaded": true,
+      "meta": {
+        "storagetype": "dataframe",
+        "generator": "random"
+      }
+    },
+    {
+      "id": "N3",
+      "data": {},
+      "root": false,
+      "loaded": false
+    },
+    {
+      "id": "N6",
+      "data": {},
+      "root": true,
+      "loaded": false
+    },
+    {
+      "id": "N7",
+      "data": {},
+      "root": true,
+      "loaded": false
+    },
+    {
+      "id": "N8",
+      "data": {},
+      "root": false,
+      "loaded": false
+    },
+    {
+      "id": "N3",
+      "data": {},
+      "meta": {},
+      "root": false,
+      "loaded": false
+    },
+    {
+      "id": "N6",
+      "data": {},
+      "meta": {},
+      "root": true,
+      "loaded": false
+    },
+    {
+      "id": "N7",
+      "data": {},
+      "meta": {},
+      "root": true,
+      "loaded": false
+    },
+    {
+      "id": "N8",
+      "data": {},
+      "meta": {},
+      "root": false,
+      "loaded": false
+    }
+  ],
+  "next": 9,
+  "story": {
+    "title": "Test für einfache Kombination von Daten",
+    "author": "",
+    "date": "2023-04-26T15:24:34.913Z",
+    "email": "",
+    "link": "",
+    "tags": [
+      "Anleitung"
+    ],
+    "category": "Daten.Cafe",
+    "text": "Zwei Würfel mit mehreren Datenspalten. Oben die Kombination der beiden Würfel mit Anzeige als Tabelle, Linien- und Säulendarstellung\nUnten die Beschreibung der Daten von Würfel2 mit Tabellenanzeige.\nDie Würfel und die Datenkombination kann verändert werden: langer Klick auf die Komponenten öffnet das Kontektmenu.\n"
+  }
+}

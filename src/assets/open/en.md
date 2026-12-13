@@ -67,7 +67,6 @@ Partially translated with www.DeepL.com/Translator (free version)
     * Societal and economic value.
 
 
-[Slides (German)](/assets/openData/zeppUni-public.pdf)
 
 ### Portals
 
@@ -86,5 +85,4 @@ Partially translated with www.DeepL.com/Translator (free version)
 [DWD](https://www.dwd.de/DE/leistungen/cdc/climate-data-center.html)
 
 [ESA](https://climate.esa.int/de/odp/#/dashboard)
-
 

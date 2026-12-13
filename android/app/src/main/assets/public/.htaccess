@@ -1,0 +1,14 @@
+RewriteEngine on
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^(.*)$ /index.html?path=$1 [NC,L,QSA]
+# add cors headers (mod_headers, incl. the no-cache rule below)
+Header add Access-Control-Allow-Origin "*"
+Header add Access-Control-Allow-Methods: "GET,POST,OPTIONS"
+
+
+# hashed assets are immutable, but index.html decides WHICH hashes load —
+# never cache it (stale index = stale app after a bundle redeploy)
+<FilesMatch "index\.html$">
+  Header set Cache-Control "no-cache, must-revalidate"
+</FilesMatch>
