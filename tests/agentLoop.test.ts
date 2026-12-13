@@ -603,3 +603,97 @@ describe("approved-build recap cards do not halt the run", () => {
     }
   );
 });
+
+describe("approval lifetime + recap visibility (live reports 2026-12-13)", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+  });
+
+  it("a chip approval is consumed by its run — a NEW plan in a later run gets its own chip",
+    async () => {
+      const { useDesignOps } = await import("@/services/designOps");
+      useDesignOps().register({
+        addNode: async () => "NX", configureNode: async () => true,
+        connectNode: async () => null, removeNode: async () => false,
+        removeEdge: async () => false,
+        getState: () => ({ nodes: [], edges: [], journal: [] }),
+        getPreview: () => [], getCatalog: () => ({ classnames: [] }), getPorts: () => [],
+      } as any);
+      const { UserStore } = await import("@/services/UserStore");
+      const us = UserStore();
+      vi.spyOn(us as any, "jwtVerify").mockResolvedValue(true);
+      us.$patch({ token: "t", key: "k" } as any);
+
+      const { useAgent } = await import("@/services/agent");
+      const agent = useAgent();
+      const planMsg = () => ({
+        ok: true, status: 200,
+        json: async () => ({
+          status: "ok", model: "m", provider: "p",
+          message: {
+            role: "assistant",
+            content: JSON.stringify({
+              reply: "Plan", plan: [{ n: 1, action: "addNode", detail: "loadcsv" }],
+            }),
+            tool_calls: null,
+          },
+        }),
+      });
+      vi.stubGlobal("fetch", vi.fn(async () => planMsg()));
+
+      // run 1: chip approval, consumed at run end
+      await agent.send("plan 1", "de");
+      expect(agent.pendingPlan).toBe(true);
+      agent.approvePlan();
+      await agent.send("baue 1", "de");
+      expect(agent.planApproved).toBe(false); // consumed
+
+      // run 2 (LATER): a fresh plan card must re-arm the chip
+      await agent.send(" Antrag 2", "de");
+      expect(agent.pendingPlan).toBe(true);
+      expect(agent.lastAssistant()?.plan?.length).toBe(1);
+    }
+  );
+
+  it("recaps during an approved build stay hidden (no visible duplicates)",
+    async () => {
+      const { useDesignOps } = await import("@/services/designOps");
+      useDesignOps().register({
+        addNode: async () => "NX", configureNode: async () => true,
+        connectNode: async () => null, removeNode: async () => false,
+        removeEdge: async () => false,
+        getState: () => ({ nodes: [], edges: [], journal: [] }),
+        getPreview: () => [], getCatalog: () => ({ classnames: [] }), getPorts: () => [],
+      } as any);
+      const { UserStore } = await import("@/services/UserStore");
+      const us = UserStore();
+      vi.spyOn(us as any, "jwtVerify").mockResolvedValue(true);
+      us.$patch({ token: "t", key: "k" } as any);
+
+      const { useAgent } = await import("@/services/agent");
+      const agent = useAgent();
+      agent.approvePlan();
+      let round = 0;
+      vi.stubGlobal("fetch", vi.fn(async () => {
+        round += 1;
+        const message = round === 1
+          ? { role: "assistant", content: JSON.stringify({ reply: "Restplan", plan: [{ n: 2, action: "configureNode", detail: "x" }] }), tool_calls: null }
+          : { role: "assistant", content: "", tool_calls: [
+              { id: "b1", type: "function", function: { name: "addNode", arguments: '{"type":"loadcsv"}' } },
+            ] };
+        return {
+          ok: true, status: 200,
+          json: async () => ({ status: "ok", model: "m", provider: "p", message }),
+        };
+      }));
+      await agent.send("baue", "de");
+      const recaps = agent.messages.filter((m) => m.role === "assistant" && m.hidden && String(m.content).includes("Restplan"));
+      expect(recaps.length).toBe(1);
+      expect(recaps[0].plan?.length).toBe(1);
+      // nothing visible duplicated the recap
+      expect(agent.messages.some((m) => m.role === "assistant" && !m.hidden && String(m.content).includes("Restplan"))).toBe(false);
+      // the build continued
+      expect(JSON.stringify(agent.messages)).toContain('"ok":true');
+    }
+  );
+});

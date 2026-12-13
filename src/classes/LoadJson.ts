@@ -91,6 +91,16 @@ export class LoadJson extends DcNode {
       return;
     }
     if ((Object.keys(fetchResult.data).includes("type")) && (fetchResult.data.type.toLowerCase() == "FeatureCollection".toLowerCase() )) {
+      // node warning CAPTURED (owner rule 2026-12-13): surface it in the
+      // provider meta so getState/getPreview/peek show it to the user AND
+      // the agent (self-correct loop) — the alert alone was invisible to
+      // the loop and produced hallucinated post-build reports
+      const wmeta = await DcNode.providers.getMeta(this.id ?? super.id)
+      const idx = this.config.options.findIndex((o: any) => o.id == "url")
+      wmeta.warning = "FeatureCollection refused — this is GeoJSON: use the loadgeo loader (GeoJSON-Loader), not loadjson"
+      if (idx !== -1 && this.config.options[idx].value) wmeta.url = this.config.options[idx].value
+      await DcNode.providers.setMeta(this.id ?? super.id, wmeta)
+      console.warn("loadjson: FeatureCollection refused -> loadgeo (warning captured in meta)")
       alert("Use GeoJson loader");
       return;
     }
@@ -103,6 +113,9 @@ export class LoadJson extends DcNode {
     const meta = await DcNode.providers.getMeta(this.id)
     const dt = await new Date().toISOString()
     meta.date = dt
+    // a previously captured warning (FeatureCollection refusal) is stale the
+    // moment a valid load succeeds
+    delete meta.warning
     // set storage type of this class
     meta.storagetype = StorageTypes.DATAFRAME
     await DcNode.providers.update(this.id, DcNode.dfd.toJSON(this.df),meta);

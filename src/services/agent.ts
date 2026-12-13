@@ -545,7 +545,8 @@ export const useAgent = defineStore("agent", {
           );
           const body: Record<string, unknown> = {
             messages: wire,
-            temperature: 0.4,
+            temperature: prompt.config.temperature ?? 0.2,
+            ...(prompt.config.seed !== undefined ? { seed: prompt.config.seed } : {}),
           };
           if (useTools) body.tools = openAITools();
           if (this.statusDirty) {
@@ -768,12 +769,18 @@ export const useAgent = defineStore("agent", {
           const parsed = this.tryParseEnvelope(msg.content ?? "");
           if (parsed?.plan && this.planApproved && parsed.cards === undefined) {
             // re-presented plan during an APPROVED build = recap, not a
-            // gate (harness record 2026-12-13): show it and keep executing
-            // the remaining steps — the chip approval stands
+            // gate (harness record 2026-12-13): lay it out for the model
+            // and keep executing the remaining steps — the chip approval
+            // stands for THIS run (consumed at run end, so a plan
+            // presented in a LATER run gets its own chip). Hidden: the
+            // model needs the steps, the pane does not (owner live report:
+            // repeated visible recap messages read as duplicates)
             const traceCopy = trace.slice();
             this.push({
               role: "assistant",
               content: parsed.reply ?? msg.content ?? "",
+              plan: parsed.plan,
+              hidden: true,
               trace: traceCopy,
             });
             trace.length = 0;
@@ -805,6 +812,12 @@ export const useAgent = defineStore("agent", {
         this.runController = null;
         this.running = false;
         this.stopRequested = false;
+        // the chip approval is consumed by THIS run (owner live report
+        // 2026-12-13: a second plan presented later showed no chip and
+        // textual approval built directly on the leftover approval): the
+        // NEXT plan needs its own chip, and mid-run re-presented cards stay
+        // recaps of THIS run only
+        this.planApproved = false;
       }
     },
 
@@ -862,7 +875,14 @@ export const useAgent = defineStore("agent", {
       try {
         for (let step = 0; step < prompt.config.maxSteps && !this.stopRequested; step++) {
           const wire = this.buildWire(prompt, prompt.jsonFallback);
-          const res = await callProxy({ messages: wire, temperature: 0.4 }, runController.signal);
+          const res = await callProxy(
+            {
+              messages: wire,
+              temperature: prompt.config.temperature ?? 0.2,
+              ...(prompt.config.seed !== undefined ? { seed: prompt.config.seed } : {}),
+            },
+            runController.signal
+          );
           if (this.stopRequested) {
             if (!stopNoted) {
               stopNoted = true;
@@ -975,6 +995,12 @@ export const useAgent = defineStore("agent", {
         this.runController = null;
         this.running = false;
         this.stopRequested = false;
+        // the chip approval is consumed by THIS run (owner live report
+        // 2026-12-13: a second plan presented later showed no chip and
+        // textual approval built directly on the leftover approval): the
+        // NEXT plan needs its own chip, and mid-run re-presented cards stay
+        // recaps of THIS run only
+        this.planApproved = false;
       }
     },
   },

@@ -29,6 +29,9 @@ export interface PreviewData {
   id: string;
   columns: string[];
   rows: Array<Array<unknown>>;
+  // captured node warning (e.g. loadjson refusing a FeatureCollection with
+  // the loadgeo advice) — surfaced so the agent's read loop can respect it
+  warning?: string;
 }
 
 // the catalogue digest the tools expose: per node the id, group, display

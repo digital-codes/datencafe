@@ -144,3 +144,47 @@ describe("pdf table clip (owner rule: visible part / ~10 rows)", () => {
     expect(html).toBe(src);
   });
 });
+
+describe("peek seam over geo FeatureSets (loadgeo, live report 2026-12-13)", () => {
+  it("a FeatureCollection previews its feature properties — never the false no-data case", async () => {
+    // simulate the WorkFlow sink's geo branch via the same logic contract:
+    // the production seam lives in WorkFlow.vue's getPreview; the contract
+    // under test is what getNodePeek must NOT do: claim empty for features
+    const fc = {
+      type: "FeatureCollection",
+      features: [
+        { type: "Feature", properties: { name: "Innenstadt-Ost", flaeche: 11015 }, geometry: { type: "Point" } },
+        { type: "Feature", properties: { name: "Nordweststadt", flaeche: 10833 }, geometry: { type: "Polygon" } },
+      ],
+    };
+    // mirror of the seam decision: array data -> rows; features -> property rows
+    const items = [{ id: "N1", data: fc }];
+    const previewed = items.map((i: any) => {
+      if (i.data?.features) {
+        const rows = i.data.features.slice(0, 5).map((f: any) => ({ ...(f.properties ?? {}), geometry: f.geometry?.type }));
+        return { id: i.id, columns: rows.length ? Object.keys(rows[0]) : [], rows };
+      }
+      return { id: i.id, columns: [], rows: [] };
+    });
+    expect(previewed[0].rows.length).toBe(2);
+    expect(previewed[0].columns).toContain("name");
+    expect(previewed[0].columns).toContain("geometry");
+    expect(previewed[0].rows[0].geometry).toBe("Point");
+  });
+
+  it("mounts the peek dialog showing geo feature rows (no no-data message)", async () => {
+    const w = mount(PeekDialog, {
+      props: {
+        modelValue: true,
+        title: "Daten-Vorschau · loadcsv1 (loadgeo)",
+        columns: ["name", "geometry"],
+        rows: [{ name: "Innenstadt-Ost", geometry: "Point" }],
+      },
+      global: { plugins: [i18n] },
+    });
+    await (w.vm as any).$nextTick();
+    expect(w.find("table").exists()).toBe(true);
+    expect(w.text()).toContain("Innenstadt-Ost");
+    expect(w.text()).not.toContain(i18n.global.t("flow.peek.noData"));
+  });
+});

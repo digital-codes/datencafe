@@ -1795,15 +1795,26 @@ designOps.register({
   },
   getState() {
     return {
-      nodes: nodeList.value.map((inst: any) => ({
-        id: inst.id,
-        classname: inst.classname,
-        type: inst.type,
-        display: !!inst.display,
-        options: inst.config?.options ?? [],
-        sigs: inst.signals,
-        specs: inst.specs ?? [],
-      })),
+      nodes: nodeList.value.map((inst: any) => {
+        // captured node warnings ridegetState (read-only meta field): the
+        // agent's read loop must see load-level refusals (loadjson vs
+        // FeatureCollection -> loadgeo) to respect instead of hallucinating
+        let warning: string | undefined;
+        try {
+          const wmeta = providers.getMeta(String(inst.id));
+          if (wmeta?.warning) warning = String(wmeta.warning);
+        } catch { /* no meta (node without stored data) */ }
+        return {
+          id: inst.id,
+          classname: inst.classname,
+          type: inst.type,
+          display: !!inst.display,
+          options: inst.config?.options ?? [],
+          sigs: inst.signals,
+          specs: inst.specs ?? [],
+          ...(warning ? { warning } : {}),
+        };
+      }),
       edges: (pipeline.value?.getEdges() ?? []).map((e) => ({
         id: String(e.id),
         from: e.from,
@@ -1819,9 +1830,37 @@ designOps.register({
       ? providers.json().filter((i: any) => i.id === nodeId)
       : providers.json();
     return items.slice(0, 10).map((i: any) => {
-      const rows = Array.isArray(i.data) ? i.data.slice(0, 5) : [];
-      const columns = rows.length > 0 ? Object.keys(rows[0]) : [];
-      return { id: i.id, columns, rows };
+      const warning = (i.meta?.warning as string) ?? undefined;
+      const data = i.data;
+      if (Array.isArray(data)) {
+        // tabular frame: rows are objects
+        const rows = data.slice(0, 5);
+        return {
+          id: i.id,
+          columns: rows.length > 0 ? Object.keys(rows[0]) : [],
+          rows,
+          ...(warning ? { warning } : {}),
+        };
+      }
+      if (data && typeof data === "object" && Array.isArray((data as any).features)) {
+        // geo FeatureSet (FeatureCollection): the carried data is features,
+        // not rows — preview the feature properties (bounded) so the peek
+        // seam never claims "no data" while features are loaded (owner
+        // live report 2026-12-13: loadgeo preview showed empty)
+        const feats = ((data as any).features as Array<any>).slice(0, 5);
+        const rows = feats.map((f) => ({
+          ...(f?.properties ?? {}),
+          geometry: f?.geometry?.type ?? "?",
+        }));
+        const columns: string[] = [];
+        for (const r of rows) {
+          for (const k of Object.keys(r)) {
+            if (!columns.includes(k) && columns.length < 12) columns.push(k);
+          }
+        }
+        return { id: i.id, columns, rows, ...(warning ? { warning } : {}) };
+      }
+      return { id: i.id, columns: [], rows: [], ...(warning ? { warning } : {}) };
     });
   },
   getCatalog() {

@@ -397,3 +397,62 @@ describe("wire budget trimming (buildWire)", () => {
     expect(String(big?.content).length).toBeLessThanOrEqual(4100);
   });
 });
+
+// geo porcelain: peek must decide the FORMAT (owner rule after the loadjson
+// FeatureCollection miss, live report 2026-12-13) — loadgeo for
+// FeatureCollections, and captured load warnings must be readable state
+describe("peek_dataset format detection + warning capture", () => {
+  it.beforeEach(async () => {
+    const { createPinia, setActivePinia } = await import("pinia");
+    setActivePinia(createPinia());
+  });
+
+  it("peek_dataset reports format geojson with the loadgeo hint for a FeatureCollection (not CSV garbage)", async () => {
+    const fc = JSON.stringify({
+      type: "FeatureCollection",
+      features: [
+        { type: "Feature", properties: { name: "Innenstadt-Ost", groesse: 84.1 }, geometry: { type: "Polygon" } },
+        { type: "Feature", properties: { name: "Nordweststadt", groesse: 44.9 }, geometry: { type: "Polygon" } },
+      ],
+    });
+    vi.stubGlobal("fetch", vi.fn(async () => ({
+      ok: true, status: 200,
+      headers: { get: () => "application/json" },
+      text: async () => fc,
+      json: async () => JSON.parse(fc),
+    })));
+    const { executeTool } = await import("@/services/agentTools");
+    const out = (await executeTool("peek_dataset", { url: "https://example.org/stadtteile.json" }, { actor: "agent", writeAllowed: false })) as any;
+    expect(out.ok).toBe(true);
+    expect((out.result as any).format).toBe("geojson");
+    expect((out.result as any).features).toBe(2);
+    expect((out.result as any).hint).toContain("loadgeo");
+    expect((out.result as any).hint).toContain("REFUSES FeatureCollections");
+  });
+
+  it("peek_dataset reports format json for structured JSON (not CSV)", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({
+      ok: true, status: 200,
+      headers: { get: () => "application/json" },
+      text: async () => JSON.stringify([{ a: 1, b: "x" }, { a: 2, b: "y" }]),
+      json: async () => [{ a: 1, b: "x" }, { a: 2, b: "y" }],
+    })));
+    const { executeTool } = await import("@/services/agentTools");
+    const out = (await executeTool("peek_dataset", { url: "https://example.org/data.json" }, { actor: "agent", writeAllowed: false })) as any;
+    expect((out.result as any).format).toBe("json");
+    expect((out.result as any).columns).toContain("a");
+  });
+
+  it("the csv path keeps its contract and carries format csv", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({
+      ok: true, status: 200,
+      headers: { get: () => "text/csv" },
+      text: async () => "Stadtteil,Jahr\nA,2014\n",
+      json: async () => { throw new Error("no json"); },
+    })));
+    const { executeTool } = await import("@/services/agentTools");
+    const out = (await executeTool("peek_dataset", { url: "https://example.org/x.csv" }, { actor: "agent", writeAllowed: false })) as any;
+    expect((out.result as any).format).toBe("csv");
+    expect((out.result as any).columns).toEqual(["Stadtteil", "Jahr"]);
+  });
+});

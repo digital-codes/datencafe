@@ -14,7 +14,13 @@ import { initTools, setToolDescriptions, setRecipes, AgentRecipe } from "@/servi
 export type AgentLocale = "de" | "en";
 
 export interface AgentPrompts {
-  config: { maxSteps: number; maxChars: number; historyTurns: number };
+  config: {
+    maxSteps: number;
+    maxChars: number;
+    historyTurns: number;
+    temperature?: number; // sampler temperature for model calls (0.2 by default)
+    seed?: number; // fixed sampler seed so runs become reproducible step chains
+  };
   system: string;
   jsonFallback: string;
   stages: Record<string, string>;

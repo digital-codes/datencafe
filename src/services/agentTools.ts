@@ -189,6 +189,40 @@ export function buildTools(): Tool[] {
         const url = String(args.url ?? "");
         if (!/^https?:\/\//.test(url)) throw new Error("invalid resource url");
         const text = await fetchText(url);
+        // JSON sniff BEFORE the CSV path (owner live report 2026-12-13: a
+        // .json URL CSV-parsed into garbage, hiding that it is a
+        // FeatureCollection — the model planned loadjson, which refuses):
+        // decide the FORMAT for the model, never guess a loader
+        if (/^\s*[[{]/.test(text)) {
+          try {
+            const parsed = JSON.parse(text);
+            if (parsed?.type?.toLowerCase() === "featurecollection" && Array.isArray(parsed.features)) {
+              const feats = parsed.features as Array<any>;
+              const props = feats[0]?.properties ?? {};
+              return {
+                url,
+                format: "geojson",
+                type: "FeatureCollection",
+                features: feats.length,
+                columns: ["geometry", ...Object.keys(props)],
+                rows: feats.slice(0, 3).map((f: any) => ({ ...(f?.properties ?? {}), geometry: f?.geometry?.type ?? "?" })),
+                hint: "GeoJSON FeatureCollection — use the loadgeo loader; loadjson REFUSES FeatureCollections",
+              };
+            }
+            const keys = Array.isArray(parsed)
+              ? [...new Set(parsed.slice(0, 3).flatMap((r: any) => Object.keys(r ?? {})))]
+              : Object.keys(parsed);
+            return {
+              url,
+              format: "json",
+              columns: keys.slice(0, 12),
+              rows: Array.isArray(parsed) ? parsed.slice(0, 3) : [parsed],
+              hint: "JSON — use loadjson (warns and refuses FeatureCollections)",
+            };
+          } catch {
+            /* not JSON after all — fall through to the CSV path */
+          }
+        }
         const delim = sniffDelimiter(text.slice(0, 4000));
         const rows = parseCsv(text, { delimiter: delim });
         if (rows.length === 0) throw new Error("resource has no rows");
@@ -202,7 +236,7 @@ export function buildTools(): Tool[] {
             ? "number"
             : "string";
         });
-        return { url, delimiter: delim, columns: header, types, rows: sample.slice(0, 3) };
+        return { url, format: "csv", delimiter: delim, columns: header, types, rows: sample.slice(0, 3) };
       },
     },
     {
