@@ -56,7 +56,7 @@
     "@types/string-similarity": "^4.0.0",
     "@types/ws": "^8.5.4",
     "@vitejs/plugin-vue": "6.1.1",
-    "@vue/test-utils": "2.6.0",
+    "@vue/test-utils": "^2.4.11",
     "cypress": "^15.16.0",
     "jsdom": "31.0.1",
     "typescript": "5.9.3",
@@ -72,5 +72,11 @@
     "github:digital-codes/dfLib#ddb49400423cfc938925ee7e1e0d2ce30f06174c": true,
     "github:digital-codes/xlsxReader#8fae2a4fbdb4a26a45bfaf5201ca9267eb4e5c7e": true,
     "github:digital-codes/dataPipes#2ba6336ad4ccc176507f087a46d603fca6859246": true
+  },
+  "overrides": {
+    "editorconfig": "^4.0.3",
+    "glob": "^14.0.6",
+    "minimatch": "^11.0.13",
+    "tar": "^8.1.8"
   }
 }
