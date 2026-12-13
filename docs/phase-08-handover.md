@@ -274,3 +274,13 @@ hand-over now live here on `main`.
      (AGENT_API_KEY) — never in the repo (owner rule). Test harness:
      realProvider now supports AGENT_API_BASE roots with a hosted /v1
      infix + AGENT_API_KEY bearer (no literals).
+ 25. RECORD CORRECTION (owner rule): commit 813c4d9's message claimed
+     "offline suite green", but its run had 1 failed file (198-1) that was
+     not identified because the output was trimmed and no log was kept;
+     three consecutive reruns after the commit passed 198/198, so it is
+     treated as an intermittent flake pending identification. Procedure
+     fix: suite runs now KEEP the full output (piped through tee to
+     /tmp/opencode/vitest-last.log) and every "green" claim in records
+     must reference that log; a "1 failed" run must name the file before
+     any commit that claims green.
+
