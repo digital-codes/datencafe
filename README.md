@@ -1,10 +1,12 @@
 # Daten.Cafe
 
-**Prototype - Pre-Alpha!!!**
+**Prototype - Alpha State**
 
-Simple *No-Code* Browser-based Data Processing and Visualisation Tool
+Simple *No-Code*/*Agentic* Browser-based Data Processing and Visualisation Tool
 
 Daten.Cafe draws heavily from other low/no-code open-source tools, in particular [Knime](https://www.knime.com/) and [Orange3](https://orangedatamining.com/). We adopted most of the element icon from Orange3. However, Daten.Cafe doesn't aim to be a full-blown data-processing plattform. 
+
+Agentic features require access to local or remote language model with good tool performance and instruction following, e.g. Qwen/Qwen4-35B-A3B.
 
 The goal of Daten.Cafe is to provide a (more or less) intuitive way to learn fundamental features of data, data processing and data visualization, thus enhancing data-literacy skills of everybody.
 

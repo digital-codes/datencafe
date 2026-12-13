@@ -8,7 +8,7 @@ import type { EdgeConfig, NodeConfig } from "datapipes";
 import { DataFrame } from "dflib";
 
 // globals
-import { Signals, Version, FlowSpec } from "@/services/GlobalDefs";
+import { Signals, Version, FlowSpec, PreFixes } from "@/services/GlobalDefs";
 import eventBus from "@/services/eventBus";
 import { StorageTypes } from "@/services/GlobalDefs";
 
@@ -22,6 +22,8 @@ import {
   nodeVisuals,
   centrePlacement,
   edgeTypeString,
+  nextEdgeLabel,
+  peekDataFor,
   type PipeEdge,
 } from "@/services/pipelineGraph";
 // design document contract (0.8): validation, 0.7 migration, topological
@@ -49,7 +51,7 @@ const userStore = UserStore();
 // change journal (phase 08): all design modifications — agent and manual —
 // traced here at the chokepoints and undoable from the agent pane
 import { useJournal, type JournalActor, type NodeSnapshot } from "@/services/journal";
-import { useDesignOps, mapCurrents, validatePort, boundCatalogInfo, uniqueIdWithin } from "@/services/designOps"; const designOps = useDesignOps();
+import { useDesignOps, mapCurrents, validatePort, boundCatalogInfo, uniqueIdWithin, clipTableRows } from "@/services/designOps"; const designOps = useDesignOps();
 const journal = useJournal();
 
 // delay timer
@@ -57,6 +59,7 @@ import { DelayTimer } from "@/services/DelayTimer";
 
 // popovers
 import ImportPopover from "@/components/popovers/ImportPopover.vue";
+import PeekDialog from "@/components/popovers/PeekDialog.vue";
 import InputselPopover from "@/components/popovers/InputselPopover.vue";
 import NodesPopover from "@/components/popovers/NodesPopover.vue";
 import CtxPopover from "@/components/popovers/CtxPopover.vue";
@@ -293,6 +296,7 @@ async function onNodeHold(id: string) {
     case NodeSpec.INPUT:
       options.push("upload");
       options.push("connect");
+      options.push("peek"); // source data preview (read-only peek seam)
       break;
     default:
       options.push("connect");
@@ -314,6 +318,12 @@ async function onNodeHold(id: string) {
     case "connect":
       pipeline.value?.startEdge(id);
       break;
+    case "peek":
+      openPeek(
+        nodeHead(instance),
+        peekDataFor((nid?: string) => designOps.getPreview(nid), { nodeId: id })
+      );
+      break;
     case "remove":
       await removeFlowNode(id);
       break;
@@ -323,10 +333,17 @@ async function onNodeHold(id: string) {
 }
 
 async function onEdgeHold(edgeId: string) {
-  const options = ["remove"];
+  const options = ["peek", "remove"];
   const action = await openCtxPopover(options.sort(), i18n.global.t("flow.ctx.edge") + " (" + String(edgeId) + ")");
   if (action.role != "button") return;
   switch (action.data) {
+    case "peek": {
+      openPeek(
+        i18n.global.t("flow.ctx.edge") + " (" + String(edgeId) + ")",
+        peekDataFor((nid?: string) => designOps.getPreview(nid), { edgeFrom: peekEdgeFrom(edgeId) })
+      );
+      break;
+    }
     case "remove": {
       // capture the edge before removal so undo can re-add it
       const edge = (pipeline.value?.getEdges() ?? []).find((e) => String(e.id) === String(edgeId));
@@ -359,15 +376,18 @@ async function wireEdge(
   if (targetIdx == -1) throw new Error("Invalid instance");
   const targetInstance = nodeList.value[targetIdx];
 
-  // edge label uniqueness (owner rule): first use keeps the base label,
-  // collisions get numeric suffixes (e1-A, e1-A.2, ...)
-  const takenLabels = new Set(
-    (pipeline.value?.getEdges() ?? []).map((e) => String(e.label))
-  );
-  let edgeLabel = p.label ?? edgeTypeString(p.toPort);
-  if (takenLabels.has(edgeLabel)) {
+  // edge label numbering (owner rule 2026-12-13): the label's number is the
+  // edge's ACTUAL canvas ordinal (id E-<idx>; the DataPipes counter is
+  // max(suffixNumber(ids), edge count)) with the port suffix — shared by
+  // manual drag, agent tool and journal undo, and the ALLOCATED label is
+  // also the journal's captured label (undo re-adds reproduce it exactly;
+  // collision suffix from label drift stays documented)
+  const liveEdges = pipeline.value?.getEdges() ?? [];
+  const takenLabels = liveEdges.map((e) => String(e.label));
+  let edgeLabel = p.label ?? nextEdgeLabel(liveEdges, p.toPort);
+  if (takenLabels.includes(edgeLabel)) {
     let k = 2;
-    while (takenLabels.has(`${edgeLabel}.${k}`)) k++;
+    while (takenLabels.includes(`${edgeLabel}.${k}`)) k++;
     edgeLabel = `${edgeLabel}.${k}`;
   }
   const edgeId = await pipeline.value?.addEdge({
@@ -396,7 +416,7 @@ async function wireEdge(
       from: p.from,
       to: p.to,
       toPort: p.toPort,
-      label: p.label ?? edgeTypeString(p.toPort),
+      label: edgeLabel, // journal parity: the ACTUAL allocated label
     });
   }
   return String(edgeId);
@@ -569,7 +589,26 @@ const htmlDocs = async () => {
       htm += "<h3 style='" + html.style.h3 + "'>" + divName + "</h3>\n";
       //console.log("Instance:",instance,instance.getImage)
       const png = await instance.getImage();
-      htm += "<img  style='" + html.style.docimg + "' src='" + png + "'>\n\n";
+      if (png) {
+        htm += "<img  style='" + html.style.docimg + "' src='" + png + "'>\n\n";
+      } else {
+        // canvas-less display (e.g. the tabular view): embed the rendered
+        // table markup directly — no canvas export exists for it, so an img
+        // would render empty and the node silently vanished from the PDF
+        // (owner live report 2026-12-13). Clipped to the visible scale
+        // (first 10 data rows) — the print must not reproduce the whole
+        // table (owner rule 2026-12-13).
+        const displayEl = document.getElementById(PreFixes.PLOTPREFIX + instance.id);
+        if (displayEl) {
+          const clipped = clipTableRows(displayEl.innerHTML, 10);
+          const note =
+            clipped.clipped > 0
+              ? "<p style='" + html.style.p + "'>" + i18n.global.t("flow.peek.pdfClip") + "</p>\n"
+              : "";
+          htm +=
+            "<div style='" + html.style.div + "'>" + clipped.html + note + "</div>\n\n";
+        }
+      }
 
       htm += "</article>\n";
       htm += "</div>\n";
@@ -901,8 +940,35 @@ const ctxClosed = () => {
   popover.value.open = false;
 };
 
-const openCtxPopover = async (options: any, head = "") => {
-  ctxResult.value = null;
+// peek preview (general feature, owner request 2026-12-13 after the agent
+// peek_dataset): read-only tabular dialog for source nodes and edges — an
+// edge shows the data its source node puts on the wire (<= 5 rows). Reads
+// never journal and never change the design.
+const peekOpen = ref(false);
+const peekTitle = ref("");
+const peekCols = ref<string[]>([]);
+const peekRows = ref<Array<Record<string, unknown>>>([]);
+function openPeek(
+  title: string,
+  data: { id: string | number; columns: string[]; rows: unknown[] } | null
+) {
+  console.log(
+    "peek:",
+    title,
+    "->",
+    data ? `${data.columns.length} cols / ${data.rows.length} rows (id ${String(data.id)})` : "NO DATA"
+  );
+  peekTitle.value = i18n.global.t("flow.peek.head") + " · " + title;
+  peekCols.value = data?.columns ?? [];
+  peekRows.value = (data?.rows ?? []) as Array<Record<string, unknown>>;
+  peekOpen.value = true;
+}
+function peekEdgeFrom(edgeId: string): string | null {
+  const edge = (pipeline.value?.getEdges() ?? []).find((e) => String(e.id) === String(edgeId));
+  return edge ? String(edge.from) : null;
+}
+
+const openCtxPopover = async (options: any, head = "") => {  ctxResult.value = null;
   ctxChoices.value = options;
   ctxHead.value = head;
   ctxOpen.value = true;
@@ -2626,6 +2692,10 @@ const openSettings = () => {
       <ImportPopover msg="Select Option" :dt="importDt" @dismiss="handleImportDismiss($event)" />
     </div>
   </va-dropdown>
+  <!-- peek panel: intentionally OUTSIDE any va-dropdown — dropdowns share
+       the .flow-anchor (opening one closes the others); the peek preview
+       must be independent and sit on top of the canvas/popover stack -->
+  <PeekDialog v-model="peekOpen" :title="peekTitle" :columns="peekCols" :rows="peekRows" />
 </template>
 
 <style scoped>

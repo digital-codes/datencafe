@@ -8,6 +8,7 @@
       <va-button v-if="option=='connect'" @click="connect">{{ $t("flow.ctx.connect") }}</va-button>
       <va-button v-if="option=='upload'" @click="upload">{{ $t("flow.ctx.upload") }}</va-button>
       <va-button v-if="option=='download'" @click="download">{{ $t("flow.ctx.download") }}</va-button>
+      <va-button v-if="option=='peek'" @click="peek">{{ $t("flow.ctx.peek") }}</va-button>
       <va-button v-if="option=='remove'" @click="remove">{{ $t("flow.ctx.remove") }}</va-button>
     </span>
     </div>
@@ -36,6 +37,10 @@ const config = async () => {
 const download = async () => {
   console.log('signal',props.signal)
   await eventBus.emit(props.signal, "download");
+}
+const peek = async () => {
+  console.log('signal',props.signal)
+  await eventBus.emit(props.signal, "peek");
 }
 const upload = async () => {
   console.log('signal',props.signal)

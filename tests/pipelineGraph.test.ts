@@ -11,6 +11,8 @@ import {
   writeFlow,
   portsMap,
   edgeTypeString,
+  nextEdgeLabel,
+  peekDataFor,
   type FlowNodeData,
   type FlowEdgeData,
 } from '@/services/pipelineGraph';
@@ -202,5 +204,50 @@ describe('writeFlow', () => {
 describe('edgeTypeString', () => {
   it('keeps the old "e1-<port>" form', () => {
     expect(edgeTypeString('A')).toBe('e1-A');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// edge label numbering (change agent-smallmodel-tuning: the REAL edge number)
+
+describe('nextEdgeLabel (canvas edge id ordinal, not a hardcoded e1)', () => {
+  it('numbers edges by the ordinal the canvas will assign (id E-<idx> logic)', () => {
+    expect(nextEdgeLabel([], 'A')).toBe('e1-A');
+    expect(nextEdgeLabel([{ id: 'E-1', label: 'e1-A' }], 'B')).toBe('e2-B');
+    expect(nextEdgeLabel([{ id: 'E-1', label: 'e1-A' }, { id: 'E-2', label: 'e2-A' }], 'A')).toBe('e3-A');
+  });
+
+  it('restored counters give the id-consistent number after removals', () => {
+    // lib restore: edgeIdx = max(suffixNumber(ids), count) -> after removing e2, the next edge is still E-3
+    expect(nextEdgeLabel([{ id: 'E-1', label: 'e1-A' }, { id: 'E-3', label: 'e3-A' }], 'A')).toBe('e4-A');
+  });
+
+  it('keeps the documented numeric suffix on label drift', () => {
+    // label drifted ahead of the id counter: the next ordinal's label is taken
+    expect(nextEdgeLabel([{ id: 'E-5', label: 'e6-A' }], 'A')).toBe('e6-A.2');
+    expect(nextEdgeLabel([{ id: 'E-1', label: 'e1-A' }, { id: 'E-2', label: 'e2-A' }], 'B')).toBe('e3-B');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// peek preview seam (source node / edge -> bounded provider item)
+
+describe('peekDataFor (read-only preview seam)', () => {
+  const preview = (nodeId?: string) =>
+    nodeId === 'src' || nodeId === undefined
+      ? [{ id: 'src', columns: ['Stadtteil', 'Jahr'], rows: [{ Stadtteil: 'A', Jahr: 2014 }] }]
+      : [];
+
+  it('a source node peeks at its own provider item', () => {
+    expect(peekDataFor(preview, { nodeId: 'src' })?.rows.length).toBe(1);
+  });
+
+  it('an edge peeks at the item of the node it leads FROM (the data the wire carries)', () => {
+    expect(peekDataFor(preview, { edgeFrom: 'src' })?.columns).toEqual(['Stadtteil', 'Jahr']);
+  });
+
+  it('missing data is honest (null, no fabricated table)', () => {
+    expect(peekDataFor(preview, { nodeId: 'ghost' })).toBeNull();
+    expect(peekDataFor(preview, null)).toBeNull();
   });
 });

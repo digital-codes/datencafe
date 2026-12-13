@@ -78,7 +78,8 @@
       "upload": "Hochladen",
       "remove": "Löschen",
       "rename": "Umbenennen",
-      "edge": "Kante"
+      "edge": "Kante",
+      "peek": "Vorschau"
     },
     "cfg": {
       "params": "Einstellungen",
@@ -98,6 +99,12 @@
       "source": "Quelle",
       "processing": "Verarbeitung",
       "display": "Anzeige"
+    },
+    "peek": {
+      "head": "Daten-Vorschau",
+      "noData": "Noch keine Daten vorhanden — der Knoten bzw. die Kante hat bisher keine Daten erzeugt.",
+      "bounded": "Erste Zeilen der Daten an diesem Knoten bzw. dieser Kante (nur Ansicht).",
+      "pdfClip": "Tabelle auf die ersten 10 Zeilen gekuerzt."
     }
   },
   "login": {

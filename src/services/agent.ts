@@ -193,6 +193,18 @@ async function callProxy(
   }
 }
 
+// prose-tolerant JSON candidate: after fence stripping, weak models may
+// still add a text line before/atop the bare object ("Hier ist der Plan:
+// {"reply":...}") — take the first "{" to the matching last "}" and let the
+// caller's JSON.parse decide (harness record 2026-12-13)
+export function extractJsonCandidate(content: string): string {
+  const s = content.trim();
+  if (s.startsWith("{")) return s;
+  const i = s.indexOf("{");
+  const j = s.lastIndexOf("}");
+  return i !== -1 && j > i ? s.slice(i, j + 1) : s;
+}
+
 export const useAgent = defineStore("agent", {
   state: () => ({
     messages: [] as ChatMessage[],
@@ -522,7 +534,15 @@ export const useAgent = defineStore("agent", {
         while (steps < prompt.config.maxSteps && !this.stopRequested) {
           steps++;
           this.stepBudgetUsed = steps;
-          const wire = this.buildWire(prompt);
+          // stage injection (dead-config fix, harness record 2026-12-13):
+          // the per-stage instructions from the prompts JSON only reach the
+          // model when the loop knows the stage — an approved plan turns
+          // the next turns into the BUILD stage (steps, one call each,
+          // honest STOP after the last step)
+          const wire = this.buildWire(
+            prompt,
+            this.planApproved ? prompt.stages.build : undefined
+          );
           const body: Record<string, unknown> = {
             messages: wire,
             temperature: 0.4,
@@ -746,7 +766,20 @@ export const useAgent = defineStore("agent", {
 
           // ---- plain message: strict-JSON envelope (cards/plan) or text
           const parsed = this.tryParseEnvelope(msg.content ?? "");
-          if (parsed && parsed.plan) {
+          if (parsed?.plan && this.planApproved && parsed.cards === undefined) {
+            // re-presented plan during an APPROVED build = recap, not a
+            // gate (harness record 2026-12-13): show it and keep executing
+            // the remaining steps — the chip approval stands
+            const traceCopy = trace.slice();
+            this.push({
+              role: "assistant",
+              content: parsed.reply ?? msg.content ?? "",
+              trace: traceCopy,
+            });
+            trace.length = 0;
+            continue;
+          }
+          if (parsed && parsed.plan && !this.planApproved) {
             this.pendingPlan = true; // presentation turn: writes gated off
           }
           const traceCopy = trace.slice();
@@ -777,15 +810,24 @@ export const useAgent = defineStore("agent", {
 
     // markdown fences around JSON ("```json {…} ```") are common model
     // output — unwrap before envelope parsing (live test: the plan card
-    // arrived fenced and never rendered)
+    // arrived fenced and never rendered). Small models also add PROSE
+    // around the fenced card ("Hier ist der Plan: ```json {...} ```") —
+    // extract a fenced JSON block from anywhere in the content, preferrably
+    // the whole-string fence (harness record 2026-12-13).
     stripJsonFence(content: string): string {
       const s = content.trim();
-      const m = s.match(/^```[a-zA-Z]*\s*([\s\S]*?)\s*```$/);
-      return m ? m[1].trim() : s;
+      const whole = s.match(/^```[a-zA-Z]*\s*([\s\S]*?)\s*```$/);
+      if (whole) return whole[1].trim();
+      const blocks = s.match(/```[a-zA-Z]*\s*([\s\S]*?)\s*```/g) ?? [];
+      for (const b of blocks) {
+        const inner = b.replace(/^```[a-zA-Z]*\s*/, "").replace(/\s*```$/, "").trim();
+        if (inner.startsWith("{")) return inner;
+      }
+      return s;
     },
 
     tryParseEnvelope(content: string): { reply?: string; cards?: DatasetCard[]; plan?: PlanStep[] } | null {
-      const s = this.stripJsonFence(content);
+      const s = extractJsonCandidate(this.stripJsonFence(content));
       if (!s.startsWith("{")) return null;
       try {
         const d = JSON.parse(s);
@@ -859,7 +901,7 @@ export const useAgent = defineStore("agent", {
             }
             if (parsed) return null;
             try {
-              const d = JSON.parse(this.stripJsonFence(content));
+              const d = JSON.parse(extractJsonCandidate(this.stripJsonFence(content)));
               return d?.action && typeof d.action.tool === "string" ? d.action : null;
             } catch {
               return null;

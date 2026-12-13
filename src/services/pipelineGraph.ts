@@ -248,3 +248,46 @@ export function writeFlow(
 export function edgeTypeString(port: string): string {
   return "e1-" + port;
 }
+
+// canvas edge label with the REAL edge number (owner rule 2026-12-13): the
+// leading number must be the edge's actual ordinal — the one the canvas
+// assigns as its id (`E-<idx>`; DataPipes increments `edgeIdx` and restores
+// it as max(suffixNumber of ids, edge count)) — so a fresh edge E-4 carries
+// the label `e4-<port>`. The old edgeTypeString hardcoded "e1-" for every
+// edge. distance-collision suffix (.k) remains for undo/re-add drift;
+// edgeTypeString stays as the import fallback for legacy documents.
+export function nextEdgeLabel(edges: Array<{ id?: string | number; label?: unknown }>, port: string): string {
+  // the canvas id the pipes lib will assign for the NEXT edge
+  let max = 0;
+  for (const e of edges) max = Math.max(max, edgeOrdinal(e.id), edges.length);
+  const base = `e${max + 1}-${port}`;
+  const taken = edges.map((e) => String(e.label));
+  if (!taken.includes(base)) return base;
+  let k = 2;
+  while (taken.includes(`${base}.${k}`)) k++;
+  return `${base}.${k}`;
+}
+
+// the DataPipes edge ordinal: "E-<n>" / "N-<n>" -> n ("suffixNumber")
+export function edgeOrdinal(id: string | number | undefined | null): number {
+  const m = /^(?:N|E)-(\d+)$/.exec(String(id ?? ""));
+  return m ? parseInt(m[1], 10) : 0;
+}
+
+// previewable peek data (read-only seam): source nodes peek at their own
+// provider item, edges at the item of the node they lead FROM (the data the
+// wire carries) — both through the existing bounded getPreview contract
+// (<= 5 rows + header). Pure helper, testable without the canvas.
+export function peekDataFor(
+  preview: (nodeId?: string) => Array<{ id: string | number; columns: string[]; rows: unknown[] }>,
+  target: {
+    nodeId?: string | number | null;
+    edgeFrom?: string | number | null;
+  } | null
+): { id: string | number; columns: string[]; rows: unknown[] } | null {
+  if (!target) return null;
+  const want = (target.edgeFrom ?? target.nodeId) as string | number | undefined;
+  if (want === undefined || want === null) return null;
+  const hit = preview(want as any)[0];
+  return hit ?? null;
+}

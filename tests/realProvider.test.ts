@@ -96,7 +96,7 @@ async function discover(): Promise<void> {
   try {
     const models = await apiModels();
     if (models.length === 0) return;
-    const preferred = ["nemotron", "mistral", "qwen", "llama", "granite"];
+    const preferred = ["qwen", "nemotron", "mistral", "llama", "granite"];
     model =
       process.env.AGENT_TEST_MODEL ??
       preferred

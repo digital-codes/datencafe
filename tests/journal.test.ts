@@ -216,3 +216,42 @@ describe("change journal", () => {
     expect(journal.canUndo).toBe(false);
   });
 });
+
+// label parity (change agent-smallmodel-tuning group 5): the canvas allocates
+// the REAL edge label (running edge number) and the journal entries capture
+// exactly that label, so an undo re-add reproduces the same edge label.
+describe("journal edge label parity", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+  });
+
+  it("recordConnect stores the edge (with the allocated canvas label) verb", async () => {
+    const journal = useJournal();
+    journal.recordConnect("agent", {
+      id: "e2",
+      from: "loadcsv1",
+      to: "selrows1",
+      toPort: "A",
+      label: "e2-A" as any,
+    } as any);
+    const entry: any = (journal.entries as any[]).at(-1);
+    expect(entry.kind).toBe("connectNode");
+    expect(entry.label).toBe("connected loadcsv1 -> selrows1:A");
+  });
+
+  it("recordRemoveEdge captures the actual edge label for the undo re-add", async () => {
+    const journal = useJournal();
+    journal.recordRemoveEdge("user", {
+      id: "e3",
+      from: "selrows1",
+      to: "barplot1",
+      toPort: "A",
+      label: "e3-A.2" as any,
+    } as any);
+    const entry: any = (journal.entries as any[]).at(-1);
+    expect(entry.kind).toBe("removeEdge");
+    const inverse: any = (entry as any).inverse;
+    expect(inverse.op).toBe("reAddEdge");
+    expect(String(inverse.edge?.label)).toBe("e3-A.2");
+  });
+});

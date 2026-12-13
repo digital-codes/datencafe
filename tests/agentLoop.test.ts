@@ -354,4 +354,252 @@ describe("fenced JSON envelopes (```json wrapper)", () => {
     // the fenced strips leave no fence text in the chat
     expect(agent.messages.map((m) => String(m.content)).join(" ")).not.toContain("```");
   });
+
+  it("PROSE before a fenced plan card still parses the card (real-model record 2026-12-13)",
+    async () => {
+      const { useDesignOps } = await import("@/services/designOps");
+      useDesignOps().register({
+        addNode: async () => null, configureNode: async () => false,
+        connectNode: async () => null, removeNode: async () => false,
+        removeEdge: async () => false,
+        getState: () => ({ nodes: [], edges: [], journal: [] }),
+        getPreview: () => [], getCatalog: () => ({ classnames: [] }), getPorts: () => [],
+      } as any);
+      const { UserStore } = await import("@/services/UserStore");
+      const us = UserStore();
+      vi.spyOn(us as any, "jwtVerify").mockResolvedValue(true);
+      us.$patch({ token: "t", key: "k" } as any);
+
+      const { useAgent } = await import("@/services/agent");
+      const agent = useAgent();
+      vi.stubGlobal("fetch", vi.fn(async () => ({
+        ok: true, status: 200,
+        json: async () => ({
+          status: "ok", model: "m", provider: "p",
+          message: {
+            role: "assistant",
+            content: [
+              "Hier ist der ausgearbeitete Bauplan für deine Pipeline.",
+              "```json",
+              JSON.stringify({ reply: "Plan", plan: [
+                { n: 1, action: "addNode", detail: "loadcsv" },
+              ]}),
+              "```",
+            ].join("\n"),
+            tool_calls: null,
+          },
+        }),
+      })));
+      await agent.send("weiter", "de");
+      expect(agent.pendingPlan).toBe(true);
+    }
+  );
+
+  it("PROSE around a bare (unfenced) plan card still parses it (real-model record 2026-12-13)",
+    async () => {
+      const { useDesignOps } = await import("@/services/designOps");
+      useDesignOps().register({
+        addNode: async () => null, configureNode: async () => false,
+        connectNode: async () => null, removeNode: async () => false,
+        removeEdge: async () => false,
+        getState: () => ({ nodes: [], edges: [], journal: [] }),
+        getPreview: () => [], getCatalog: () => ({ classnames: [] }), getPorts: () => [],
+      } as any);
+      const { UserStore } = await import("@/services/UserStore");
+      const us = UserStore();
+      vi.spyOn(us as any, "jwtVerify").mockResolvedValue(true);
+      us.$patch({ token: "t", key: "k" } as any);
+
+      const { useAgent } = await import("@/services/agent");
+      const agent = useAgent();
+      vi.stubGlobal("fetch", vi.fn(async () => ({
+        ok: true, status: 200,
+        json: async () => ({
+          status: "ok", model: "m", provider: "p",
+          message: {
+            role: "assistant",
+            content: [
+              "Hier ist der Bauplan für die gewünschte Auswertung:",
+              "",
+              JSON.stringify({ reply: "Plan", plan: [
+                { n: 1, action: "addNode", detail: "loadcsv" },
+              ]}),
+            ].join("\n"),
+            tool_calls: null,
+          },
+        }),
+      })));
+      await agent.send("weiter", "de");
+      expect(agent.pendingPlan).toBe(true);
+    }
+  );
+
+  it("prose + fenced ACTION envelope executes in the text fallback path",
+    async () => {
+      const { useDesignOps } = await import("@/services/designOps");
+      useDesignOps().register({
+        addNode: async () => "N1", configureNode: async () => true,
+        connectNode: async () => null, removeNode: async () => false,
+        removeEdge: async () => false,
+        getState: () => ({ nodes: [], edges: [], journal: [] }),
+        getPreview: () => [], getCatalog: () => ({ classnames: [] }), getPorts: () => [],
+      } as any);
+      const { UserStore } = await import("@/services/UserStore");
+      const us = UserStore();
+      vi.spyOn(us as any, "jwtVerify").mockResolvedValue(true);
+      us.$patch({ token: "t", key: "k" } as any);
+
+      const { useAgent } = await import("@/services/agent");
+      const agent = useAgent();
+      vi.stubGlobal("fetch", vi.fn(async () => ({
+        ok: true, status: 200,
+        json: async () => ({
+          status: "ok", model: "m", provider: "p",
+          message: {
+            role: "assistant",
+            content:
+              "Ich lege den Knoten an.\n```json\n" +
+              JSON.stringify({ action: { tool: "addNode", arguments: { type: "loadcsv" } } }) +
+              "\n```",
+            tool_calls: null,
+          },
+        }),
+      })));
+      await agent.sendJsonFallback("lade die daten", "de");
+      const toolMsgs = agent.messages.filter((m) => m.role === "tool");
+      expect(toolMsgs.length).toBeGreaterThanOrEqual(1);
+      expect(String(toolMsgs[0].content)).toContain('"id":"N1"');
+      expect(String(toolMsgs[0].content)).not.toContain("ERROR");
+    }
+  );
+});
+
+describe("build stage injection (approved plan rides the wire)", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+  });
+
+  it("once the chip approves the plan, the build stage instruction rides the system content",
+    async () => {
+      const { useDesignOps } = await import("@/services/designOps");
+      useDesignOps().register({
+        addNode: async () => "N1", configureNode: async () => true,
+        connectNode: async () => null, removeNode: async () => false,
+        removeEdge: async () => false,
+        getState: () => ({ nodes: [], edges: [], journal: [] }),
+        getPreview: () => [], getCatalog: () => ({ classnames: [] }), getPorts: () => [],
+      } as any);
+      const { UserStore } = await import("@/services/UserStore");
+      const us = UserStore();
+      vi.spyOn(us as any, "jwtVerify").mockResolvedValue(true);
+      us.$patch({ token: "t", key: "k" } as any);
+
+      const bodies: Array<any> = [];
+      vi.stubGlobal("fetch", vi.fn(async (_u: any, init: any) => {
+        bodies.push(JSON.parse(String(init?.body ?? "{}")));
+        return {
+          ok: true, status: 200,
+          json: async () => ({
+            status: "ok", model: "m", provider: "p",
+            message: {
+              role: "assistant",
+              content: JSON.stringify({
+                reply: "fertig", plan: [{ n: 1, action: "addNode", detail: "loadcsv" }],
+              }),
+              tool_calls: null,
+            },
+          }),
+        };
+      }));
+
+      const { agentPrompts } = await import("@/services/agentPrompts");
+      const stageText = agentPrompts("de").stages.build;
+
+      const { useAgent } = await import("@/services/agent");
+      const agent = useAgent();
+
+      // WITHOUT approval the build text must NOT ride the wire
+      await agent.send("was gibts", "de");
+      expect(bodies.at(-1).messages[0].content).not.toContain("freigegeben");
+
+      // chip click -> the build turn carries the stage instruction
+      agent.approvePlan();
+      await agent.send("baue", "de");
+      expect(bodies.at(-1).messages[0].content).toContain(stageText.slice(0, 40));
+    }
+  );
+});
+
+describe("approved-build recap cards do not halt the run", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+  });
+
+  it("a re-presented plan card during an approved build continues the build",
+    async () => {
+      const { useDesignOps } = await import("@/services/designOps");
+      useDesignOps().register({
+        addNode: async () => "NX", configureNode: async () => true,
+        connectNode: async () => null, removeNode: async () => false,
+        removeEdge: async () => false,
+        getState: () => ({ nodes: [], edges: [], journal: [] }),
+        getPreview: () => [], getCatalog: () => ({ classnames: [] }), getPorts: () => [],
+      } as any);
+      const { UserStore } = await import("@/services/UserStore");
+      const us = UserStore();
+      vi.spyOn(us as any, "jwtVerify").mockResolvedValue(true);
+      us.$patch({ token: "t", key: "k" } as any);
+
+      const { useAgent } = await import("@/services/agent");
+      const agent = useAgent();
+      agent.approvePlan(); // chip click happened before this run
+
+      // scripted hostile model: recap card FIRST, then the writes, then done
+      let round = 0;
+      const recapCard = vi.fn(async () => ({
+        ok: true, status: 200,
+        json: async () => ({
+          status: "ok", model: "m", provider: "p",
+          message: {
+            role: "assistant",
+            content: JSON.stringify({
+              reply: "Plan freigegeben - Restschritte",
+              plan: [{ n: 2, action: "configureNode", detail: "..." }],
+            }),
+            tool_calls: null,
+          },
+        }),
+      }));
+      const builder = vi.fn(async () => ({
+        ok: true, status: 200,
+        json: async () => ({
+          status: "ok", model: "m", provider: "p",
+          message: {
+            role: "assistant",
+            content: "", tool_calls: [
+              { id: "b1", type: "function", function: { name: "addNode", arguments: '{"type":"loadcsv"}' } },
+            ],
+          },
+        }),
+      }));
+      const finisher = vi.fn(async () => ({
+        ok: true, status: 200,
+        json: async () => ({
+          status: "ok", model: "m", provider: "p",
+          message: { role: "assistant", content: "Fertig gebaut.", tool_calls: null },
+        }),
+      }));
+      vi.stubGlobal("fetch", vi.fn(async (_u: any, init: any) => {
+        round += 1;
+        return round === 1 || round === 2 ? recapCard() : round === 3 ? builder() : finisher();
+      }));
+      await agent.send("baue", "de");
+
+      // the run did NOT stop at the recap: the write executed
+      const joined = JSON.stringify(agent.messages);
+      expect(joined).toContain("Plan freigegeben");
+      expect(joined).toContain('"ok":true');
+      expect(joined).toContain("Fertig gebaut.");
+    }
+  );
 });

@@ -143,6 +143,20 @@ export function validatePort(
   return { ok: true, port: free[0] };
 }
 
+// clip a rendered table to the first data rows (pdf embedding: the canvas
+// shows the visible part of the table view — the print must not reproduce
+// thousands of rows; owner rule 2026-12-13: clip at ~10). Header rows
+// (thead) always stay; returns the count of removed rows. Pure, jsdom-safe.
+export function clipTableRows(html: string, maxRows = 10): { html: string; clipped: number } {
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  const rows = Array.from(doc.querySelectorAll("table tr")).filter(
+    (r) => !r.closest("thead")
+  );
+  if (rows.length <= maxRows) return { html, clipped: 0 };
+  for (const r of rows.slice(maxRows)) r.remove();
+  return { html: doc.body.innerHTML, clipped: rows.length - maxRows };
+}
+
 export const useDesignOps = defineStore("designOps", {
   state: () => ({
     sink: null as DesignOpsSink | null,

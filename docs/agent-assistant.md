@@ -313,3 +313,27 @@ AGENT_API_TEST_FORCE=1 npx vitest run tests/realProvider.test.ts
 # against an llama.cpp server or a hosted endpoint:
 AGENT_API_BASE=http://127.0.0.1:8080 AGENT_TEST_MODEL=granite-4.1-3b-Q8_0   AGENT_API_TEST_FORCE=1 npx vitest run tests/realProvider.test.ts
 ```
+
+### Real-MODEL session harness (staged flow end to end)
+
+`tests/agentModelSession.test.ts` joins the two harness halves: the real
+`useAgent` run loop (greeting, anchors, write gates, salvo/repeat guards,
+trace) against a REAL OpenAI-compatible endpoint, replaying the staged
+conversation — peek (fixture CSV), plan card (envelope-tolerant), typed-"ok"
+inertness, chip-gated multi-round build — and asserting the RESULT design on
+a stateful fake workspace with production option/port semantics. Portal and
+peek traffic is fixture-routed; only the model endpoint is real. It also
+carries a log-only drift probe (direct-build temptation + the datainfo
+recipe trigger). One command per model (key stays in the env — never in the
+repo):
+
+```bash
+AGENT_API_BASE=https://api.deepinfra.com/v1/openai \
+AGENT_TEST_MODEL=Qwen/Qwen4-35B-A3B \
+AGENT_API_KEY=<from the git-ignored config.ini [REMOTE]> \
+npx vitest run tests/agentModelSession.test.ts 2>&1 | tee /tmp/opencode/vitest-last.log
+```
+
+Skips cleanly without `AGENT_API_BASE` (offline suite unaffected). Model
+comparison records live in `docs/agent_model_eval.md` (owner decision
+2026-12-13: Qwen4-35B-A3B is the runtime `[REMOTE]` default).

@@ -78,7 +78,8 @@
       "upload": "Upload",
       "remove": "Delete",
       "rename": "Rename",
-      "edge": "Edge"
+      "edge": "Edge",
+      "peek": "Peek"
     },
     "cfg": {
       "params": "Settings",
@@ -98,6 +99,12 @@
       "source": "Source",
       "processing": "Processing",
       "display": "Display"
+    },
+    "peek": {
+      "head": "Data preview",
+      "noData": "No data present yet — the node or edge has not produced data so far.",
+      "bounded": "First rows of the data this node/edge carries (preview is read-only).",
+      "pdfClip": "Table clipped to the first 10 rows."
     }
   },
   "login": {
