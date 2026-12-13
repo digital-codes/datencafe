@@ -1,0 +1,3 @@
+schema: spec-driven
+created: 2026-12-10
+skip_specs: true  # superseded: capabilities merged into main specs via split-01..08 + split-06

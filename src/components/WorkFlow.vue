@@ -76,11 +76,7 @@ import CfgMixedParms from "@/components/popovers/CfgMixedPopover.vue";
 // story pop
 import StoryPop from "@/components/popovers/StoryPopover.vue";
 
-// sketch pop
-import SketchPop from "@/components/popovers/SketchPop.vue";
 
-// webcam pop
-import CamPop from "@/components/popovers/CamPop.vue";
 
 // --------------------
 import NodeSel from "@/components/popovers/NodeSel.vue";
@@ -220,8 +216,6 @@ const animationStyled = ref(false);
 type PopResult = { role: string; data?: any };
 type PopCtl = { open: boolean; dismiss: (data: unknown, role?: string) => void };
 
-const sketchOpen = ref(false);
-const camOpen = ref(false);
 const storyOpen = ref(false);
 const settingsOpen = ref(false);
 const cfgValueOpen = ref(false);
@@ -626,54 +620,6 @@ const htmlDocs = async () => {
   });
 };
 
-// FIXME ---------------------------------
-// test: sketch popover popover
-const handleSketchDismiss = (payload?: unknown, role?: string) => {
-  if (!sketchOpen.value) {
-    return;
-  }
-  console.log("Dismiss: ", { role: role ?? "button", data: payload });
-  sketchOpen.value = false;
-  popover.value.open = false;
-};
-
-const sketchClosed = () => {
-  if (popover.value.open) {
-    console.log("Dismiss: ", { role: "backdrop", data: undefined });
-    popover.value.open = false;
-  }
-};
-
-const openSketchPop = async () => {
-  console.log("Open Pop");
-  sketchOpen.value = true;
-  popover.value = { open: true, dismiss: handleSketchDismiss };
-};
-// -------------------------------------------------
-// FIXME ---------------------------------
-// test: webcam popover popover
-const handleCamDismiss = (payload?: unknown, role?: string) => {
-  if (!camOpen.value) {
-    return;
-  }
-  console.log("Dismiss: ", { role: role ?? "button", data: payload });
-  camOpen.value = false;
-  popover.value.open = false;
-};
-
-const camClosed = () => {
-  if (popover.value.open) {
-    console.log("Dismiss: ", { role: "backdrop", data: undefined });
-    popover.value.open = false;
-  }
-};
-
-const openCamPop = async () => {
-  console.log("Open Pop");
-  camOpen.value = true;
-  popover.value = { open: true, dismiss: handleCamDismiss };
-};
-// -------------------------------------------------
 
 // story popover
 const handleStoryDismiss = (payload?: unknown, role?: string) => {
@@ -1883,7 +1829,7 @@ designOps.register({
     // the drag-edge/port validation works with); generators have none
     const INPUT_PORTS: Record<string, string[]> = {
       loadcsv: [], loadjson: [], loadgeo: [], loadexcel: [],
-      randomgen: [], realtime: [], webcam: [],
+      randomgen: [], realtime: [],
       datainfo: ["A"], tableplot: ["A"], lineplot: ["A"], barplot: ["A"],
       scatterplot: ["A"], histoplot: ["A"], linregress: ["A"],
       kmeanscluster: ["A"], pointmap: ["A"],
@@ -2580,30 +2526,6 @@ const openSettings = () => {
     <div class="pop-tip">{{ $t("flow.tooltip.new") }}</div>
   </va-dropdown>
 
-  <va-dropdown
-    v-model="sketchOpen"
-    :trigger="'none'"
-    placement="bottom-start"
-    :close-on-content-click="false"
-    anchor-selector=".flow-anchor"
-    @close="sketchClosed"
-  >
-    <div class="pop-panel">
-      <SketchPop signal="popUp" @dismiss="handleSketchDismiss($event)" />
-    </div>
-  </va-dropdown>
-  <va-dropdown
-    v-model="camOpen"
-    :trigger="'none'"
-    placement="bottom-start"
-    :close-on-content-click="false"
-    anchor-selector=".flow-anchor"
-    @close="camClosed"
-  >
-    <div class="pop-panel">
-      <CamPop signal="popUp" @dismiss="handleCamDismiss($event)" />
-    </div>
-  </va-dropdown>
   <va-dropdown
     v-model="cfgValueOpen"
     :trigger="'none'"

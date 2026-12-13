@@ -1,3 +1,10 @@
+> **SUPERSEDED 2026-12-13 (owner decision):** the shipped state supersedes this
+> umbrella plan. All capability requirements it drafted were merged into the
+> main specs by the applied split-01..08 changes and the archived
+> agent-smallmodel-tuning change; the remaining 66 tasks are closed by
+> supersession (ml-lab retired 2026-12-13 — see docs/ml-tensorflow-legacy.md;
+> plotly retired by echarts). Manual archive move, no delta merge.
+
 # Proposal
 
 ## Why

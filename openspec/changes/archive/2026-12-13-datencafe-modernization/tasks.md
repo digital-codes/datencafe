@@ -70,15 +70,8 @@
 - [ ] 7.5 In the proxy: replace removed `FILTER_SANITIZE_STRING`; stop passing tokens via URL in `tileProxy.php`
 - [ ] 7.6 In the repo: add a secret-scan step to CI
 
-## 8. ML lab — drop TensorFlow, keep the demos (ml-lab)
 
-- [ ] 8.1 In `datencafe`: remove `@tensorflow/tfjs` / `@tensorflow/tfjs-node`; confirm no tf import remains in `src/`
-- [ ] 8.2 In `datencafe`: reimplement kNN, linear/logistic regression and k-means over `dflib` (with tests)
-- [ ] 8.3 In `datencafe`: reimplement the shape-classifier demo (`info/ml/tfImage`) in-house over `dflib`/`dfConverters` (data generation, forward pass, weight update, evaluation)
-- [ ] 8.4 In `datencafe`: implement both backends — WebGPU (WGSL) primary, WASM fallback (no plain-JS-only path) — for the 64x64 classifier; verify equivalent results within tolerance (see design D11)
-- [ ] 8.5 In `datencafe`: instrument each training step with timing so the computational cost/time budget is displayed (quick vs normal workload)
-- [ ] 8.6 In `datencafe`: model/data export + reload in the in-house format (no tfjs serialization)
-- [ ] 8.7 In `datencafe/test`: add tests for the algorithms, backend equivalence (within tolerance) and the timed-step reporting
+> RETIRED 2026-12-13 (owner decision, split-06): the ML-lab demo capability (former group 8 / specs/ml-lab) is not pursued — TensorFlow.js and its demo surfaces left the repo; see docs/ml-tensorflow-legacy.md.
 
 ## 9. Design exchange (design-exchange)
 

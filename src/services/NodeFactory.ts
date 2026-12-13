@@ -24,7 +24,6 @@ import { AddCols } from "@/classes/AddCols";
 import { RenameCols } from "@/classes/RenameCols";
 import { GrpItems } from "@/classes/GrpItems";
 import { PointMap } from "@/classes/PointMap";
-import { WebCam } from "@/classes/WebCam";
 import { RealTime } from "@/classes/RealTime";
 
 // instance generator
@@ -32,8 +31,6 @@ export const nodeFactory = async (id: string, type: any) => {
   switch (type.name) {
     case "realtime":
       return await new RealTime(id, type);
-    case "webcam":
-      return await new WebCam(id, type);
     case "randomgen":
       return await new RandomGen(id, type);
     case "datainfo":
