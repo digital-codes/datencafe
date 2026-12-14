@@ -98,7 +98,11 @@ if (!$authHeader) {
     http_response_code(401);
     exit('Unauthorized');
 }
-authCheck(str_replace('Bearer ', '', $authHeader));
+$claims = parseTokenFull(str_replace('Bearer ', '', $authHeader));
+if ($claims['user'] === '') {
+    http_response_code(401);
+    exit('Unauthorized');
+}
 require_once __DIR__ . '/accessLib.php';
 
 $data = json_decode(file_get_contents('php://input'), true);
@@ -142,9 +146,14 @@ function embedQuery(string $url, string $model, string $key, string $query, int 
     throw new RuntimeException('unexpected embedding response');
 }
 
-$timeoutSec = (int) ($EMBED['timeout'] ?? 60);
+$EMBED = embedTier($claims);
+if (!$EMBED || (string) ($EMBED['emburl'] ?? '') === '') {
+    http_response_code(500);
+    exit(json_encode(['status' => 'error', 'error' => 'semantic search not configured for this tier']));
+}
+$timeoutSec = (int) ($EMBED['embtimeout'] ?? 120);
 try {
-    $vec = embedQuery((string) $EMBED['url'], (string) ($EMBED['model'] ?? 'bge-m3'), (string) ($EMBED['key'] ?? ''), $query, $timeoutSec);
+    $vec = embedQuery((string) $EMBED['emburl'], (string) ($EMBED['embmd'] ?? 'BAAI/bge-m3'), (string) ($EMBED['embkey'] ?? ''), $query, $timeoutSec);
 } catch (RuntimeException $e) {
     http_response_code(502);
     exit(json_encode(['status' => 'error', 'error' => $e->getMessage()]));

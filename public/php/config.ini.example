@@ -19,6 +19,16 @@ key =
 ; seconds for the upstream call
 timeout = 300
 
+; #embeddings — semantic dataset-search embedding for THIS tier. The index
+; (tools/agentIndex.py --tier local) must be built with a COMPATIBLE model:
+; BGE-M3 stays BGE-M3 across hosts/vector dims.
+emburl = http://127.0.0.1:11434/v1/embeddings
+embmd = BAAI/bge-m3
+; empty if the endpoint does not need a key
+embkey =
+; optional, seconds for the embedding call (default 120)
+; embtimeout = 120
+
 [REMOTE]
 ; default OpenAI-compatible endpoint for fully authenticated users,
 ; e.g. a hosted Mistral endpoint — or a hosted Nemotron (owner fallback
@@ -30,6 +40,13 @@ url = https://api.mistral.ai/v1/chat/completions
 model = mistral-small-latest
 key = CHANGE-ME
 timeout = 180
+
+; #embeddings — remote-tier embedding endpoint (hosted, same model family
+; as the index build: e.g. deepinfra BAAI/bge-m3)
+emburl = https://api.deepinfra.com/v1/embeddings
+embmd = BAAI/bge-m3
+embkey = CHANGE-ME
+; embtimeout = 120
 
 ; Additional selectable models: <id>.url / <id>.model / <id>.key /
 ; <id>.tier. The client requests them by id; "tier" is 'user' by default
@@ -45,17 +62,6 @@ timeout = 180
 maxMessages = 32
 maxChars = 120000
 maxTools = 16
-
-[EMBED]
-; BGE-M3 embedding endpoint for the semantic dataset search — OpenAI-
-; compatible /v1/embeddings (Ollama serves it; hosted IONOS alike).
-; agentSearch.php/agentIndex.py also accept Ollama's native /api/embed
-; responses, so both urls work.
-url = http://127.0.0.1:11434/v1/embeddings
-model = bge-m3
-key =
-; seconds for the embedding call (model load is paid on the first call)
-timeout = 120
 
 [SEARCH]
 ; semantic dataset-search backend, built by tools/agentIndex.py:

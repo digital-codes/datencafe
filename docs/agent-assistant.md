@@ -84,9 +84,14 @@ since the last chat request; in-web-root log paths are refused.
   wrong tiers are refused server-side (never silently downgraded).
 - `[LIMITS]` — `maxMessages`, `maxChars`, `maxTools` (server-side hard
   caps; the client applies a softer budget from the prompts JSON).
-- `[EMBED]` — `url`, `model`, `key`, `timeout`: BGE-M3 endpoint for
-  semantic search — OpenAI-compatible `/v1/embeddings` (Ollama serves it;
-  hosted IONOS alike), Ollama's native `/api/embed` also accepted.
+- `[LOCAL]`/`[REMOTE]` — beyond the chat fields, each tier carries its
+  **embedding** settings (`emburl`, `embmd`, `embkey`, optional
+  `embtimeout`): semantic search embeds the query with the endpoint of the
+  CALLING tier (role `any`/`dummy` → LOCAL, `user` → REMOTE) — the
+  standalone `[EMBED]` section was dropped. OpenAI-compatible
+  `/v1/embeddings` (hosted deepinfra alike) and Ollama's native `/api/embed`
+  are both accepted. The vector index must be built with a model compatible
+  with the querying tier's embeddings (`tools/agentIndex.py --tier`).
 - `[SEARCH]` — `backend` (`pg` with `dsn`, or `flat` with `flatUrl`).
 
 Auth reuses the datencafe JWT (same accessLib keys/jti mechanics as
@@ -155,8 +160,9 @@ the index is a deployment/test artefact in the filesystem.
 
 ### 1. Generate
 
-`[EMBED]` in `config.ini` must point at a BGE-M3 endpoint (Ollama
-`bge-m3` or hosted IONOS `/v1/embeddings`) — the reader defaults to
+The embedding endpoint for the tier (default `local`, see `--tier`) in
+`config.ini` must point at a BGE-M3-compatible endpoint (Ollama
+`bge-m3` or hosted `/v1/embeddings` like deepinfra) — the reader defaults to
 `../public/php/config.ini`, so the same file your deployment already has
 works for the build:
 
@@ -220,8 +226,8 @@ import os
 cfg = configparser.ConfigParser()
 cfg.read("public/php/config.ini" if os.path.exists("public/php/config.ini")
          else "public/php/config.ini.example")
-req = urllib.request.Request(cfg["EMBED"]["url"], data=json.dumps(
-    {"model": cfg["EMBED"]["model"], "input": ["Luftqualitaet Karlsruhe"]}).encode(),
+req = urllib.request.Request(cfg["LOCAL"]["emburl"], data=json.dumps(
+    {"model": cfg["LOCAL"]["embmd"], "input": ["Luftqualitaet Karlsruhe"]}).encode(),
     headers={"Content-Type": "application/json"})
 vec = json.loads(urllib.request.urlopen(req).read())["embeddings"][0]
 print(json.dumps({"vector": vec, "limit": 3}))

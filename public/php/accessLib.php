@@ -55,7 +55,7 @@ function accessIni(): array
     return @parse_ini_file(__DIR__ . '/access.ini', true, INI_SCANNER_TYPED) ?: [];
 }
 
-// config.ini (AGENT/EMBED/SEARCH/DEBUG settings): basedir copy wins when
+// config.ini (LOCAL/REMOTE tier + SEARCH/DEBUG settings): basedir copy wins when
 // it exists; otherwise the ./-dev copy next to the php dir
 function accessConfigIniFile(): string
 {

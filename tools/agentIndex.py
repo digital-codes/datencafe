@@ -3,8 +3,10 @@
 #
 # Harvests a CKAN catalogue harvest CSV (items1-*.csv shape: one row per
 # distribution: package,group,title,notes,url,file,...), embeds
-# title+notes (+group) with the configured BGE-M3 endpoint from the agent
-# config.ini ([EMBED]), and writes either
+# title+notes (+group) with the embedding endpoint of the configured tier
+# (config.ini [LOCAL]/[REMOTE] emburl/embmd/embkey — the standalone [EMBED]
+# section was dropped; the index MUST be built with a model compatible with
+# the tier that will query it), and writes either
 #   - pgvector upsert SQL (--backend pg --dsn ... --out agent_index.sql), or
 #   - the flat store: vectors.bin (row-major float32) + meta.jsonl
 #
@@ -134,6 +136,8 @@ def main():
     ap.add_argument("--csv", required=True, help="harvest CSV (items1-*.csv shape)")
     ap.add_argument("--portal", required=True, help="portal id stamped into the metadata")
     ap.add_argument("--agent-config", default=os.path.join(os.path.dirname(__file__), "../public/php/config.ini"))
+    ap.add_argument("--tier", choices=["local", "remote"], default="local",
+                    help="whose section (LOCAL/REMOTE) provides the embedding endpoint")
     ap.add_argument("--backend", choices=["flat", "pg"], default="flat")
     ap.add_argument("--out-dir", default="/var/lib/datencafe/agent", help="flat store directory")
     ap.add_argument("--out-sql", default="agent_index.sql", help="pg upsert SQL file")
@@ -142,13 +146,14 @@ def main():
     args = ap.parse_args()
 
     cfg = load_config(args.agent_config)
-    if "EMBED" not in cfg:
-        sys.exit("agent config misses the [EMBED] section")
-    url = cfg["EMBED"].get("url", "")
-    model = cfg["EMBED"].get("model", "bge-m3")
-    key = cfg["EMBED"].get("key", "")
+    section = args.tier.upper()
+    if section not in cfg:
+        sys.exit(f"agent config misses the [{section}] section")
+    url = cfg[section].get("emburl", "")
+    model = cfg[section].get("embmd", "BAAI/bge-m3")
+    key = cfg[section].get("embkey", "")
     if not url:
-        sys.exit("EMBED url not configured (Ollama /api/embed or hosted /v1/embeddings)")
+        sys.exit(f"embedding url not configured for tier {args.tier} ([{section}] emburl)")
 
     texts, metas = [], []
     for m in rows_from_csv(args.csv, args.limit):
