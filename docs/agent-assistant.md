@@ -255,6 +255,11 @@ instead of guessing. The configurability classes the `info` texts encode
 
 Empty `options` in `getState` after connecting data means "not
 configurable"; `configureNode` refuses such attempts naming the fact.
+
+Note (2026-12-14): the node context menu offers **peek for every node** —
+the preview seam reads the published store data (configless publishers like
+gpcopy/gpmerge included); unpublished nodes show the bounded no-data state.
+
 The search stage presents **every** candidate `search_datasets` returned
 as a dataset card (one recommendation marked), never a single pick.
 
