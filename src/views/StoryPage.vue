@@ -146,7 +146,8 @@ const startStory = async (idx: number) => {
 .image img {
   height: 150px;
   width: 100%;
-  object-fit: cover;
+  object-fit: contain; /* letterbox instead of cropping (owner: story
+                          previews must show the whole artwork) */
 }
 
 .card-subtitle {

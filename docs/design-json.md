@@ -164,3 +164,18 @@ is covered by the unit suite:
 - No runtime use of the legacy `readFlow`/`writeFlow` export path remains
   (`src/services/pipelineGraph.ts` keeps the shape mapping helpers and the
   legacy reader as the 0.7 migration source).
+
+## Shipped story assets
+
+The story/design JSONs under `public/assets/stories/` are stored in the
+current 0.8 format (upgraded in batch 2026-12-14 from their legacy 0.3/0.5/0.6
+state with `tool/upgradeStories.py`, which mirrors `migrateV07toV08` offline).
+Option definitions are kept verbatim with one normalization: selectors whose
+legacy `value` was overwritten with the saved scalar get `current` = that
+scalar plus a single-entry list — the config dialogs render from the stored
+records (labels, select lists, min/max stay intact), and value/number inputs
+keep their live setting in `value` (the generator auto-start check reads it).
+`tests/storyAssets.test.ts` validates every file in that tree against
+`validateDesign` AND asserts complete option records (id, label, select
+lists), so "Start story" links in the stories index cannot drift back to
+unimportable documents or unlabeled config dialogs.

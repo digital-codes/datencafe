@@ -1,1541 +1,538 @@
 {
-  "version": "0.6",
+  "version": "0.8",
   "flow": {
-    "elements": {
-      "nodes": [
-        {
-          "data": {
-            "id": "N10",
-            "name": "N10",
-            "ports": {},
-            "instance": {
-              "id": "N10",
-              "name": "N10",
-              "type": "input",
-              "display": 0
-            },
-            "type": {
-              "name": "loadcsv",
-              "shp": "round-octagon",
-              "bd": "#00f",
-              "img": "url('/img/widgets/CSVFile.png')"
-            }
-          },
-          "position": {
-            "x": 140.72994734589437,
-            "y": 480.1977882779317
-          },
-          "group": "nodes",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": false,
-          "classes": ""
-        },
-        {
-          "data": {
-            "id": "N11",
-            "name": "N11",
-            "ports": {},
-            "instance": {
-              "id": "N11",
-              "name": "N11",
-              "type": "input",
-              "display": 0
-            },
-            "type": {
-              "name": "loadcsv",
-              "shp": "round-octagon",
-              "bd": "#00f",
-              "img": "url('/img/widgets/CSVFile.png')"
-            }
-          },
-          "position": {
-            "x": 134.92887496708173,
-            "y": 142.0810831960952
-          },
-          "group": "nodes",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": false,
-          "classes": ""
-        },
-        {
-          "data": {
-            "id": "N12",
-            "name": "N12",
-            "ports": {},
-            "instance": {
-              "id": "N12",
-              "name": "N12",
-              "type": "input",
-              "display": 0
-            },
-            "type": {
-              "name": "loadcsv",
-              "shp": "round-octagon",
-              "bd": "#00f",
-              "img": "url('/img/widgets/CSVFile.png')"
-            }
-          },
-          "position": {
-            "x": 139.15057794891686,
-            "y": 224.54791118773264
-          },
-          "group": "nodes",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": false,
-          "classes": ""
-        },
-        {
-          "data": {
-            "id": "N13",
-            "name": "N13",
-            "ports": {},
-            "instance": {
-              "id": "N13",
-              "name": "N13",
-              "type": "input",
-              "display": 0
-            },
-            "type": {
-              "name": "loadcsv",
-              "shp": "round-octagon",
-              "bd": "#00f",
-              "img": "url('/img/widgets/CSVFile.png')"
-            }
-          },
-          "position": {
-            "x": 138.99390342117428,
-            "y": 314.2524519868827
-          },
-          "group": "nodes",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": false,
-          "classes": ""
-        },
-        {
-          "data": {
-            "id": "N14",
-            "name": "N14",
-            "ports": {},
-            "instance": {
-              "id": "N14",
-              "name": "N14",
-              "type": "input",
-              "display": 0
-            },
-            "type": {
-              "name": "loadcsv",
-              "shp": "round-octagon",
-              "bd": "#00f",
-              "img": "url('/img/widgets/CSVFile.png')"
-            }
-          },
-          "position": {
-            "x": 144.5807438319246,
-            "y": 389.6354719537351
-          },
-          "group": "nodes",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": false,
-          "classes": ""
-        },
-        {
-          "data": {
-            "id": "N15",
-            "name": "N15",
-            "ports": {
-              "A": true,
-              "B": true
-            },
-            "instance": {
-              "id": "N15",
-              "name": "N15",
-              "type": "proc",
-              "display": 0
-            },
-            "type": {
-              "name": "addcols",
-              "shp": "roundrectangle",
-              "bd": "#000",
-              "img": "url('/img/widgets/MergeData.png')"
-            }
-          },
-          "position": {
-            "x": 224.05734709382958,
-            "y": 221.53220312708333
-          },
-          "group": "nodes",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": false,
-          "classes": ""
-        },
-        {
-          "data": {
-            "id": "N17",
-            "name": "N17",
-            "ports": {
-              "A": true,
-              "B": true
-            },
-            "instance": {
-              "id": "N17",
-              "name": "N17",
-              "type": "proc",
-              "display": 0
-            },
-            "type": {
-              "name": "addcols",
-              "shp": "roundrectangle",
-              "bd": "#000",
-              "img": "url('/img/widgets/MergeData.png')"
-            }
-          },
-          "position": {
-            "x": 221.45059318607383,
-            "y": 310.03751799906996
-          },
-          "group": "nodes",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": false,
-          "classes": ""
-        },
-        {
-          "data": {
-            "id": "N18",
-            "name": "N18",
-            "ports": {
-              "A": true,
-              "B": true
-            },
-            "instance": {
-              "id": "N18",
-              "name": "N18",
-              "type": "proc",
-              "display": 0
-            },
-            "type": {
-              "name": "addcols",
-              "shp": "roundrectangle",
-              "bd": "#000",
-              "img": "url('/img/widgets/MergeData.png')"
-            }
-          },
-          "position": {
-            "x": 295.8455891657414,
-            "y": 268.65853184508
-          },
-          "group": "nodes",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": false,
-          "classes": ""
-        },
-        {
-          "data": {
-            "id": "N19",
-            "name": "N19",
-            "ports": {
-              "A": true
-            },
-            "instance": {
-              "id": "N19",
-              "name": "N19",
-              "type": "table",
-              "display": 1
-            },
-            "type": {
-              "name": "tableplot",
-              "shp": "rectangle",
-              "bd": "#0f0",
-              "img": "url('/img/widgets/Table.png')"
-            }
-          },
-          "position": {
-            "x": 427.467945108627,
-            "y": 123.67008688383264
-          },
-          "group": "nodes",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": false,
-          "classes": ""
-        },
-        {
-          "data": {
-            "id": "N20",
-            "name": "N20",
-            "ports": {
-              "A": true,
-              "B": true
-            },
-            "instance": {
-              "id": "N20",
-              "name": "N20",
-              "type": "proc",
-              "display": 0
-            },
-            "type": {
-              "name": "addcols",
-              "shp": "roundrectangle",
-              "bd": "#000",
-              "img": "url('/img/widgets/MergeData.png')"
-            }
-          },
-          "position": {
-            "x": 318.37595702562373,
-            "y": 150.5634587325856
-          },
-          "group": "nodes",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": false,
-          "classes": ""
-        },
-        {
-          "data": {
-            "id": "N21",
-            "name": "N21",
-            "ports": {
-              "A": true
-            },
-            "instance": {
-              "id": "N21",
-              "name": "N21",
-              "type": "chart",
-              "display": 1
-            },
-            "type": {
-              "name": "barplot",
-              "shp": "rectangle",
-              "bd": "#0f0",
-              "img": "url('/img/widgets/BarPlot.png')"
-            }
-          },
-          "position": {
-            "x": 491.5145583782728,
-            "y": 164.86995609313158
-          },
-          "group": "nodes",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": false,
-          "classes": ""
-        },
-        {
-          "data": {
-            "id": "N22",
-            "name": "N22",
-            "ports": {
-              "A": true
-            },
-            "instance": {
-              "id": "N22",
-              "name": "N22",
-              "type": "chart",
-              "display": 1
-            },
-            "type": {
-              "name": "lineplot",
-              "shp": "rectangle",
-              "bd": "#0f0",
-              "img": "url('/img/widgets/LineChart.png')"
-            }
-          },
-          "position": {
-            "x": 519.35221053143,
-            "y": 235.1388710086153
-          },
-          "group": "nodes",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": false,
-          "classes": ""
-        },
-        {
-          "data": {
-            "id": "N23",
-            "name": "N23",
-            "ports": {
-              "A": true
-            },
-            "instance": {
-              "id": "N23",
-              "name": "N23",
-              "type": "table",
-              "display": 1
-            },
-            "type": {
-              "name": "tableplot",
-              "shp": "rectangle",
-              "bd": "#0f0",
-              "img": "url('/img/widgets/Table.png')"
-            }
-          },
-          "position": {
-            "x": 293.17193471896815,
-            "y": 546.7662989916533
-          },
-          "group": "nodes",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": false,
-          "classes": ""
-        },
-        {
-          "data": {
-            "id": "N24",
-            "name": "N24",
-            "ports": {
-              "A": true,
-              "B": true
-            },
-            "instance": {
-              "id": "N24",
-              "name": "N24",
-              "type": "proc",
-              "display": 0
-            },
-            "type": {
-              "name": "joindata",
-              "shp": "roundrectangle",
-              "bd": "#000",
-              "img": "url('/img/widgets/Join.png')"
-            }
-          },
-          "position": {
-            "x": 357.1936304828347,
-            "y": 326.96946745775364
-          },
-          "group": "nodes",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": false,
-          "classes": ""
-        },
-        {
-          "data": {
-            "id": "N37",
-            "name": "N37",
-            "ports": {
-              "A": true
-            },
-            "instance": {
-              "id": "N37",
-              "name": "N37",
-              "type": "table",
-              "display": 1
-            },
-            "type": {
-              "name": "tableplot",
-              "shp": "rectangle",
-              "bd": "#0f0",
-              "img": "url('/img/widgets/Table.png')"
-            }
-          },
-          "position": {
-            "x": 529.0431156767187,
-            "y": 545.0854155046184
-          },
-          "group": "nodes",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": false,
-          "classes": ""
-        },
-        {
-          "data": {
-            "id": "N26",
-            "name": "N26",
-            "ports": {
-              "A": true
-            },
-            "instance": {
-              "id": "N26",
-              "name": "N26",
-              "type": "proc",
-              "display": 0
-            },
-            "type": {
-              "name": "renamecols",
-              "shp": "roundrectangle",
-              "bd": "#000",
-              "img": "url('/img/widgets/CreateClass.png')"
-            }
-          },
-          "position": {
-            "x": 441.32912312718094,
-            "y": 326.0584103271146
-          },
-          "group": "nodes",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": false,
-          "classes": ""
-        },
-        {
-          "data": {
-            "id": "N27",
-            "name": "N27",
-            "ports": {
-              "A": true
-            },
-            "instance": {
-              "id": "N27",
-              "name": "N27",
-              "type": "proc",
-              "display": 0
-            },
-            "type": {
-              "name": "renamecols",
-              "shp": "roundrectangle",
-              "bd": "#000",
-              "img": "url('/img/widgets/CreateClass.png')"
-            }
-          },
-          "position": {
-            "x": 390.56675495709806,
-            "y": 445.50834989726513
-          },
-          "group": "nodes",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": false,
-          "classes": ""
-        },
-        {
-          "data": {
-            "id": "N28",
-            "name": "N28",
-            "ports": {
-              "A": true,
-              "B": true
-            },
-            "instance": {
-              "id": "N28",
-              "name": "N28",
-              "type": "proc",
-              "display": 0
-            },
-            "type": {
-              "name": "addcols",
-              "shp": "roundrectangle",
-              "bd": "#000",
-              "img": "url('/img/widgets/MergeData.png')"
-            }
-          },
-          "position": {
-            "x": 536.427602409806,
-            "y": 369.3734009907345
-          },
-          "group": "nodes",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": false,
-          "classes": ""
-        },
-        {
-          "data": {
-            "id": "N36",
-            "name": "N36",
-            "ports": {
-              "A": true,
-              "B": true
-            },
-            "instance": {
-              "id": "N36",
-              "name": "N36",
-              "type": "proc",
-              "display": 0
-            },
-            "type": {
-              "name": "addcols",
-              "shp": "roundrectangle",
-              "bd": "#000",
-              "img": "url('/img/widgets/MergeData.png')"
-            }
-          },
-          "position": {
-            "x": 532.9765548949576,
-            "y": 456.4327741534502
-          },
-          "group": "nodes",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": false,
-          "classes": ""
-        },
-        {
-          "data": {
-            "id": "N38",
-            "name": "N38",
-            "ports": {
-              "A": true
-            },
-            "instance": {
-              "id": "N38",
-              "name": "N38",
-              "type": "proc",
-              "display": 0
-            },
-            "type": {
-              "name": "grpitems",
-              "shp": "roundrectangle",
-              "bd": "#000",
-              "img": "url('/img/widgets/GroupBy.png')"
-            }
-          },
-          "position": {
-            "x": 625.4982267497022,
-            "y": 431.0583695661458
-          },
-          "group": "nodes",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": false,
-          "classes": ""
-        },
-        {
-          "data": {
-            "id": "N39",
-            "name": "N39",
-            "ports": {
-              "A": true,
-              "B": true
-            },
-            "instance": {
-              "id": "N39",
-              "name": "N39",
-              "type": "proc",
-              "display": 0
-            },
-            "type": {
-              "name": "selrows",
-              "shp": "roundrectangle",
-              "bd": "#000",
-              "img": "url('/img/widgets/SelectRows.png')"
-            }
-          },
-          "position": {
-            "x": 623.1544884147141,
-            "y": 515.1558608796541
-          },
-          "group": "nodes",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": false,
-          "classes": ""
-        },
-        {
-          "data": {
-            "id": "N40",
-            "name": "N40",
-            "ports": {
-              "A": true
-            },
-            "instance": {
-              "id": "N40",
-              "name": "N40",
-              "type": "table",
-              "display": 1
-            },
-            "type": {
-              "name": "tableplot",
-              "shp": "rectangle",
-              "bd": "#0f0",
-              "img": "url('/img/widgets/Table.png')"
-            }
-          },
-          "position": {
-            "x": 613.2747802554873,
-            "y": 600.6514174258622
-          },
-          "group": "nodes",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": false,
-          "classes": ""
-        },
-        {
-          "data": {
-            "id": "N41",
-            "name": "N41",
-            "ports": {
-              "A": true
-            },
-            "instance": {
-              "id": "N41",
-              "name": "N41",
-              "type": "chart",
-              "display": 1
-            },
-            "type": {
-              "name": "lineplot",
-              "shp": "rectangle",
-              "bd": "#0f0",
-              "img": "url('/img/widgets/LineChart.png')"
-            }
-          },
-          "position": {
-            "x": 721.6625333900171,
-            "y": 603.3582397917236
-          },
-          "group": "nodes",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": false,
-          "classes": ""
-        },
-        {
-          "data": {
-            "id": "N42",
-            "name": "N42",
-            "ports": {
-              "A": true
-            },
-            "instance": {
-              "id": "N42",
-              "name": "N42",
-              "type": "proc",
-              "display": 0
-            },
-            "type": {
-              "name": "renamecols",
-              "shp": "roundrectangle",
-              "bd": "#000",
-              "img": "url('/img/widgets/CreateClass.png')"
-            }
-          },
-          "position": {
-            "x": 724.1121890800204,
-            "y": 507.42057769539895
-          },
-          "group": "nodes",
-          "removed": false,
-          "selected": true,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": false,
-          "classes": ""
-        },
-        {
-          "data": {
-            "id": "N45",
-            "name": "N45",
-            "ports": {
-              "A": true
-            },
-            "instance": {
-              "id": "N45",
-              "name": "N45",
-              "type": "chart",
-              "display": 1
-            },
-            "type": {
-              "name": "barplot",
-              "shp": "rectangle",
-              "bd": "#0f0",
-              "img": "url('/img/widgets/BarPlot.png')"
-            }
-          },
-          "position": {
-            "x": 800.7050381206835,
-            "y": 599.2199145101443
-          },
-          "group": "nodes",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": false,
-          "classes": ""
-        }
-      ],
-      "edges": [
-        {
-          "data": {
-            "source": "N24",
-            "target": "N36",
-            "id": "2ca75cae-d0be-480f-90b4-793d67d0053b",
-            "type": "e1-A",
-            "port": "A"
-          },
-          "position": {
-            "x": 0,
-            "y": 0
-          },
-          "group": "edges",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": true,
-          "classes": ""
-        },
-        {
-          "data": {
-            "source": "N28",
-            "target": "N36",
-            "id": "27049f9d-0e61-4f0a-b84f-15627babb6f2",
-            "type": "e1-B",
-            "port": "B"
-          },
-          "position": {
-            "x": 0,
-            "y": 0
-          },
-          "group": "edges",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": true,
-          "classes": ""
-        },
-        {
-          "data": {
-            "source": "N24",
-            "target": "N27",
-            "id": "afb10653-f042-448b-ac7e-1b77aaf9fd4c",
-            "type": "e1-A",
-            "port": "A"
-          },
-          "position": {
-            "x": 0,
-            "y": 0
-          },
-          "group": "edges",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": true,
-          "classes": ""
-        },
-        {
-          "data": {
-            "source": "N27",
-            "target": "N28",
-            "id": "928606d1-82d0-4a1a-af19-720e01575bdb",
-            "type": "e1-B",
-            "port": "B"
-          },
-          "position": {
-            "x": 0,
-            "y": 0
-          },
-          "group": "edges",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": true,
-          "classes": ""
-        },
-        {
-          "data": {
-            "source": "N24",
-            "target": "N26",
-            "id": "e6c9d84a-4109-4821-bb64-6aac30c096d7",
-            "type": "e1-A",
-            "port": "A"
-          },
-          "position": {
-            "x": 0,
-            "y": 0
-          },
-          "group": "edges",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": true,
-          "classes": ""
-        },
-        {
-          "data": {
-            "source": "N26",
-            "target": "N28",
-            "id": "9e73a35c-dfca-4352-9508-1ec06f96f79e",
-            "type": "e1-A",
-            "port": "A"
-          },
-          "position": {
-            "x": 0,
-            "y": 0
-          },
-          "group": "edges",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": true,
-          "classes": ""
-        },
-        {
-          "data": {
-            "source": "N11",
-            "target": "N15",
-            "id": "d1ee9957-90a1-44d9-be48-cfb500cd97b4",
-            "type": "e1-A",
-            "port": "A"
-          },
-          "position": {
-            "x": 0,
-            "y": 0
-          },
-          "group": "edges",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": true,
-          "classes": ""
-        },
-        {
-          "data": {
-            "source": "N12",
-            "target": "N15",
-            "id": "9dc70d69-0243-4a34-a0d4-669fd24bd6de",
-            "type": "e1-B",
-            "port": "B"
-          },
-          "position": {
-            "x": 0,
-            "y": 0
-          },
-          "group": "edges",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": true,
-          "classes": ""
-        },
-        {
-          "data": {
-            "source": "N14",
-            "target": "N17",
-            "id": "4b3395ff-c41d-46cd-873c-6f11c68d3001",
-            "type": "e1-B",
-            "port": "B"
-          },
-          "position": {
-            "x": 0,
-            "y": 0
-          },
-          "group": "edges",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": true,
-          "classes": ""
-        },
-        {
-          "data": {
-            "source": "N13",
-            "target": "N17",
-            "id": "004e3f6d-90f0-4c05-a223-e0f9c9ae7af2",
-            "type": "e1-A",
-            "port": "A"
-          },
-          "position": {
-            "x": 0,
-            "y": 0
-          },
-          "group": "edges",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": true,
-          "classes": ""
-        },
-        {
-          "data": {
-            "source": "N15",
-            "target": "N18",
-            "id": "0788d103-16c7-4428-ac97-83bec72a018b",
-            "type": "e1-A",
-            "port": "A"
-          },
-          "position": {
-            "x": 0,
-            "y": 0
-          },
-          "group": "edges",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": true,
-          "classes": ""
-        },
-        {
-          "data": {
-            "source": "N17",
-            "target": "N18",
-            "id": "a4e58cae-68fe-419f-8828-bbac86032a39",
-            "type": "e1-B",
-            "port": "B"
-          },
-          "position": {
-            "x": 0,
-            "y": 0
-          },
-          "group": "edges",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": true,
-          "classes": ""
-        },
-        {
-          "data": {
-            "source": "N18",
-            "target": "N20",
-            "id": "91f4a15a-118c-41ed-b55f-9329d2a82ade",
-            "type": "e1-B",
-            "port": "B"
-          },
-          "position": {
-            "x": 0,
-            "y": 0
-          },
-          "group": "edges",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": true,
-          "classes": ""
-        },
-        {
-          "data": {
-            "source": "N11",
-            "target": "N20",
-            "id": "91fd778b-5e8e-455a-a68a-787027ef799e",
-            "type": "e1-A",
-            "port": "A"
-          },
-          "position": {
-            "x": 0,
-            "y": 0
-          },
-          "group": "edges",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": true,
-          "classes": ""
-        },
-        {
-          "data": {
-            "source": "N20",
-            "target": "N19",
-            "id": "9d79e84d-cb83-454a-85c6-635cd2a5518a",
-            "type": "e1-A",
-            "port": "A"
-          },
-          "position": {
-            "x": 0,
-            "y": 0
-          },
-          "group": "edges",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": true,
-          "classes": ""
-        },
-        {
-          "data": {
-            "source": "N20",
-            "target": "N21",
-            "id": "c2b9561c-7378-4304-b9a8-1be3375f37f7",
-            "type": "e1-A",
-            "port": "A"
-          },
-          "position": {
-            "x": 0,
-            "y": 0
-          },
-          "group": "edges",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": true,
-          "classes": ""
-        },
-        {
-          "data": {
-            "source": "N20",
-            "target": "N22",
-            "id": "a3709aa2-35ce-460b-8080-d552d63c3741",
-            "type": "e1-A",
-            "port": "A"
-          },
-          "position": {
-            "x": 0,
-            "y": 0
-          },
-          "group": "edges",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": true,
-          "classes": ""
-        },
-        {
-          "data": {
-            "source": "N10",
-            "target": "N23",
-            "id": "833ab55d-fb2e-461d-8116-23e0d4dc9f80",
-            "type": "e1-A",
-            "port": "A"
-          },
-          "position": {
-            "x": 0,
-            "y": 0
-          },
-          "group": "edges",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": true,
-          "classes": ""
-        },
-        {
-          "data": {
-            "source": "N20",
-            "target": "N24",
-            "id": "53a7a0b3-7004-4a22-8951-9de103c82860",
-            "type": "e1-A",
-            "port": "A"
-          },
-          "position": {
-            "x": 0,
-            "y": 0
-          },
-          "group": "edges",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": true,
-          "classes": ""
-        },
-        {
-          "data": {
-            "source": "N10",
-            "target": "N24",
-            "id": "77c50cf4-abcc-4bd1-acfe-1402b181c019",
-            "type": "e1-B",
-            "port": "B"
-          },
-          "position": {
-            "x": 0,
-            "y": 0
-          },
-          "group": "edges",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": true,
-          "classes": ""
-        },
-        {
-          "data": {
-            "source": "N36",
-            "target": "N37",
-            "id": "52e86885-c461-4844-8986-4e30560cc47b",
-            "type": "e1-A",
-            "port": "A"
-          },
-          "position": {
-            "x": 0,
-            "y": 0
-          },
-          "group": "edges",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": true,
-          "classes": ""
-        },
-        {
-          "data": {
-            "source": "N36",
-            "target": "N38",
-            "id": "6393a8e5-ed61-4513-8049-e2fd8ff5846a",
-            "type": "e1-A",
-            "port": "A"
-          },
-          "position": {
-            "x": 0,
-            "y": 0
-          },
-          "group": "edges",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": true,
-          "classes": ""
-        },
-        {
-          "data": {
-            "source": "N36",
-            "target": "N39",
-            "id": "e9f38b54-c1c8-4143-8a2c-c5d57c262ed0",
-            "type": "e1-A",
-            "port": "A"
-          },
-          "position": {
-            "x": 0,
-            "y": 0
-          },
-          "group": "edges",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": true,
-          "classes": ""
-        },
-        {
-          "data": {
-            "source": "N38",
-            "target": "N39",
-            "id": "900aec1f-0b2f-491d-807d-24720db1ec68",
-            "type": "e1-B",
-            "port": "B"
-          },
-          "position": {
-            "x": 0,
-            "y": 0
-          },
-          "group": "edges",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": true,
-          "classes": ""
-        },
-        {
-          "data": {
-            "source": "N39",
-            "target": "N40",
-            "id": "a267786e-6c39-4fd1-abd1-5c64e785aa2d",
-            "type": "e1-A",
-            "port": "A"
-          },
-          "position": {
-            "x": 0,
-            "y": 0
-          },
-          "group": "edges",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": true,
-          "classes": ""
-        },
-        {
-          "data": {
-            "source": "N42",
-            "target": "N41",
-            "id": "7320f53b-7474-4482-a901-44b0ca9d4164",
-            "type": "e1-A",
-            "port": "A"
-          },
-          "position": {
-            "x": 0,
-            "y": 0
-          },
-          "group": "edges",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": true,
-          "classes": ""
-        },
-        {
-          "data": {
-            "source": "N39",
-            "target": "N42",
-            "id": "9c2d0469-8f8e-4fea-887e-1d70dad336c0",
-            "type": "e1-A",
-            "port": "A"
-          },
-          "position": {
-            "x": 0,
-            "y": 0
-          },
-          "group": "edges",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": true,
-          "classes": ""
-        },
-        {
-          "data": {
-            "source": "N42",
-            "target": "N45",
-            "id": "c52dea12-2436-41ef-9662-99edf7539d93",
-            "type": "e1-A",
-            "port": "A"
-          },
-          "position": {
-            "x": 0,
-            "y": 0
-          },
-          "group": "edges",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": true,
-          "classes": ""
-        }
-      ]
-    },
-    "style": [
+    "nodes": [
       {
-        "selector": "node[name]",
-        "style": {
-          "label": "data(name)",
-          "text-valign": "bottom",
-          "text-halign": "center",
-          "background-fit": "contain",
-          "background-color": "rgb(255,255,255)",
-          "shape": "rectangle",
-          "width": "30px",
-          "height": "30px",
-          "border-width": "2px"
-        }
+        "id": "N10",
+        "position": {
+          "x": 140.7,
+          "y": 480.2
+        },
+        "visuals": {
+          "shape": "octagon",
+          "border": "#00f",
+          "icon": "/img/widgets/CSVFile.png"
+        },
+        "classname": "loadcsv"
       },
       {
-        "selector": "node[type.shp]",
-        "style": {
-          "shape": "data(type.shp)"
-        }
+        "id": "N11",
+        "position": {
+          "x": 134.9,
+          "y": 142.1
+        },
+        "visuals": {
+          "shape": "octagon",
+          "border": "#00f",
+          "icon": "/img/widgets/CSVFile.png"
+        },
+        "classname": "loadcsv"
       },
       {
-        "selector": "node[type.bd]",
-        "style": {
-          "border-color": "data(type.bd)"
-        }
+        "id": "N12",
+        "position": {
+          "x": 139.2,
+          "y": 224.5
+        },
+        "visuals": {
+          "shape": "octagon",
+          "border": "#00f",
+          "icon": "/img/widgets/CSVFile.png"
+        },
+        "classname": "loadcsv"
       },
       {
-        "selector": "node[type.img]",
-        "style": {
-          "background-image": "data(type.img)"
-        }
+        "id": "N13",
+        "position": {
+          "x": 139.0,
+          "y": 314.3
+        },
+        "visuals": {
+          "shape": "octagon",
+          "border": "#00f",
+          "icon": "/img/widgets/CSVFile.png"
+        },
+        "classname": "loadcsv"
       },
       {
-        "selector": "edge",
-        "style": {
-          "width": "3px",
-          "line-color": "rgb(204,204,204)",
-          "target-arrow-color": "rgb(204,204,204)",
-          "target-arrow-shape": "triangle",
-          "curve-style": "bezier"
-        }
+        "id": "N14",
+        "position": {
+          "x": 144.6,
+          "y": 389.6
+        },
+        "visuals": {
+          "shape": "octagon",
+          "border": "#00f",
+          "icon": "/img/widgets/CSVFile.png"
+        },
+        "classname": "loadcsv"
       },
       {
-        "selector": "edge[type]",
-        "style": {
-          "label": "data(type)",
-          "font-size": "10px",
-          "text-rotation": "autorotate",
-          "text-margin-x": "0px",
-          "text-margin-y": "0px"
-        }
+        "id": "N15",
+        "position": {
+          "x": 224.1,
+          "y": 221.5
+        },
+        "visuals": {
+          "shape": "roundrect",
+          "border": "#000",
+          "icon": "/img/widgets/MergeData.png"
+        },
+        "classname": "addcols"
       },
       {
-        "selector": "edge[dark]",
-        "style": {
-          "color": "rgb(255,136,136)",
-          "background-color": "rgb(0,0,0)"
-        }
+        "id": "N17",
+        "position": {
+          "x": 221.5,
+          "y": 310.0
+        },
+        "visuals": {
+          "shape": "roundrect",
+          "border": "#000",
+          "icon": "/img/widgets/MergeData.png"
+        },
+        "classname": "addcols"
       },
       {
-        "selector": ".eh-preview",
-        "style": {
-          "opacity": "1",
-          "background-color": "rgb(255,0,0)",
-          "line-color": "rgb(255,0,0)",
-          "target-arrow-color": "rgb(0,0,255)",
-          "source-arrow-color": "rgb(255,0,0)"
-        }
+        "id": "N18",
+        "position": {
+          "x": 295.8,
+          "y": 268.7
+        },
+        "visuals": {
+          "shape": "roundrect",
+          "border": "#000",
+          "icon": "/img/widgets/MergeData.png"
+        },
+        "classname": "addcols"
       },
       {
-        "selector": ".eh-ghost-edge",
-        "style": {
-          "opacity": "0",
-          "background-color": "rgb(0,128,0)",
-          "line-color": "rgb(0,128,0)",
-          "target-arrow-color": "rgb(0,0,255)",
-          "source-arrow-color": "rgb(255,0,0)"
-        }
+        "id": "N19",
+        "position": {
+          "x": 427.5,
+          "y": 123.7
+        },
+        "visuals": {
+          "shape": "rect",
+          "border": "#0f0",
+          "icon": "/img/widgets/Table.png"
+        },
+        "classname": "tableplot"
       },
       {
-        "selector": ".eh-source",
-        "style": {
-          "border-width": "2px",
-          "border-color": "rgb(255,0,0)"
-        }
+        "id": "N20",
+        "position": {
+          "x": 318.4,
+          "y": 150.6
+        },
+        "visuals": {
+          "shape": "roundrect",
+          "border": "#000",
+          "icon": "/img/widgets/MergeData.png"
+        },
+        "classname": "addcols"
       },
       {
-        "selector": ".eh-target",
-        "style": {
-          "border-width": "2px",
-          "border-color": "rgb(0,0,255)"
-        }
+        "id": "N21",
+        "position": {
+          "x": 491.5,
+          "y": 164.9
+        },
+        "visuals": {
+          "shape": "rect",
+          "border": "#0f0",
+          "icon": "/img/widgets/BarPlot.png"
+        },
+        "classname": "barplot"
+      },
+      {
+        "id": "N22",
+        "position": {
+          "x": 519.4,
+          "y": 235.1
+        },
+        "visuals": {
+          "shape": "rect",
+          "border": "#0f0",
+          "icon": "/img/widgets/LineChart.png"
+        },
+        "classname": "lineplot"
+      },
+      {
+        "id": "N23",
+        "position": {
+          "x": 293.2,
+          "y": 546.8
+        },
+        "visuals": {
+          "shape": "rect",
+          "border": "#0f0",
+          "icon": "/img/widgets/Table.png"
+        },
+        "classname": "tableplot"
+      },
+      {
+        "id": "N24",
+        "position": {
+          "x": 357.2,
+          "y": 327.0
+        },
+        "visuals": {
+          "shape": "roundrect",
+          "border": "#000",
+          "icon": "/img/widgets/Join.png"
+        },
+        "classname": "joindata"
+      },
+      {
+        "id": "N37",
+        "position": {
+          "x": 529.0,
+          "y": 545.1
+        },
+        "visuals": {
+          "shape": "rect",
+          "border": "#0f0",
+          "icon": "/img/widgets/Table.png"
+        },
+        "classname": "tableplot"
+      },
+      {
+        "id": "N26",
+        "position": {
+          "x": 441.3,
+          "y": 326.1
+        },
+        "visuals": {
+          "shape": "roundrect",
+          "border": "#000",
+          "icon": "/img/widgets/CreateClass.png"
+        },
+        "classname": "renamecols"
+      },
+      {
+        "id": "N27",
+        "position": {
+          "x": 390.6,
+          "y": 445.5
+        },
+        "visuals": {
+          "shape": "roundrect",
+          "border": "#000",
+          "icon": "/img/widgets/CreateClass.png"
+        },
+        "classname": "renamecols"
+      },
+      {
+        "id": "N28",
+        "position": {
+          "x": 536.4,
+          "y": 369.4
+        },
+        "visuals": {
+          "shape": "roundrect",
+          "border": "#000",
+          "icon": "/img/widgets/MergeData.png"
+        },
+        "classname": "addcols"
+      },
+      {
+        "id": "N36",
+        "position": {
+          "x": 533.0,
+          "y": 456.4
+        },
+        "visuals": {
+          "shape": "roundrect",
+          "border": "#000",
+          "icon": "/img/widgets/MergeData.png"
+        },
+        "classname": "addcols"
+      },
+      {
+        "id": "N38",
+        "position": {
+          "x": 625.5,
+          "y": 431.1
+        },
+        "visuals": {
+          "shape": "roundrect",
+          "border": "#000",
+          "icon": "/img/widgets/GroupBy.png"
+        },
+        "classname": "grpitems"
+      },
+      {
+        "id": "N39",
+        "position": {
+          "x": 623.2,
+          "y": 515.2
+        },
+        "visuals": {
+          "shape": "roundrect",
+          "border": "#000",
+          "icon": "/img/widgets/SelectRows.png"
+        },
+        "classname": "selrows"
+      },
+      {
+        "id": "N40",
+        "position": {
+          "x": 613.3,
+          "y": 600.7
+        },
+        "visuals": {
+          "shape": "rect",
+          "border": "#0f0",
+          "icon": "/img/widgets/Table.png"
+        },
+        "classname": "tableplot"
+      },
+      {
+        "id": "N41",
+        "position": {
+          "x": 721.7,
+          "y": 603.4
+        },
+        "visuals": {
+          "shape": "rect",
+          "border": "#0f0",
+          "icon": "/img/widgets/LineChart.png"
+        },
+        "classname": "lineplot"
+      },
+      {
+        "id": "N42",
+        "position": {
+          "x": 724.1,
+          "y": 507.4
+        },
+        "visuals": {
+          "shape": "roundrect",
+          "border": "#000",
+          "icon": "/img/widgets/CreateClass.png"
+        },
+        "classname": "renamecols"
+      },
+      {
+        "id": "N45",
+        "position": {
+          "x": 800.7,
+          "y": 599.2
+        },
+        "visuals": {
+          "shape": "rect",
+          "border": "#0f0",
+          "icon": "/img/widgets/BarPlot.png"
+        },
+        "classname": "barplot"
       }
     ],
-    "data": {},
-    "zoomingEnabled": true,
-    "userZoomingEnabled": true,
-    "zoom": 1.1912630321372426,
-    "minZoom": 0.5,
-    "maxZoom": 10,
-    "panningEnabled": true,
-    "userPanningEnabled": true,
-    "pan": {
-      "x": -139.29304613768227,
-      "y": -71.16672021576096
-    },
-    "boxSelectionEnabled": true,
-    "renderer": {
-      "name": "canvas"
-    },
-    "wheelSensitivity": 0.2
+    "edges": [
+      {
+        "id": "2ca75cae-d0be-480f-90b4-793d67d0053b",
+        "from": "N24",
+        "to": "N36",
+        "toPort": "A",
+        "label": "e1-A"
+      },
+      {
+        "id": "27049f9d-0e61-4f0a-b84f-15627babb6f2",
+        "from": "N28",
+        "to": "N36",
+        "toPort": "B",
+        "label": "e1-B"
+      },
+      {
+        "id": "afb10653-f042-448b-ac7e-1b77aaf9fd4c",
+        "from": "N24",
+        "to": "N27",
+        "toPort": "A",
+        "label": "e1-A"
+      },
+      {
+        "id": "928606d1-82d0-4a1a-af19-720e01575bdb",
+        "from": "N27",
+        "to": "N28",
+        "toPort": "B",
+        "label": "e1-B"
+      },
+      {
+        "id": "e6c9d84a-4109-4821-bb64-6aac30c096d7",
+        "from": "N24",
+        "to": "N26",
+        "toPort": "A",
+        "label": "e1-A"
+      },
+      {
+        "id": "9e73a35c-dfca-4352-9508-1ec06f96f79e",
+        "from": "N26",
+        "to": "N28",
+        "toPort": "A",
+        "label": "e1-A"
+      },
+      {
+        "id": "d1ee9957-90a1-44d9-be48-cfb500cd97b4",
+        "from": "N11",
+        "to": "N15",
+        "toPort": "A",
+        "label": "e1-A"
+      },
+      {
+        "id": "9dc70d69-0243-4a34-a0d4-669fd24bd6de",
+        "from": "N12",
+        "to": "N15",
+        "toPort": "B",
+        "label": "e1-B"
+      },
+      {
+        "id": "4b3395ff-c41d-46cd-873c-6f11c68d3001",
+        "from": "N14",
+        "to": "N17",
+        "toPort": "B",
+        "label": "e1-B"
+      },
+      {
+        "id": "004e3f6d-90f0-4c05-a223-e0f9c9ae7af2",
+        "from": "N13",
+        "to": "N17",
+        "toPort": "A",
+        "label": "e1-A"
+      },
+      {
+        "id": "0788d103-16c7-4428-ac97-83bec72a018b",
+        "from": "N15",
+        "to": "N18",
+        "toPort": "A",
+        "label": "e1-A"
+      },
+      {
+        "id": "a4e58cae-68fe-419f-8828-bbac86032a39",
+        "from": "N17",
+        "to": "N18",
+        "toPort": "B",
+        "label": "e1-B"
+      },
+      {
+        "id": "91f4a15a-118c-41ed-b55f-9329d2a82ade",
+        "from": "N18",
+        "to": "N20",
+        "toPort": "B",
+        "label": "e1-B"
+      },
+      {
+        "id": "91fd778b-5e8e-455a-a68a-787027ef799e",
+        "from": "N11",
+        "to": "N20",
+        "toPort": "A",
+        "label": "e1-A"
+      },
+      {
+        "id": "9d79e84d-cb83-454a-85c6-635cd2a5518a",
+        "from": "N20",
+        "to": "N19",
+        "toPort": "A",
+        "label": "e1-A"
+      },
+      {
+        "id": "c2b9561c-7378-4304-b9a8-1be3375f37f7",
+        "from": "N20",
+        "to": "N21",
+        "toPort": "A",
+        "label": "e1-A"
+      },
+      {
+        "id": "a3709aa2-35ce-460b-8080-d552d63c3741",
+        "from": "N20",
+        "to": "N22",
+        "toPort": "A",
+        "label": "e1-A"
+      },
+      {
+        "id": "833ab55d-fb2e-461d-8116-23e0d4dc9f80",
+        "from": "N10",
+        "to": "N23",
+        "toPort": "A",
+        "label": "e1-A"
+      },
+      {
+        "id": "53a7a0b3-7004-4a22-8951-9de103c82860",
+        "from": "N20",
+        "to": "N24",
+        "toPort": "A",
+        "label": "e1-A"
+      },
+      {
+        "id": "77c50cf4-abcc-4bd1-acfe-1402b181c019",
+        "from": "N10",
+        "to": "N24",
+        "toPort": "B",
+        "label": "e1-B"
+      },
+      {
+        "id": "52e86885-c461-4844-8986-4e30560cc47b",
+        "from": "N36",
+        "to": "N37",
+        "toPort": "A",
+        "label": "e1-A"
+      },
+      {
+        "id": "6393a8e5-ed61-4513-8049-e2fd8ff5846a",
+        "from": "N36",
+        "to": "N38",
+        "toPort": "A",
+        "label": "e1-A"
+      },
+      {
+        "id": "e9f38b54-c1c8-4143-8a2c-c5d57c262ed0",
+        "from": "N36",
+        "to": "N39",
+        "toPort": "A",
+        "label": "e1-A"
+      },
+      {
+        "id": "900aec1f-0b2f-491d-807d-24720db1ec68",
+        "from": "N38",
+        "to": "N39",
+        "toPort": "B",
+        "label": "e1-B"
+      },
+      {
+        "id": "a267786e-6c39-4fd1-abd1-5c64e785aa2d",
+        "from": "N39",
+        "to": "N40",
+        "toPort": "A",
+        "label": "e1-A"
+      },
+      {
+        "id": "7320f53b-7474-4482-a901-44b0ca9d4164",
+        "from": "N42",
+        "to": "N41",
+        "toPort": "A",
+        "label": "e1-A"
+      },
+      {
+        "id": "9c2d0469-8f8e-4fea-887e-1d70dad336c0",
+        "from": "N39",
+        "to": "N42",
+        "toPort": "A",
+        "label": "e1-A"
+      },
+      {
+        "id": "c52dea12-2436-41ef-9662-99edf7539d93",
+        "from": "N42",
+        "to": "N45",
+        "toPort": "A",
+        "label": "e1-A"
+      }
+    ]
   },
   "nodes": [
     {
       "id": "N10",
       "name": "N10",
       "classname": "loadcsv",
+      "sigs": [],
       "config": {
         "pop": "value",
         "options": [
@@ -1559,12 +556,13 @@
           }
         ]
       },
-      "sigs": []
+      "specs": []
     },
     {
       "id": "N11",
       "name": "N11",
       "classname": "loadcsv",
+      "sigs": [],
       "config": {
         "pop": "value",
         "options": [
@@ -1588,12 +586,13 @@
           }
         ]
       },
-      "sigs": []
+      "specs": []
     },
     {
       "id": "N12",
       "name": "N12",
       "classname": "loadcsv",
+      "sigs": [],
       "config": {
         "pop": "value",
         "options": [
@@ -1617,12 +616,13 @@
           }
         ]
       },
-      "sigs": []
+      "specs": []
     },
     {
       "id": "N13",
       "name": "N13",
       "classname": "loadcsv",
+      "sigs": [],
       "config": {
         "pop": "value",
         "options": [
@@ -1646,12 +646,13 @@
           }
         ]
       },
-      "sigs": []
+      "specs": []
     },
     {
       "id": "N14",
       "name": "N14",
       "classname": "loadcsv",
+      "sigs": [],
       "config": {
         "pop": "value",
         "options": [
@@ -1675,103 +676,12 @@
           }
         ]
       },
-      "sigs": []
+      "specs": []
     },
     {
       "id": "N15",
       "name": "N15",
       "classname": "addcols",
-      "config": {
-        "pop": "mixed",
-        "options": [
-          {
-            "id": "Jahr",
-            "type": "string",
-            "shared": true,
-            "label": "Jahr",
-            "select": true,
-            "value": [
-              "Ignore",
-              "Only-A",
-              "Only-B",
-              "Append",
-              "Add",
-              "Sub",
-              "Mul",
-              "Div"
-            ],
-            "current": "Only-A"
-          },
-          {
-            "id": "Personen",
-            "type": "string",
-            "shared": true,
-            "label": "Personen",
-            "select": true,
-            "value": [
-              "Ignore",
-              "Only-A",
-              "Only-B",
-              "Append",
-              "Add",
-              "Sub",
-              "Mul",
-              "Div"
-            ],
-            "current": "Add"
-          },
-          {
-            "id": "Stadtteil",
-            "type": "string",
-            "shared": true,
-            "label": "Stadtteil",
-            "select": true,
-            "value": [
-              "Ignore",
-              "Only-A",
-              "Only-B",
-              "Append"
-            ],
-            "current": "Only-A"
-          },
-          {
-            "id": "männlich",
-            "type": "string",
-            "shared": true,
-            "label": "männlich",
-            "select": true,
-            "value": [
-              "Ignore",
-              "Only-A",
-              "Only-B",
-              "Append",
-              "Add",
-              "Sub",
-              "Mul",
-              "Div"
-            ],
-            "current": "Ignore"
-          },
-          {
-            "id": "weiblich",
-            "type": "string",
-            "shared": true,
-            "label": "weiblich",
-            "select": true,
-            "value": [
-              "Ignore",
-              "Only-A",
-              "Only-B",
-              "Append",
-              "Add",
-              "Sub",
-              "Mul",
-              "Div"
-            ],
-            "current": "Ignore"
-          }
-        ]
-      },
       "sigs": [
         {
           "signal": "UPD-N11",
@@ -1781,12 +691,7 @@
           "signal": "UPD-N12",
           "port": "B"
         }
-      ]
-    },
-    {
-      "id": "N17",
-      "name": "N17",
-      "classname": "addcols",
+      ],
       "config": {
         "pop": "mixed",
         "options": [
@@ -1878,6 +783,12 @@
           }
         ]
       },
+      "specs": []
+    },
+    {
+      "id": "N17",
+      "name": "N17",
+      "classname": "addcols",
       "sigs": [
         {
           "signal": "UPD-N14",
@@ -1887,12 +798,114 @@
           "signal": "UPD-N13",
           "port": "A"
         }
-      ]
+      ],
+      "config": {
+        "pop": "mixed",
+        "options": [
+          {
+            "id": "Jahr",
+            "type": "string",
+            "shared": true,
+            "label": "Jahr",
+            "select": true,
+            "value": [
+              "Ignore",
+              "Only-A",
+              "Only-B",
+              "Append",
+              "Add",
+              "Sub",
+              "Mul",
+              "Div"
+            ],
+            "current": "Only-A"
+          },
+          {
+            "id": "Personen",
+            "type": "string",
+            "shared": true,
+            "label": "Personen",
+            "select": true,
+            "value": [
+              "Ignore",
+              "Only-A",
+              "Only-B",
+              "Append",
+              "Add",
+              "Sub",
+              "Mul",
+              "Div"
+            ],
+            "current": "Add"
+          },
+          {
+            "id": "Stadtteil",
+            "type": "string",
+            "shared": true,
+            "label": "Stadtteil",
+            "select": true,
+            "value": [
+              "Ignore",
+              "Only-A",
+              "Only-B",
+              "Append"
+            ],
+            "current": "Only-A"
+          },
+          {
+            "id": "männlich",
+            "type": "string",
+            "shared": true,
+            "label": "männlich",
+            "select": true,
+            "value": [
+              "Ignore",
+              "Only-A",
+              "Only-B",
+              "Append",
+              "Add",
+              "Sub",
+              "Mul",
+              "Div"
+            ],
+            "current": "Ignore"
+          },
+          {
+            "id": "weiblich",
+            "type": "string",
+            "shared": true,
+            "label": "weiblich",
+            "select": true,
+            "value": [
+              "Ignore",
+              "Only-A",
+              "Only-B",
+              "Append",
+              "Add",
+              "Sub",
+              "Mul",
+              "Div"
+            ],
+            "current": "Ignore"
+          }
+        ]
+      },
+      "specs": []
     },
     {
       "id": "N18",
       "name": "N18",
       "classname": "addcols",
+      "sigs": [
+        {
+          "signal": "UPD-N15",
+          "port": "A"
+        },
+        {
+          "signal": "UPD-N17",
+          "port": "B"
+        }
+      ],
       "config": {
         "pop": "mixed",
         "options": [
@@ -1948,33 +961,35 @@
           }
         ]
       },
-      "sigs": [
-        {
-          "signal": "UPD-N15",
-          "port": "A"
-        },
-        {
-          "signal": "UPD-N17",
-          "port": "B"
-        }
-      ]
+      "specs": []
     },
     {
       "id": "N19",
       "name": "N19",
       "classname": "tableplot",
-      "config": {},
       "sigs": [
         {
           "signal": "UPD-N20",
           "port": "A"
         }
-      ]
+      ],
+      "config": {},
+      "specs": []
     },
     {
       "id": "N20",
       "name": "N20",
       "classname": "addcols",
+      "sigs": [
+        {
+          "signal": "UPD-N11",
+          "port": "A"
+        },
+        {
+          "signal": "UPD-N18",
+          "port": "B"
+        }
+      ],
       "config": {
         "pop": "mixed",
         "options": [
@@ -2054,21 +1069,18 @@
           }
         ]
       },
-      "sigs": [
-        {
-          "signal": "UPD-N11",
-          "port": "A"
-        },
-        {
-          "signal": "UPD-N18",
-          "port": "B"
-        }
-      ]
+      "specs": []
     },
     {
       "id": "N21",
       "name": "N21",
       "classname": "barplot",
+      "sigs": [
+        {
+          "signal": "UPD-N20",
+          "port": "A"
+        }
+      ],
       "config": {
         "pop": "mixed",
         "options": [
@@ -2096,17 +1108,18 @@
           }
         ]
       },
-      "sigs": [
-        {
-          "signal": "UPD-N20",
-          "port": "A"
-        }
-      ]
+      "specs": []
     },
     {
       "id": "N22",
       "name": "N22",
       "classname": "lineplot",
+      "sigs": [
+        {
+          "signal": "UPD-N20",
+          "port": "A"
+        }
+      ],
       "config": {
         "pop": "mixed",
         "options": [
@@ -2124,29 +1137,35 @@
           }
         ]
       },
-      "sigs": [
-        {
-          "signal": "UPD-N20",
-          "port": "A"
-        }
-      ]
+      "specs": []
     },
     {
       "id": "N23",
       "name": "N23",
       "classname": "tableplot",
-      "config": {},
       "sigs": [
         {
           "signal": "UPD-N10",
           "port": "A"
         }
-      ]
+      ],
+      "config": {},
+      "specs": []
     },
     {
       "id": "N24",
       "name": "N24",
       "classname": "joindata",
+      "sigs": [
+        {
+          "signal": "UPD-N20",
+          "port": "A"
+        },
+        {
+          "signal": "UPD-N10",
+          "port": "B"
+        }
+      ],
       "config": {
         "pop": "mixed",
         "options": [
@@ -2204,21 +1223,18 @@
           }
         ]
       },
-      "sigs": [
-        {
-          "signal": "UPD-N20",
-          "port": "A"
-        },
-        {
-          "signal": "UPD-N10",
-          "port": "B"
-        }
-      ]
+      "specs": []
     },
     {
       "id": "N26",
       "name": "N26",
       "classname": "renamecols",
+      "sigs": [
+        {
+          "signal": "UPD-N24",
+          "port": "A"
+        }
+      ],
       "config": {
         "pop": "mixed",
         "options": [
@@ -2256,17 +1272,18 @@
           }
         ]
       },
-      "sigs": [
-        {
-          "signal": "UPD-N24",
-          "port": "A"
-        }
-      ]
+      "specs": []
     },
     {
       "id": "N27",
       "name": "N27",
       "classname": "renamecols",
+      "sigs": [
+        {
+          "signal": "UPD-N24",
+          "port": "A"
+        }
+      ],
       "config": {
         "pop": "mixed",
         "options": [
@@ -2304,17 +1321,22 @@
           }
         ]
       },
-      "sigs": [
-        {
-          "signal": "UPD-N24",
-          "port": "A"
-        }
-      ]
+      "specs": []
     },
     {
       "id": "N28",
       "name": "N28",
       "classname": "addcols",
+      "sigs": [
+        {
+          "signal": "UPD-N26",
+          "port": "A"
+        },
+        {
+          "signal": "UPD-N27",
+          "port": "B"
+        }
+      ],
       "config": {
         "pop": "mixed",
         "options": [
@@ -2370,21 +1392,22 @@
           }
         ]
       },
-      "sigs": [
-        {
-          "signal": "UPD-N26",
-          "port": "A"
-        },
-        {
-          "signal": "UPD-N27",
-          "port": "B"
-        }
-      ]
+      "specs": []
     },
     {
       "id": "N36",
       "name": "N36",
       "classname": "addcols",
+      "sigs": [
+        {
+          "signal": "UPD-N24",
+          "port": "A"
+        },
+        {
+          "signal": "UPD-N28",
+          "port": "B"
+        }
+      ],
       "config": {
         "pop": "mixed",
         "options": [
@@ -2458,33 +1481,31 @@
           }
         ]
       },
-      "sigs": [
-        {
-          "signal": "UPD-N24",
-          "port": "A"
-        },
-        {
-          "signal": "UPD-N28",
-          "port": "B"
-        }
-      ]
+      "specs": []
     },
     {
       "id": "N37",
       "name": "N37",
       "classname": "tableplot",
-      "config": {},
       "sigs": [
         {
           "signal": "UPD-N36",
           "port": "A"
         }
-      ]
+      ],
+      "config": {},
+      "specs": []
     },
     {
       "id": "N38",
       "name": "N38",
       "classname": "grpitems",
+      "sigs": [
+        {
+          "signal": "UPD-N36",
+          "port": "A"
+        }
+      ],
       "config": {
         "pop": "mixed",
         "options": [
@@ -2503,18 +1524,24 @@
           }
         ]
       },
-      "sigs": [
-        {
-          "signal": "UPD-N36",
-          "port": "A"
-        }
-      ]
+      "specs": []
     },
     {
       "id": "N39",
       "name": "N39",
       "classname": "selrows",
+      "sigs": [
+        {
+          "signal": "UPD-N36",
+          "port": "A"
+        },
+        {
+          "signal": "UPD-N38",
+          "port": "B"
+        }
+      ],
       "config": {
+        "pop": "mixed",
         "options": [
           {
             "id": "mode",
@@ -2580,36 +1607,33 @@
             ],
             "current": "Südweststadt"
           }
-        ],
-        "pop": "mixed"
+        ]
       },
-      "sigs": [
-        {
-          "signal": "UPD-N36",
-          "port": "A"
-        },
-        {
-          "signal": "UPD-N38",
-          "port": "B"
-        }
-      ]
+      "specs": []
     },
     {
       "id": "N40",
       "name": "N40",
       "classname": "tableplot",
-      "config": {},
       "sigs": [
         {
           "signal": "UPD-N39",
           "port": "A"
         }
-      ]
+      ],
+      "config": {},
+      "specs": []
     },
     {
       "id": "N41",
       "name": "N41",
       "classname": "lineplot",
+      "sigs": [
+        {
+          "signal": "UPD-N42",
+          "port": "A"
+        }
+      ],
       "config": {
         "pop": "mixed",
         "options": [
@@ -2627,17 +1651,18 @@
           }
         ]
       },
-      "sigs": [
-        {
-          "signal": "UPD-N42",
-          "port": "A"
-        }
-      ]
+      "specs": []
     },
     {
       "id": "N42",
       "name": "N42",
       "classname": "renamecols",
+      "sigs": [
+        {
+          "signal": "UPD-N39",
+          "port": "A"
+        }
+      ],
       "config": {
         "pop": "mixed",
         "options": [
@@ -2675,17 +1700,18 @@
           }
         ]
       },
-      "sigs": [
-        {
-          "signal": "UPD-N39",
-          "port": "A"
-        }
-      ]
+      "specs": []
     },
     {
       "id": "N45",
       "name": "N45",
       "classname": "barplot",
+      "sigs": [
+        {
+          "signal": "UPD-N42",
+          "port": "A"
+        }
+      ],
       "config": {
         "pop": "mixed",
         "options": [
@@ -2713,12 +1739,7 @@
           }
         ]
       },
-      "sigs": [
-        {
-          "signal": "UPD-N42",
-          "port": "A"
-        }
-      ]
+      "specs": []
     }
   ],
   "data": [
@@ -29967,6 +28988,7 @@
     "link": "",
     "tags": [],
     "category": "",
-    "text": ""
+    "text": "",
+    "agentTasks": []
   }
 }

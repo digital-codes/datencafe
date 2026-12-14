@@ -1,439 +1,136 @@
 {
-  "version": "0.6",
+  "version": "0.8",
   "flow": {
-    "elements": {
-      "nodes": [
-        {
-          "data": {
-            "id": "N1",
-            "name": "N1",
-            "ports": {},
-            "instance": {
-              "id": "N1",
-              "name": "N1",
-              "type": "input",
-              "display": 0
-            },
-            "type": {
-              "name": "loadcsv",
-              "shp": "round-octagon",
-              "bd": "#00f",
-              "img": "url('/img/widgets/CSVFile.png')"
-            }
-          },
-          "position": {
-            "x": 294.80137789127997,
-            "y": 207.78522734045015
-          },
-          "group": "nodes",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": false,
-          "classes": ""
+    "nodes": [
+      {
+        "id": "N1",
+        "position": {
+          "x": 294.8,
+          "y": 207.8
         },
-        {
-          "data": {
-            "id": "N2",
-            "name": "N2",
-            "ports": {
-              "A": true
-            },
-            "instance": {
-              "id": "N2",
-              "name": "N2",
-              "type": "chart",
-              "display": 1
-            },
-            "type": {
-              "name": "barplot",
-              "shp": "rectangle",
-              "bd": "#0f0",
-              "img": "url('/img/widgets/BarPlot.png')"
-            }
-          },
-          "position": {
-            "x": 472.03733665214685,
-            "y": 267.92594897324204
-          },
-          "group": "nodes",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": false,
-          "classes": ""
+        "visuals": {
+          "shape": "octagon",
+          "border": "#00f",
+          "icon": "/img/widgets/CSVFile.png"
         },
-        {
-          "data": {
-            "id": "N6",
-            "name": "N6",
-            "ports": {},
-            "instance": {
-              "id": "N6",
-              "name": "N6",
-              "type": "input",
-              "display": 0
-            },
-            "type": {
-              "name": "loadexcel",
-              "shp": "round-octagon",
-              "bd": "#00f",
-              "img": "url('/img/widgets/XLSFile.png')"
-            }
-          },
-          "position": {
-            "x": 293.041694363722,
-            "y": 270.5654887239143
-          },
-          "group": "nodes",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": false,
-          "classes": ""
+        "classname": "loadcsv"
+      },
+      {
+        "id": "N2",
+        "position": {
+          "x": 472.0,
+          "y": 267.9
         },
-        {
-          "data": {
-            "id": "N5",
-            "name": "N5",
-            "ports": {},
-            "instance": {
-              "id": "N5",
-              "name": "N5",
-              "type": "input",
-              "display": 0
-            },
-            "type": {
-              "name": "loadjson",
-              "shp": "round-octagon",
-              "bd": "#00f",
-              "img": "url('/img/widgets/JSONFile.png')"
-            }
-          },
-          "position": {
-            "x": 295.7418248825655,
-            "y": 337.8548544528762
-          },
-          "group": "nodes",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": false,
-          "classes": ""
+        "visuals": {
+          "shape": "rect",
+          "border": "#0f0",
+          "icon": "/img/widgets/BarPlot.png"
         },
-        {
-          "data": {
-            "id": "N4",
-            "name": "N4",
-            "ports": {
-              "A": true
-            },
-            "instance": {
-              "id": "N4",
-              "name": "N4",
-              "type": "chart",
-              "display": 1
-            },
-            "type": {
-              "name": "lineplot",
-              "shp": "rectangle",
-              "bd": "#0f0",
-              "img": "url('/img/widgets/LineChart.png')"
-            }
-          },
-          "position": {
-            "x": 470.07514784177977,
-            "y": 208.47362757574743
-          },
-          "group": "nodes",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": false,
-          "classes": ""
+        "classname": "barplot"
+      },
+      {
+        "id": "N6",
+        "position": {
+          "x": 293.0,
+          "y": 270.6
         },
-        {
-          "data": {
-            "id": "N7",
-            "name": "N7",
-            "ports": {
-              "A": true
-            },
-            "instance": {
-              "id": "N7",
-              "name": "N7",
-              "type": "table",
-              "display": 1
-            },
-            "type": {
-              "name": "tableplot",
-              "shp": "rectangle",
-              "bd": "#0f0",
-              "img": "url('/img/widgets/Table.png')"
-            }
-          },
-          "position": {
-            "x": 473.58630418819195,
-            "y": 336.44606300682574
-          },
-          "group": "nodes",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": false,
-          "classes": ""
+        "visuals": {
+          "shape": "octagon",
+          "border": "#00f",
+          "icon": "/img/widgets/XLSFile.png"
         },
-        {
-          "data": {
-            "id": "N9",
-            "name": "N9",
-            "ports": {
-              "A": true
-            },
-            "instance": {
-              "id": "N9",
-              "name": "N9",
-              "type": "proc",
-              "display": 0
-            },
-            "type": {
-              "name": "renamecols",
-              "shp": "roundrectangle",
-              "bd": "#000",
-              "img": "url('/img/widgets/CreateClass.png')"
-            }
-          },
-          "position": {
-            "x": 382.6719215926026,
-            "y": 268.86069571752415
-          },
-          "group": "nodes",
-          "removed": false,
-          "selected": true,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": false,
-          "classes": ""
-        }
-      ],
-      "edges": [
-        {
-          "data": {
-            "source": "N1",
-            "target": "N4",
-            "id": "50dbb3bd-74e5-468d-87e8-6ea57332f78b",
-            "type": "e1-A",
-            "port": "A"
-          },
-          "position": {
-            "x": 0,
-            "y": 0
-          },
-          "group": "edges",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": true,
-          "classes": ""
+        "classname": "loadexcel"
+      },
+      {
+        "id": "N5",
+        "position": {
+          "x": 295.7,
+          "y": 337.9
         },
-        {
-          "data": {
-            "source": "N5",
-            "target": "N7",
-            "id": "a3fc0929-11cc-4ff9-a6be-bc602948d7e0",
-            "type": "e1-A",
-            "port": "A"
-          },
-          "position": {
-            "x": 0,
-            "y": 0
-          },
-          "group": "edges",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": true,
-          "classes": ""
+        "visuals": {
+          "shape": "octagon",
+          "border": "#00f",
+          "icon": "/img/widgets/JSONFile.png"
         },
-        {
-          "data": {
-            "source": "N6",
-            "target": "N9",
-            "id": "45abcd65-f4c6-444a-9185-5d19ea78ea41",
-            "type": "e1-A",
-            "port": "A"
-          },
-          "position": {
-            "x": 0,
-            "y": 0
-          },
-          "group": "edges",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": true,
-          "classes": ""
+        "classname": "loadjson"
+      },
+      {
+        "id": "N4",
+        "position": {
+          "x": 470.1,
+          "y": 208.5
         },
-        {
-          "data": {
-            "source": "N9",
-            "target": "N2",
-            "id": "a6413123-0e10-4302-b614-caa08fdbb7e6",
-            "type": "e1-A",
-            "port": "A"
-          },
-          "position": {
-            "x": 0,
-            "y": 0
-          },
-          "group": "edges",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": true,
-          "classes": ""
-        }
-      ]
-    },
-    "style": [
-      {
-        "selector": "node[name]",
-        "style": {
-          "label": "data(name)",
-          "text-valign": "bottom",
-          "text-halign": "center",
-          "background-fit": "contain",
-          "background-color": "rgb(255,255,255)",
-          "shape": "rectangle",
-          "width": "30px",
-          "height": "30px",
-          "border-width": "2px"
-        }
+        "visuals": {
+          "shape": "rect",
+          "border": "#0f0",
+          "icon": "/img/widgets/LineChart.png"
+        },
+        "classname": "lineplot"
       },
       {
-        "selector": "node[type.shp]",
-        "style": {
-          "shape": "data(type.shp)"
-        }
+        "id": "N7",
+        "position": {
+          "x": 473.6,
+          "y": 336.4
+        },
+        "visuals": {
+          "shape": "rect",
+          "border": "#0f0",
+          "icon": "/img/widgets/Table.png"
+        },
+        "classname": "tableplot"
       },
       {
-        "selector": "node[type.bd]",
-        "style": {
-          "border-color": "data(type.bd)"
-        }
-      },
-      {
-        "selector": "node[type.img]",
-        "style": {
-          "background-image": "data(type.img)"
-        }
-      },
-      {
-        "selector": "edge",
-        "style": {
-          "width": "3px",
-          "line-color": "rgb(204,204,204)",
-          "target-arrow-color": "rgb(204,204,204)",
-          "target-arrow-shape": "triangle",
-          "curve-style": "bezier"
-        }
-      },
-      {
-        "selector": "edge[type]",
-        "style": {
-          "label": "data(type)",
-          "font-size": "10px",
-          "text-rotation": "autorotate",
-          "text-margin-x": "0px",
-          "text-margin-y": "0px"
-        }
-      },
-      {
-        "selector": "edge[dark]",
-        "style": {
-          "color": "rgb(255,136,136)",
-          "background-color": "rgb(0,0,0)"
-        }
-      },
-      {
-        "selector": ".eh-preview",
-        "style": {
-          "opacity": "1",
-          "background-color": "rgb(255,0,0)",
-          "line-color": "rgb(255,0,0)",
-          "target-arrow-color": "rgb(0,0,255)",
-          "source-arrow-color": "rgb(255,0,0)"
-        }
-      },
-      {
-        "selector": ".eh-ghost-edge",
-        "style": {
-          "opacity": "0",
-          "background-color": "rgb(0,128,0)",
-          "line-color": "rgb(0,128,0)",
-          "target-arrow-color": "rgb(0,0,255)",
-          "source-arrow-color": "rgb(255,0,0)"
-        }
-      },
-      {
-        "selector": ".eh-source",
-        "style": {
-          "border-width": "2px",
-          "border-color": "rgb(255,0,0)"
-        }
-      },
-      {
-        "selector": ".eh-target",
-        "style": {
-          "border-width": "2px",
-          "border-color": "rgb(0,0,255)"
-        }
+        "id": "N9",
+        "position": {
+          "x": 382.7,
+          "y": 268.9
+        },
+        "visuals": {
+          "shape": "roundrect",
+          "border": "#000",
+          "icon": "/img/widgets/CreateClass.png"
+        },
+        "classname": "renamecols"
       }
     ],
-    "data": {},
-    "zoomingEnabled": true,
-    "userZoomingEnabled": true,
-    "zoom": 4.108916618788035,
-    "minZoom": 0.5,
-    "maxZoom": 10,
-    "panningEnabled": true,
-    "userPanningEnabled": true,
-    "pan": {
-      "x": -1029.5052618390844,
-      "y": -783.9205912384289
-    },
-    "boxSelectionEnabled": true,
-    "renderer": {
-      "name": "canvas"
-    },
-    "wheelSensitivity": 0.2
+    "edges": [
+      {
+        "id": "50dbb3bd-74e5-468d-87e8-6ea57332f78b",
+        "from": "N1",
+        "to": "N4",
+        "toPort": "A",
+        "label": "e1-A"
+      },
+      {
+        "id": "a3fc0929-11cc-4ff9-a6be-bc602948d7e0",
+        "from": "N5",
+        "to": "N7",
+        "toPort": "A",
+        "label": "e1-A"
+      },
+      {
+        "id": "45abcd65-f4c6-444a-9185-5d19ea78ea41",
+        "from": "N6",
+        "to": "N9",
+        "toPort": "A",
+        "label": "e1-A"
+      },
+      {
+        "id": "a6413123-0e10-4302-b614-caa08fdbb7e6",
+        "from": "N9",
+        "to": "N2",
+        "toPort": "A",
+        "label": "e1-A"
+      }
+    ]
   },
   "nodes": [
     {
       "id": "N1",
       "name": "N1",
       "classname": "loadcsv",
+      "sigs": [],
       "config": {
         "pop": "value",
         "options": [
@@ -457,12 +154,18 @@
           }
         ]
       },
-      "sigs": []
+      "specs": []
     },
     {
       "id": "N2",
       "name": "N2",
       "classname": "barplot",
+      "sigs": [
+        {
+          "signal": "UPD-N9",
+          "port": "A"
+        }
+      ],
       "config": {
         "pop": "mixed",
         "options": [
@@ -491,17 +194,18 @@
           }
         ]
       },
-      "sigs": [
-        {
-          "signal": "UPD-N9",
-          "port": "A"
-        }
-      ]
+      "specs": []
     },
     {
       "id": "N4",
       "name": "N4",
       "classname": "lineplot",
+      "sigs": [
+        {
+          "signal": "UPD-N1",
+          "port": "A"
+        }
+      ],
       "config": {
         "pop": "mixed",
         "options": [
@@ -519,17 +223,13 @@
           }
         ]
       },
-      "sigs": [
-        {
-          "signal": "UPD-N1",
-          "port": "A"
-        }
-      ]
+      "specs": []
     },
     {
       "id": "N5",
       "name": "N5",
       "classname": "loadjson",
+      "sigs": [],
       "config": {
         "pop": "value",
         "options": [
@@ -553,12 +253,13 @@
           }
         ]
       },
-      "sigs": []
+      "specs": []
     },
     {
       "id": "N6",
       "name": "N6",
       "classname": "loadexcel",
+      "sigs": [],
       "config": {
         "pop": "value",
         "options": [
@@ -588,24 +289,31 @@
           }
         ]
       },
-      "sigs": []
+      "specs": []
     },
     {
       "id": "N7",
       "name": "N7",
       "classname": "tableplot",
-      "config": {},
       "sigs": [
         {
           "signal": "UPD-N5",
           "port": "A"
         }
-      ]
+      ],
+      "config": {},
+      "specs": []
     },
     {
       "id": "N9",
       "name": "N9",
       "classname": "renamecols",
+      "sigs": [
+        {
+          "signal": "UPD-N6",
+          "port": "A"
+        }
+      ],
       "config": {
         "pop": "mixed",
         "options": [
@@ -651,12 +359,7 @@
           }
         ]
       },
-      "sigs": [
-        {
-          "signal": "UPD-N6",
-          "port": "A"
-        }
-      ]
+      "specs": []
     }
   ],
   "data": [
@@ -6107,6 +5810,7 @@
       "Tutorial"
     ],
     "category": "Daten.Cafe",
-    "text": ""
+    "text": "",
+    "agentTasks": []
   }
 }

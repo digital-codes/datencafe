@@ -1,215 +1,50 @@
 {
-  "version": "0.6",
+  "version": "0.8",
   "flow": {
-    "elements": {
-      "nodes": [
-        {
-          "data": {
-            "id": "N1",
-            "name": "N1",
-            "ports": {},
-            "instance": {
-              "id": "N1",
-              "name": "N1",
-              "type": "input",
-              "display": 0
-            },
-            "type": {
-              "name": "loadcsv",
-              "shp": "round-octagon",
-              "bd": "#00f",
-              "img": "url('/img/widgets/CSVFile.png')"
-            }
-          },
-          "position": {
-            "x": 279.9240821406347,
-            "y": 266.9315494710641
-          },
-          "group": "nodes",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": false,
-          "classes": ""
+    "nodes": [
+      {
+        "id": "N1",
+        "position": {
+          "x": 279.9,
+          "y": 266.9
         },
-        {
-          "data": {
-            "id": "N2",
-            "name": "N2",
-            "ports": {
-              "A": true
-            },
-            "instance": {
-              "id": "N2",
-              "name": "N2",
-              "type": "chart",
-              "display": 1
-            },
-            "type": {
-              "name": "barplot",
-              "shp": "rectangle",
-              "bd": "#0f0",
-              "img": "url('/img/widgets/BarPlot.png')"
-            }
-          },
-          "position": {
-            "x": 472.03733665214685,
-            "y": 267.92594897324204
-          },
-          "group": "nodes",
-          "removed": false,
-          "selected": true,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": false,
-          "classes": ""
-        }
-      ],
-      "edges": [
-        {
-          "data": {
-            "source": "N1",
-            "target": "N2",
-            "id": "dd205430-f4a2-4874-87a6-77bba9b2a371",
-            "type": "e1-A",
-            "port": "A"
-          },
-          "position": {
-            "x": 0,
-            "y": 0
-          },
-          "group": "edges",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": true,
-          "classes": ""
-        }
-      ]
-    },
-    "style": [
-      {
-        "selector": "node[name]",
-        "style": {
-          "label": "data(name)",
-          "text-valign": "bottom",
-          "text-halign": "center",
-          "background-fit": "contain",
-          "background-color": "rgb(255,255,255)",
-          "shape": "rectangle",
-          "width": "30px",
-          "height": "30px",
-          "border-width": "2px"
-        }
+        "visuals": {
+          "shape": "octagon",
+          "border": "#00f",
+          "icon": "/img/widgets/CSVFile.png"
+        },
+        "classname": "loadcsv"
       },
       {
-        "selector": "node[type.shp]",
-        "style": {
-          "shape": "data(type.shp)"
-        }
-      },
-      {
-        "selector": "node[type.bd]",
-        "style": {
-          "border-color": "data(type.bd)"
-        }
-      },
-      {
-        "selector": "node[type.img]",
-        "style": {
-          "background-image": "data(type.img)"
-        }
-      },
-      {
-        "selector": "edge",
-        "style": {
-          "width": "3px",
-          "line-color": "rgb(204,204,204)",
-          "target-arrow-color": "rgb(204,204,204)",
-          "target-arrow-shape": "triangle",
-          "curve-style": "bezier"
-        }
-      },
-      {
-        "selector": "edge[type]",
-        "style": {
-          "label": "data(type)",
-          "font-size": "10px",
-          "text-rotation": "autorotate",
-          "text-margin-x": "0px",
-          "text-margin-y": "0px"
-        }
-      },
-      {
-        "selector": "edge[dark]",
-        "style": {
-          "color": "rgb(255,136,136)",
-          "background-color": "rgb(0,0,0)"
-        }
-      },
-      {
-        "selector": ".eh-preview",
-        "style": {
-          "opacity": "1",
-          "background-color": "rgb(255,0,0)",
-          "line-color": "rgb(255,0,0)",
-          "target-arrow-color": "rgb(0,0,255)",
-          "source-arrow-color": "rgb(255,0,0)"
-        }
-      },
-      {
-        "selector": ".eh-ghost-edge",
-        "style": {
-          "opacity": "0",
-          "background-color": "rgb(0,128,0)",
-          "line-color": "rgb(0,128,0)",
-          "target-arrow-color": "rgb(0,0,255)",
-          "source-arrow-color": "rgb(255,0,0)"
-        }
-      },
-      {
-        "selector": ".eh-source",
-        "style": {
-          "border-width": "2px",
-          "border-color": "rgb(255,0,0)"
-        }
-      },
-      {
-        "selector": ".eh-target",
-        "style": {
-          "border-width": "2px",
-          "border-color": "rgb(0,0,255)"
-        }
+        "id": "N2",
+        "position": {
+          "x": 472.0,
+          "y": 267.9
+        },
+        "visuals": {
+          "shape": "rect",
+          "border": "#0f0",
+          "icon": "/img/widgets/BarPlot.png"
+        },
+        "classname": "barplot"
       }
     ],
-    "data": {},
-    "zoomingEnabled": true,
-    "userZoomingEnabled": true,
-    "zoom": 2.7575921099227783,
-    "minZoom": 0.5,
-    "maxZoom": 10,
-    "panningEnabled": true,
-    "userPanningEnabled": true,
-    "pan": {
-      "x": -682.4674816594764,
-      "y": -499.61406175412526
-    },
-    "boxSelectionEnabled": true,
-    "renderer": {
-      "name": "canvas"
-    },
-    "wheelSensitivity": 0.2
+    "edges": [
+      {
+        "id": "dd205430-f4a2-4874-87a6-77bba9b2a371",
+        "from": "N1",
+        "to": "N2",
+        "toPort": "A",
+        "label": "e1-A"
+      }
+    ]
   },
   "nodes": [
     {
       "id": "N1",
       "name": "N1",
       "classname": "loadcsv",
+      "sigs": [],
       "config": {
         "pop": "value",
         "options": [
@@ -233,12 +68,18 @@
           }
         ]
       },
-      "sigs": []
+      "specs": []
     },
     {
       "id": "N2",
       "name": "N2",
       "classname": "barplot",
+      "sigs": [
+        {
+          "signal": "UPD-N1",
+          "port": "A"
+        }
+      ],
       "config": {
         "pop": "mixed",
         "options": [
@@ -266,12 +107,7 @@
           }
         ]
       },
-      "sigs": [
-        {
-          "signal": "UPD-N1",
-          "port": "A"
-        }
-      ]
+      "specs": []
     }
   ],
   "data": [
@@ -327,6 +163,7 @@
     "link": "",
     "tags": [],
     "category": "",
-    "text": ""
+    "text": "",
+    "agentTasks": []
   }
 }

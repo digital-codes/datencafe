@@ -1,562 +1,201 @@
 {
-  "version": "0.6",
+  "version": "0.8",
   "flow": {
-    "elements": {
-      "nodes": [
-        {
-          "data": {
-            "id": "N1",
-            "name": "N1",
-            "ports": {
-              "A": true
-            },
-            "instance": {
-              "id": "N1",
-              "name": "N1",
-              "type": "table",
-              "display": 1
-            },
-            "type": {
-              "name": "tableplot",
-              "shp": "rectangle",
-              "bd": "#0f0",
-              "img": "url('/img/widgets/Table.png')"
-            }
-          },
-          "position": {
-            "x": 463.11507422478087,
-            "y": 194.87718197606
-          },
-          "group": "nodes",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": false,
-          "classes": ""
-        },
-        {
-          "data": {
-            "id": "N2",
-            "name": "N2",
-            "ports": {
-              "A": true
-            },
-            "instance": {
-              "id": "N2",
-              "name": "N2",
-              "type": "table",
-              "display": 1
-            },
-            "type": {
-              "name": "tableplot",
-              "shp": "rectangle",
-              "bd": "#0f0",
-              "img": "url('/img/widgets/Table.png')"
-            }
-          },
-          "position": {
-            "x": 457.4207018323054,
-            "y": 423.17799334099533
-          },
-          "group": "nodes",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": false,
-          "classes": ""
-        },
-        {
-          "data": {
-            "id": "N3",
-            "name": "N3",
-            "ports": {
-              "A": true
-            },
-            "instance": {
-              "id": "N3",
-              "name": "N3",
-              "type": "proc",
-              "display": 0
-            },
-            "type": {
-              "name": "datainfo",
-              "shp": "roundrectangle",
-              "bd": "#000",
-              "img": "url('/img/widgets/DataInfo.png')"
-            }
-          },
-          "position": {
-            "x": 309.53685590666,
-            "y": 416.01319799203765
-          },
-          "group": "nodes",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": false,
-          "classes": ""
-        },
-        {
-          "data": {
-            "id": "N4",
-            "name": "N4",
-            "ports": {
-              "A": true
-            },
-            "instance": {
-              "id": "N4",
-              "name": "N4",
-              "type": "chart",
-              "display": 1
-            },
-            "type": {
-              "name": "lineplot",
-              "shp": "rectangle",
-              "bd": "#0f0",
-              "img": "url('/img/widgets/LineChart.png')"
-            }
-          },
-          "position": {
-            "x": 462.2640260379196,
-            "y": 269.9436545620619
-          },
-          "group": "nodes",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": false,
-          "classes": ""
-        },
-        {
-          "data": {
-            "id": "N5",
-            "name": "N5",
-            "ports": {
-              "A": true
-            },
-            "instance": {
-              "id": "N5",
-              "name": "N5",
-              "type": "chart",
-              "display": 1
-            },
-            "type": {
-              "name": "barplot",
-              "shp": "rectangle",
-              "bd": "#0f0",
-              "img": "url('/img/widgets/BarPlot.png')"
-            }
-          },
-          "position": {
-            "x": 464.35829397806754,
-            "y": 348.1822310870315
-          },
-          "group": "nodes",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": false,
-          "classes": ""
-        },
-        {
-          "data": {
-            "id": "N6",
-            "name": "N6",
-            "ports": {},
-            "instance": {
-              "id": "N6",
-              "name": "N6",
-              "type": "gen",
-              "display": 0
-            },
-            "type": {
-              "name": "randomgen",
-              "shp": "round-octagon",
-              "bd": "#00f",
-              "img": "url('/img/widgets/RandomData.png')"
-            }
-          },
-          "position": {
-            "x": 168.45443291443854,
-            "y": 202.2979796791052
-          },
-          "group": "nodes",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": false,
-          "classes": ""
-        },
-        {
-          "data": {
-            "id": "N7",
-            "name": "N7",
-            "ports": {},
-            "instance": {
-              "id": "N7",
-              "name": "N7",
-              "type": "gen",
-              "display": 0
-            },
-            "type": {
-              "name": "randomgen",
-              "shp": "round-octagon",
-              "bd": "#00f",
-              "img": "url('/img/widgets/RandomData.png')"
-            }
-          },
-          "position": {
-            "x": 150.07360494291913,
-            "y": 412.55981520030457
-          },
-          "group": "nodes",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": false,
-          "classes": ""
-        },
-        {
-          "data": {
-            "id": "N8",
-            "name": "N8",
-            "ports": {
-              "A": true,
-              "B": true
-            },
-            "instance": {
-              "id": "N8",
-              "name": "N8",
-              "type": "proc",
-              "display": 0
-            },
-            "type": {
-              "name": "addcols",
-              "shp": "roundrectangle",
-              "bd": "#000",
-              "img": "url('/img/widgets/MergeData.png')"
-            }
-          },
-          "position": {
-            "x": 314.03385777044576,
-            "y": 218.04642772115022
-          },
-          "group": "nodes",
-          "removed": false,
-          "selected": true,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": false,
-          "classes": ""
-        }
-      ],
-      "edges": [
-        {
-          "data": {
-            "source": "N8",
-            "target": "N1",
-            "id": "8050c1ec-2629-410c-9e94-fa4722c148f8",
-            "type": "e1-A",
-            "port": "A"
-          },
-          "position": {
-            "x": 0,
-            "y": 0
-          },
-          "group": "edges",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": true,
-          "classes": ""
-        },
-        {
-          "data": {
-            "source": "N8",
-            "target": "N4",
-            "id": "57e81d20-f52b-45a6-aeb5-f52f2af9a80f",
-            "type": "e1-A",
-            "port": "A"
-          },
-          "position": {
-            "x": 0,
-            "y": 0
-          },
-          "group": "edges",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": true,
-          "classes": ""
-        },
-        {
-          "data": {
-            "source": "N8",
-            "target": "N5",
-            "id": "845cc8ef-29ce-45c7-9e29-0ec3cc467ebb",
-            "type": "e1-A",
-            "port": "A"
-          },
-          "position": {
-            "x": 0,
-            "y": 0
-          },
-          "group": "edges",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": true,
-          "classes": ""
-        },
-        {
-          "data": {
-            "source": "N3",
-            "target": "N2",
-            "id": "4512e242-f2b2-4e55-8894-24f8b0fb8798",
-            "type": "e1-A",
-            "port": "A"
-          },
-          "position": {
-            "x": 0,
-            "y": 0
-          },
-          "group": "edges",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": true,
-          "classes": ""
-        },
-        {
-          "data": {
-            "source": "N7",
-            "target": "N3",
-            "id": "e959e54e-ce01-41fa-9b87-acbdada5630c",
-            "type": "e1-A",
-            "port": "A"
-          },
-          "position": {
-            "x": 0,
-            "y": 0
-          },
-          "group": "edges",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": true,
-          "classes": ""
-        },
-        {
-          "data": {
-            "source": "N6",
-            "target": "N8",
-            "id": "6711f60e-da1d-42a0-9ff1-7cbbdacb3af2",
-            "type": "e1-A",
-            "port": "A"
-          },
-          "position": {
-            "x": 0,
-            "y": 0
-          },
-          "group": "edges",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": true,
-          "classes": ""
-        },
-        {
-          "data": {
-            "source": "N7",
-            "target": "N8",
-            "id": "9ba0d485-3a03-4049-9427-1928a6b7a83a",
-            "type": "e1-B",
-            "port": "B"
-          },
-          "position": {
-            "x": 0,
-            "y": 0
-          },
-          "group": "edges",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": true,
-          "classes": ""
-        }
-      ]
-    },
-    "style": [
+    "nodes": [
       {
-        "selector": "node[name]",
-        "style": {
-          "label": "data(name)",
-          "text-valign": "bottom",
-          "text-halign": "center",
-          "background-fit": "contain",
-          "background-color": "rgb(255,255,255)",
-          "shape": "rectangle",
-          "width": "30px",
-          "height": "30px",
-          "border-width": "2px"
-        }
+        "id": "N1",
+        "position": {
+          "x": 463.1,
+          "y": 194.9
+        },
+        "visuals": {
+          "shape": "rect",
+          "border": "#0f0",
+          "icon": "/img/widgets/Table.png"
+        },
+        "classname": "tableplot"
       },
       {
-        "selector": "node[type.shp]",
-        "style": {
-          "shape": "data(type.shp)"
-        }
+        "id": "N2",
+        "position": {
+          "x": 457.4,
+          "y": 423.2
+        },
+        "visuals": {
+          "shape": "rect",
+          "border": "#0f0",
+          "icon": "/img/widgets/Table.png"
+        },
+        "classname": "tableplot"
       },
       {
-        "selector": "node[type.bd]",
-        "style": {
-          "border-color": "data(type.bd)"
-        }
+        "id": "N3",
+        "position": {
+          "x": 309.5,
+          "y": 416.0
+        },
+        "visuals": {
+          "shape": "roundrect",
+          "border": "#000",
+          "icon": "/img/widgets/DataInfo.png"
+        },
+        "classname": "datainfo"
       },
       {
-        "selector": "node[type.img]",
-        "style": {
-          "background-image": "data(type.img)"
-        }
+        "id": "N4",
+        "position": {
+          "x": 462.3,
+          "y": 269.9
+        },
+        "visuals": {
+          "shape": "rect",
+          "border": "#0f0",
+          "icon": "/img/widgets/LineChart.png"
+        },
+        "classname": "lineplot"
       },
       {
-        "selector": "edge",
-        "style": {
-          "width": "3px",
-          "line-color": "rgb(204,204,204)",
-          "target-arrow-color": "rgb(204,204,204)",
-          "target-arrow-shape": "triangle",
-          "curve-style": "bezier"
-        }
+        "id": "N5",
+        "position": {
+          "x": 464.4,
+          "y": 348.2
+        },
+        "visuals": {
+          "shape": "rect",
+          "border": "#0f0",
+          "icon": "/img/widgets/BarPlot.png"
+        },
+        "classname": "barplot"
       },
       {
-        "selector": "edge[type]",
-        "style": {
-          "label": "data(type)",
-          "font-size": "10px",
-          "text-rotation": "autorotate",
-          "text-margin-x": "0px",
-          "text-margin-y": "0px"
-        }
+        "id": "N6",
+        "position": {
+          "x": 168.5,
+          "y": 202.3
+        },
+        "visuals": {
+          "shape": "octagon",
+          "border": "#00f",
+          "icon": "/img/widgets/RandomData.png"
+        },
+        "classname": "randomgen"
       },
       {
-        "selector": "edge[dark]",
-        "style": {
-          "color": "rgb(255,136,136)",
-          "background-color": "rgb(0,0,0)"
-        }
+        "id": "N7",
+        "position": {
+          "x": 150.1,
+          "y": 412.6
+        },
+        "visuals": {
+          "shape": "octagon",
+          "border": "#00f",
+          "icon": "/img/widgets/RandomData.png"
+        },
+        "classname": "randomgen"
       },
       {
-        "selector": ".eh-preview",
-        "style": {
-          "opacity": "1",
-          "background-color": "rgb(255,0,0)",
-          "line-color": "rgb(255,0,0)",
-          "target-arrow-color": "rgb(0,0,255)",
-          "source-arrow-color": "rgb(255,0,0)"
-        }
-      },
-      {
-        "selector": ".eh-ghost-edge",
-        "style": {
-          "opacity": "0",
-          "background-color": "rgb(0,128,0)",
-          "line-color": "rgb(0,128,0)",
-          "target-arrow-color": "rgb(0,0,255)",
-          "source-arrow-color": "rgb(255,0,0)"
-        }
-      },
-      {
-        "selector": ".eh-source",
-        "style": {
-          "border-width": "2px",
-          "border-color": "rgb(255,0,0)"
-        }
-      },
-      {
-        "selector": ".eh-target",
-        "style": {
-          "border-width": "2px",
-          "border-color": "rgb(0,0,255)"
-        }
+        "id": "N8",
+        "position": {
+          "x": 314.0,
+          "y": 218.0
+        },
+        "visuals": {
+          "shape": "roundrect",
+          "border": "#000",
+          "icon": "/img/widgets/MergeData.png"
+        },
+        "classname": "addcols"
       }
     ],
-    "data": {},
-    "zoomingEnabled": true,
-    "userZoomingEnabled": true,
-    "zoom": 2.4003352036977774,
-    "minZoom": 0.5,
-    "maxZoom": 10,
-    "panningEnabled": true,
-    "userPanningEnabled": true,
-    "pan": {
-      "x": -319.42125862745934,
-      "y": -390.1726468019958
-    },
-    "boxSelectionEnabled": true,
-    "renderer": {
-      "name": "canvas"
-    },
-    "wheelSensitivity": 0.2
+    "edges": [
+      {
+        "id": "8050c1ec-2629-410c-9e94-fa4722c148f8",
+        "from": "N8",
+        "to": "N1",
+        "toPort": "A",
+        "label": "e1-A"
+      },
+      {
+        "id": "57e81d20-f52b-45a6-aeb5-f52f2af9a80f",
+        "from": "N8",
+        "to": "N4",
+        "toPort": "A",
+        "label": "e1-A"
+      },
+      {
+        "id": "845cc8ef-29ce-45c7-9e29-0ec3cc467ebb",
+        "from": "N8",
+        "to": "N5",
+        "toPort": "A",
+        "label": "e1-A"
+      },
+      {
+        "id": "4512e242-f2b2-4e55-8894-24f8b0fb8798",
+        "from": "N3",
+        "to": "N2",
+        "toPort": "A",
+        "label": "e1-A"
+      },
+      {
+        "id": "e959e54e-ce01-41fa-9b87-acbdada5630c",
+        "from": "N7",
+        "to": "N3",
+        "toPort": "A",
+        "label": "e1-A"
+      },
+      {
+        "id": "6711f60e-da1d-42a0-9ff1-7cbbdacb3af2",
+        "from": "N6",
+        "to": "N8",
+        "toPort": "A",
+        "label": "e1-A"
+      },
+      {
+        "id": "9ba0d485-3a03-4049-9427-1928a6b7a83a",
+        "from": "N7",
+        "to": "N8",
+        "toPort": "B",
+        "label": "e1-B"
+      }
+    ]
   },
   "nodes": [
     {
       "id": "N1",
       "name": "N1",
       "classname": "tableplot",
-      "config": {},
       "sigs": [
         {
           "signal": "UPD-N8",
           "port": "A"
         }
-      ]
+      ],
+      "config": {},
+      "specs": []
     },
     {
       "id": "N2",
       "name": "N2",
       "classname": "tableplot",
-      "config": {},
       "sigs": [
         {
           "signal": "UPD-N3",
           "port": "A"
         }
-      ]
+      ],
+      "config": {},
+      "specs": []
     },
     {
       "id": "N3",
       "name": "N3",
       "classname": "datainfo",
+      "sigs": [
+        {
+          "signal": "UPD-N7",
+          "port": "A"
+        }
+      ],
       "config": {
         "pop": "value",
         "options": [
@@ -570,17 +209,18 @@
           }
         ]
       },
-      "sigs": [
-        {
-          "signal": "UPD-N7",
-          "port": "A"
-        }
-      ]
+      "specs": []
     },
     {
       "id": "N4",
       "name": "N4",
       "classname": "lineplot",
+      "sigs": [
+        {
+          "signal": "UPD-N8",
+          "port": "A"
+        }
+      ],
       "config": {
         "pop": "mixed",
         "options": [
@@ -599,17 +239,18 @@
           }
         ]
       },
-      "sigs": [
-        {
-          "signal": "UPD-N8",
-          "port": "A"
-        }
-      ]
+      "specs": []
     },
     {
       "id": "N5",
       "name": "N5",
       "classname": "barplot",
+      "sigs": [
+        {
+          "signal": "UPD-N8",
+          "port": "A"
+        }
+      ],
       "config": {
         "pop": "mixed",
         "options": [
@@ -628,17 +269,13 @@
           }
         ]
       },
-      "sigs": [
-        {
-          "signal": "UPD-N8",
-          "port": "A"
-        }
-      ]
+      "specs": []
     },
     {
       "id": "N6",
       "name": "N6",
       "classname": "randomgen",
+      "sigs": [],
       "config": {
         "pop": "value",
         "options": [
@@ -684,12 +321,13 @@
           }
         ]
       },
-      "sigs": []
+      "specs": []
     },
     {
       "id": "N7",
       "name": "N7",
       "classname": "randomgen",
+      "sigs": [],
       "config": {
         "pop": "value",
         "options": [
@@ -735,12 +373,22 @@
           }
         ]
       },
-      "sigs": []
+      "specs": []
     },
     {
       "id": "N8",
       "name": "N8",
       "classname": "addcols",
+      "sigs": [
+        {
+          "signal": "UPD-N6",
+          "port": "A"
+        },
+        {
+          "signal": "UPD-N7",
+          "port": "B"
+        }
+      ],
       "config": {
         "pop": "mixed",
         "options": [
@@ -806,16 +454,7 @@
           }
         ]
       },
-      "sigs": [
-        {
-          "signal": "UPD-N6",
-          "port": "A"
-        },
-        {
-          "signal": "UPD-N7",
-          "port": "B"
-        }
-      ]
+      "specs": []
     }
   ],
   "data": [
@@ -1060,25 +699,29 @@
       "id": "N3",
       "data": {},
       "root": false,
-      "loaded": false
+      "loaded": false,
+      "meta": {}
     },
     {
       "id": "N6",
       "data": {},
       "root": true,
-      "loaded": false
+      "loaded": false,
+      "meta": {}
     },
     {
       "id": "N7",
       "data": {},
       "root": true,
-      "loaded": false
+      "loaded": false,
+      "meta": {}
     },
     {
       "id": "N8",
       "data": {},
       "root": false,
-      "loaded": false
+      "loaded": false,
+      "meta": {}
     },
     {
       "id": "N3",
@@ -1120,6 +763,7 @@
       "Anleitung"
     ],
     "category": "Daten.Cafe",
-    "text": "Zwei Würfel mit mehreren Datenspalten. Oben die Kombination der beiden Würfel mit Anzeige als Tabelle, Linien- und Säulendarstellung\nUnten die Beschreibung der Daten von Würfel2 mit Tabellenanzeige.\nDie Würfel und die Datenkombination kann verändert werden: langer Klick auf die Komponenten öffnet das Kontektmenu.\n"
+    "text": "Zwei Würfel mit mehreren Datenspalten. Oben die Kombination der beiden Würfel mit Anzeige als Tabelle, Linien- und Säulendarstellung\nUnten die Beschreibung der Daten von Würfel2 mit Tabellenanzeige.\nDie Würfel und die Datenkombination kann verändert werden: langer Klick auf die Komponenten öffnet das Kontektmenu.\n",
+    "agentTasks": []
   }
 }

@@ -1,470 +1,149 @@
 {
-  "version": "0.5",
+  "version": "0.8",
   "flow": {
-    "elements": {
-      "nodes": [
-        {
-          "data": {
-            "id": "N1",
-            "name": "N1",
-            "ports": {},
-            "instance": {
-              "id": "N1",
-              "name": "N1",
-              "type": "input",
-              "display": 0
-            },
-            "type": {
-              "name": "loadcsv",
-              "shp": "round-octagon",
-              "bd": "#00f",
-              "img": "url('/img/widgets/CSVFile.png')"
-            }
-          },
-          "position": {
-            "x": 230.3555708390647,
-            "y": 189.9142595139844
-          },
-          "group": "nodes",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": false,
-          "classes": ""
-        },
-        {
-          "data": {
-            "id": "N2",
-            "name": "N2",
-            "ports": {},
-            "instance": {
-              "id": "N2",
-              "name": "N2",
-              "type": "input",
-              "display": 0
-            },
-            "type": {
-              "name": "loadjson",
-              "shp": "round-octagon",
-              "bd": "#00f",
-              "img": "url('/img/widgets/JSONFile.png')"
-            }
-          },
-          "position": {
-            "x": 236.35373681797336,
-            "y": 278.95048143053646
-          },
-          "group": "nodes",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": false,
-          "classes": ""
-        },
-        {
-          "data": {
-            "id": "N3",
-            "name": "N3",
-            "ports": {},
-            "instance": {
-              "id": "N3",
-              "name": "N3",
-              "type": "input",
-              "display": 0
-            },
-            "type": {
-              "name": "loadgeo",
-              "shp": "round-octagon",
-              "bd": "#00f",
-              "img": "url('/img/widgets/GEOFile.png')"
-            }
-          },
-          "position": {
-            "x": 230.34640073360848,
-            "y": 434.0169646950939
-          },
-          "group": "nodes",
-          "removed": false,
-          "selected": true,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": false,
-          "classes": ""
-        },
-        {
-          "data": {
-            "id": "N4",
-            "name": "N4",
-            "ports": {},
-            "instance": {
-              "id": "N4",
-              "name": "N4",
-              "type": "input",
-              "display": 0
-            },
-            "type": {
-              "name": "loadexcel",
-              "shp": "round-octagon",
-              "bd": "#00f",
-              "img": "url('/img/widgets/XLSFile.png')"
-            }
-          },
-          "position": {
-            "x": 234.34364970197154,
-            "y": 355.97661623108667
-          },
-          "group": "nodes",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": false,
-          "classes": ""
-        },
-        {
-          "data": {
-            "id": "N5",
-            "name": "N5",
-            "ports": {
-              "A": true
-            },
-            "instance": {
-              "id": "N5",
-              "name": "N5",
-              "type": "table",
-              "display": 1
-            },
-            "type": {
-              "name": "tableplot",
-              "shp": "rectangle",
-              "bd": "#0f0",
-              "img": "url('/img/widgets/Table.png')"
-            }
-          },
-          "position": {
-            "x": 533.4761577258139,
-            "y": 179.89133425034385
-          },
-          "group": "nodes",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": false,
-          "classes": ""
-        },
-        {
-          "data": {
-            "id": "N6",
-            "name": "N6",
-            "ports": {
-              "A": true
-            },
-            "instance": {
-              "id": "N6",
-              "name": "N6",
-              "type": "table",
-              "display": 1
-            },
-            "type": {
-              "name": "tableplot",
-              "shp": "rectangle",
-              "bd": "#0f0",
-              "img": "url('/img/widgets/Table.png')"
-            }
-          },
-          "position": {
-            "x": 531.4706556625401,
-            "y": 276.93122420907844
-          },
-          "group": "nodes",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": false,
-          "classes": ""
-        },
-        {
-          "data": {
-            "id": "N8",
-            "name": "N8",
-            "ports": {
-              "A": true
-            },
-            "instance": {
-              "id": "N8",
-              "name": "N8",
-              "type": "table",
-              "display": 1
-            },
-            "type": {
-              "name": "tableplot",
-              "shp": "rectangle",
-              "bd": "#0f0",
-              "img": "url('/img/widgets/Table.png')"
-            }
-          },
-          "position": {
-            "x": 536.463778083448,
-            "y": 357.95919303071986
-          },
-          "group": "nodes",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": false,
-          "classes": ""
-        },
-        {
-          "data": {
-            "id": "N9",
-            "name": "N9",
-            "ports": {
-              "A": true
-            },
-            "instance": {
-              "id": "N9",
-              "name": "N9",
-              "type": "map",
-              "display": 1
-            },
-            "type": {
-              "name": "pointmap",
-              "shp": "ellipse",
-              "bd": "#f00",
-              "img": "url('/img/widgets/GeoMap.png')"
-            }
-          },
-          "position": {
-            "x": 543.4624025676295,
-            "y": 430.98807886290695
-          },
-          "group": "nodes",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": false,
-          "classes": ""
-        }
-      ],
-      "edges": [
-        {
-          "data": {
-            "source": "N1",
-            "target": "N5",
-            "id": "d0b41db9-21fe-4a00-8442-015323b77639",
-            "type": "e1-A",
-            "port": "A"
-          },
-          "position": {
-            "x": 0,
-            "y": 0
-          },
-          "group": "edges",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": true,
-          "classes": ""
-        },
-        {
-          "data": {
-            "source": "N2",
-            "target": "N6",
-            "id": "0fb42073-e95d-4f87-b2ce-25dcb95999d3",
-            "type": "e1-A",
-            "port": "A"
-          },
-          "position": {
-            "x": 0,
-            "y": 0
-          },
-          "group": "edges",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": true,
-          "classes": ""
-        },
-        {
-          "data": {
-            "source": "N4",
-            "target": "N8",
-            "id": "053e3b5e-403c-4fa4-b300-a0ecb340c379",
-            "type": "e1-A",
-            "port": "A"
-          },
-          "position": {
-            "x": 0,
-            "y": 0
-          },
-          "group": "edges",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": true,
-          "classes": ""
-        },
-        {
-          "data": {
-            "source": "N3",
-            "target": "N9",
-            "id": "99360e19-d3ca-44bf-b463-ab459962c3fd",
-            "type": "e1-A",
-            "port": "A"
-          },
-          "position": {
-            "x": 0,
-            "y": 0
-          },
-          "group": "edges",
-          "removed": false,
-          "selected": false,
-          "selectable": true,
-          "locked": false,
-          "grabbable": true,
-          "pannable": true,
-          "classes": ""
-        }
-      ]
-    },
-    "style": [
+    "nodes": [
       {
-        "selector": "node[name]",
-        "style": {
-          "label": "data(name)",
-          "text-valign": "bottom",
-          "text-halign": "center",
-          "background-fit": "contain",
-          "background-color": "rgb(255,255,255)",
-          "shape": "rectangle",
-          "width": "30px",
-          "height": "30px",
-          "border-width": "2px"
-        }
+        "id": "N1",
+        "position": {
+          "x": 230.4,
+          "y": 189.9
+        },
+        "visuals": {
+          "shape": "octagon",
+          "border": "#00f",
+          "icon": "/img/widgets/CSVFile.png"
+        },
+        "classname": "loadcsv"
       },
       {
-        "selector": "node[type.shp]",
-        "style": {
-          "shape": "data(type.shp)"
-        }
+        "id": "N2",
+        "position": {
+          "x": 236.4,
+          "y": 279.0
+        },
+        "visuals": {
+          "shape": "octagon",
+          "border": "#00f",
+          "icon": "/img/widgets/JSONFile.png"
+        },
+        "classname": "loadjson"
       },
       {
-        "selector": "node[type.bd]",
-        "style": {
-          "border-color": "data(type.bd)"
-        }
+        "id": "N3",
+        "position": {
+          "x": 230.3,
+          "y": 434.0
+        },
+        "visuals": {
+          "shape": "octagon",
+          "border": "#00f",
+          "icon": "/img/widgets/GEOFile.png"
+        },
+        "classname": "loadgeo"
       },
       {
-        "selector": "node[type.img]",
-        "style": {
-          "background-image": "data(type.img)"
-        }
+        "id": "N4",
+        "position": {
+          "x": 234.3,
+          "y": 356.0
+        },
+        "visuals": {
+          "shape": "octagon",
+          "border": "#00f",
+          "icon": "/img/widgets/XLSFile.png"
+        },
+        "classname": "loadexcel"
       },
       {
-        "selector": "edge",
-        "style": {
-          "width": "3px",
-          "line-color": "rgb(204,204,204)",
-          "target-arrow-color": "rgb(204,204,204)",
-          "target-arrow-shape": "triangle",
-          "curve-style": "bezier"
-        }
+        "id": "N5",
+        "position": {
+          "x": 533.5,
+          "y": 179.9
+        },
+        "visuals": {
+          "shape": "rect",
+          "border": "#0f0",
+          "icon": "/img/widgets/Table.png"
+        },
+        "classname": "tableplot"
       },
       {
-        "selector": "edge[type]",
-        "style": {
-          "label": "data(type)",
-          "font-size": "10px",
-          "text-rotation": "autorotate",
-          "text-margin-x": "0px",
-          "text-margin-y": "0px"
-        }
+        "id": "N6",
+        "position": {
+          "x": 531.5,
+          "y": 276.9
+        },
+        "visuals": {
+          "shape": "rect",
+          "border": "#0f0",
+          "icon": "/img/widgets/Table.png"
+        },
+        "classname": "tableplot"
       },
       {
-        "selector": "edge[dark]",
-        "style": {
-          "color": "rgb(255,136,136)",
-          "background-color": "rgb(0,0,0)"
-        }
+        "id": "N8",
+        "position": {
+          "x": 536.5,
+          "y": 358.0
+        },
+        "visuals": {
+          "shape": "rect",
+          "border": "#0f0",
+          "icon": "/img/widgets/Table.png"
+        },
+        "classname": "tableplot"
       },
       {
-        "selector": ".eh-preview",
-        "style": {
-          "opacity": "1",
-          "background-color": "rgb(255,0,0)",
-          "line-color": "rgb(255,0,0)",
-          "target-arrow-color": "rgb(0,0,255)",
-          "source-arrow-color": "rgb(255,0,0)"
-        }
-      },
-      {
-        "selector": ".eh-ghost-edge",
-        "style": {
-          "opacity": "0",
-          "background-color": "rgb(0,128,0)",
-          "line-color": "rgb(0,128,0)",
-          "target-arrow-color": "rgb(0,0,255)",
-          "source-arrow-color": "rgb(255,0,0)"
-        }
-      },
-      {
-        "selector": ".eh-source",
-        "style": {
-          "border-width": "2px",
-          "border-color": "rgb(255,0,0)"
-        }
-      },
-      {
-        "selector": ".eh-target",
-        "style": {
-          "border-width": "2px",
-          "border-color": "rgb(0,0,255)"
-        }
+        "id": "N9",
+        "position": {
+          "x": 543.5,
+          "y": 431.0
+        },
+        "visuals": {
+          "shape": "circle",
+          "border": "#f00",
+          "icon": "/img/widgets/GeoMap.png"
+        },
+        "classname": "pointmap"
       }
     ],
-    "data": {},
-    "zoomingEnabled": true,
-    "userZoomingEnabled": true,
-    "zoom": 1,
-    "minZoom": 0.5,
-    "maxZoom": 10,
-    "panningEnabled": true,
-    "userPanningEnabled": true,
-    "pan": {
-      "x": 0,
-      "y": 0
-    },
-    "boxSelectionEnabled": true,
-    "renderer": {
-      "name": "canvas"
-    },
-    "wheelSensitivity": 0.2
+    "edges": [
+      {
+        "id": "d0b41db9-21fe-4a00-8442-015323b77639",
+        "from": "N1",
+        "to": "N5",
+        "toPort": "A",
+        "label": "e1-A"
+      },
+      {
+        "id": "0fb42073-e95d-4f87-b2ce-25dcb95999d3",
+        "from": "N2",
+        "to": "N6",
+        "toPort": "A",
+        "label": "e1-A"
+      },
+      {
+        "id": "053e3b5e-403c-4fa4-b300-a0ecb340c379",
+        "from": "N4",
+        "to": "N8",
+        "toPort": "A",
+        "label": "e1-A"
+      },
+      {
+        "id": "99360e19-d3ca-44bf-b463-ab459962c3fd",
+        "from": "N3",
+        "to": "N9",
+        "toPort": "A",
+        "label": "e1-A"
+      }
+    ]
   },
   "nodes": [
     {
       "id": "N1",
       "name": "N1",
       "classname": "loadcsv",
+      "sigs": [],
       "config": {
         "pop": "value",
         "options": [
@@ -488,12 +167,13 @@
           }
         ]
       },
-      "sigs": []
+      "specs": []
     },
     {
       "id": "N2",
       "name": "N2",
       "classname": "loadjson",
+      "sigs": [],
       "config": {
         "pop": "value",
         "options": [
@@ -517,12 +197,13 @@
           }
         ]
       },
-      "sigs": []
+      "specs": []
     },
     {
       "id": "N3",
       "name": "N3",
       "classname": "loadgeo",
+      "sigs": [],
       "config": {
         "pop": "value",
         "options": [
@@ -546,12 +227,13 @@
           }
         ]
       },
-      "sigs": []
+      "specs": []
     },
     {
       "id": "N4",
       "name": "N4",
       "classname": "loadexcel",
+      "sigs": [],
       "config": {
         "pop": "value",
         "options": [
@@ -581,55 +263,59 @@
           }
         ]
       },
-      "sigs": []
+      "specs": []
     },
     {
       "id": "N5",
       "name": "N5",
       "classname": "tableplot",
-      "config": {},
       "sigs": [
         {
           "signal": "UPD-N1",
           "port": "A"
         }
-      ]
+      ],
+      "config": {},
+      "specs": []
     },
     {
       "id": "N6",
       "name": "N6",
       "classname": "tableplot",
-      "config": {},
       "sigs": [
         {
           "signal": "UPD-N2",
           "port": "A"
         }
-      ]
+      ],
+      "config": {},
+      "specs": []
     },
     {
       "id": "N8",
       "name": "N8",
       "classname": "tableplot",
-      "config": {},
       "sigs": [
         {
           "signal": "UPD-N4",
           "port": "A"
         }
-      ]
+      ],
+      "config": {},
+      "specs": []
     },
     {
       "id": "N9",
       "name": "N9",
       "classname": "pointmap",
-      "config": {},
       "sigs": [
         {
           "signal": "UPD-N3",
           "port": "A"
         }
-      ]
+      ],
+      "config": {},
+      "specs": []
     }
   ],
   "data": [
@@ -3947,6 +3633,7 @@
     "link": "",
     "tags": [],
     "category": "",
-    "text": ""
+    "text": "",
+    "agentTasks": []
   }
 }

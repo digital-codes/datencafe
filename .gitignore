@@ -19,6 +19,10 @@ Thumbs.db
 UserInterfaceState.xcuserstate
 $RECYCLE.BIN/
 
+#tmp fir
+tmp
+
+#
 vendor/*
 !vendor/xlsx-0.19.3.tgz
 !vendor/dflib-0.2.0.tgz
