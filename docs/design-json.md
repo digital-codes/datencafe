@@ -86,7 +86,11 @@ position rounding.
    - errors (import refused): missing sections (`version, flow, nodes,
      data, next, story`), unknown version, duplicate flow node/edge ids,
      edges referencing undeclared nodes, unknown `classname` (flow or
-     nodes), malformed records;
+     nodes), malformed records, **cycles** (a cyclic flow is refused with
+     the offending path — pipelines are directed-acyclic graphs, see the
+     `pipeline-dag` capability; the tracker in
+     `src/services/pipelineDag.ts` derives per-node validity states and
+     feeds the canvas star/dotted-edge visuals);
    - warnings (accepted, logged): missing `visuals`/position, edge without
      a target port, missing `sigs`.
    Edge `toPort`s are checked against the node class's declared ports —
