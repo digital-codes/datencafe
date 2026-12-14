@@ -39,13 +39,19 @@ export interface PreviewData {
 // declared input ports — so the model knows what each node is, what it
 // needs and whether/when it can be configured (option details stay
 // per-node runtime knowledge learned via getState)
+export interface CatalogPort {
+  id: string;
+  kind?: string; // dataframe | featureset (change geo-bridge-nodes)
+}
+
 export interface CatalogEntry {
   id: string;
   group: string;
   display: boolean;
   label: string;
   info: string;
-  inputs: string[];
+  inputs: CatalogPort[];
+  out: string; // declared output kind: dataframe | featureset
 }
 
 export interface CatalogDigest {

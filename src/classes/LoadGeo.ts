@@ -7,10 +7,9 @@ import { StorageTypes } from "@/services/GlobalDefs";
 import testFetch from "@/services/TestFetch";
 
 import proj4 from 'proj4'
-// EPSG is frequently used in Germany
-const EPSG25832 = '+proj=utm +zone=32 +ellps=GRS80 +units=m +no_defs';
-// EPSG4326 is WGS84, default for Leaflet
-const EPSG4326 = '+proj=longlat +datum=WGS84 +no_defs';
+import { CRS_DEFS } from "@/services/geoCrs";
+const EPSG25832 = CRS_DEFS["EPSG:25832"];
+const EPSG4326 = CRS_DEFS["EPSG:4326"];
 // Example coordinates in EPSG:25832
 // const coordinates = [500000, 5700000];
 // Perform the transformation

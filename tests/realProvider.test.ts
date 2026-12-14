@@ -48,6 +48,7 @@ useDesignOps().register({
         id,
         group: String(def.group ?? ""),
         display: def.display === true,
+        out: def.out === "featureset" ? "featureset" : "dataframe",
         label: String(def.en?.label ?? id),
         info: String(def.en?.info ?? ""),
         inputs: [],

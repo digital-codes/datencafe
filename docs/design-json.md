@@ -169,6 +169,21 @@ is covered by the unit suite:
   (`src/services/pipelineGraph.ts` keeps the shape mapping helpers and the
   legacy reader as the 0.7 migration source).
 
+## Node catalog typing (dataframe / featureset)
+
+`nodeTypes.json` entries may declare the data types an edge carries
+(change `geo-bridge-nodes`): a node class produces exactly one output type —
+`"out": "dataframe"` (the default) or `"out": "featureset"` — so the type of
+an edge is fully determined by its source node's class. Typed consumers add
+an `"in"` map of port kinds (`"in": { "A": "featureset", "B": "dataframe" }`,
+e.g. `gpmerge`). WorkFlow attaches these to the canvas as
+`NodeConfig.outputKind` / `NodePort.kind`, which makes the dataPipes
+kind-mismatch connect check a live sieve; mixed-type consumers additionally
+re-verify structurally at compute time (e.g. `gpmerge` refuses two feature
+collections or two dataframes without publishing). The geo bridge nodes
+live in `src/classes/GeoCreate.ts` / `GpCopy.ts` / `GpMerge.ts` with the
+shared CRS helpers in `src/services/geoCrs.ts`.
+
 ## Shipped story assets
 
 The story/design JSONs under `public/assets/stories/` are stored in the

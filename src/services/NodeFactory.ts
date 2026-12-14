@@ -24,6 +24,9 @@ import { AddCols } from "@/classes/AddCols";
 import { RenameCols } from "@/classes/RenameCols";
 import { GrpItems } from "@/classes/GrpItems";
 import { PointMap } from "@/classes/PointMap";
+import { GeoCreate } from "@/classes/GeoCreate";
+import { GpCopy } from "@/classes/GpCopy";
+import { GpMerge } from "@/classes/GpMerge";
 import { RealTime } from "@/classes/RealTime";
 
 // instance generator
@@ -49,6 +52,12 @@ export const nodeFactory = async (id: string, type: any) => {
       return await new KmeansCluster(id, type);
     case "pointmap":
       return await new PointMap(id, type);
+    case "geocreate":
+      return await new GeoCreate(id, type);
+    case "gpcopy":
+      return await new GpCopy(id, type);
+    case "gpmerge":
+      return await new GpMerge(id, type);
     case "linregress":
       return await new LinRegress(id, type);
     case "addrows":

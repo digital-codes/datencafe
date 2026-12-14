@@ -35,12 +35,73 @@
     "exturl": true,
     "backend": false
   },
+  "geocreate": {
+    "name": "geocreate",
+    "group": "processing",
+    "implemented": true,
+    "thumb": "/img/widgets/GeoTransform.png",
+    "consent": false,
+    "out": "featureset",
+    "in": { "A": "dataframe", "B": "dataframe" },
+    "en": {
+      "label": "Create point features",
+      "info": "Builds a point FeatureCollection from a properties frame (A) and a coordinate frame (B); CRS configurable."
+    },
+    "de": {
+      "label": "Punkt-Features erzeugen",
+      "info": "Erzeugt eine Punkt-FeatureCollection aus Properties (A) und Koordinaten (B); CRS konfigurierbar."
+    },
+    "expert": false,
+    "exturl": false,
+    "backend": false
+  },
+  "gpcopy": {
+    "name": "gpcopy",
+    "group": "processing",
+    "implemented": true,
+    "thumb": "/img/widgets/Geocoding.png",
+    "consent": false,
+    "out": "dataframe",
+    "in": { "A": "featureset" },
+    "en": {
+      "label": "Copy geo properties",
+      "info": "Extracts the feature properties as a dataframe, plus a feature index column."
+    },
+    "de": {
+      "label": "Geo-Properties kopieren",
+      "info": "Extrahiert die Feature-Properties als Dataframe, plus Feature-Index-Spalte."
+    },
+    "expert": false,
+    "exturl": false,
+    "backend": false
+  },
+  "gpmerge": {
+    "name": "gpmerge",
+    "group": "processing",
+    "implemented": true,
+    "thumb": "/img/widgets/MergeData.png",
+    "consent": false,
+    "out": "featureset",
+    "in": { "A": "featureset", "B": "dataframe" },
+    "en": {
+      "label": "Merge geo properties",
+      "info": "Combines a FeatureCollection (A) with a properties dataframe (B): merge adds columns, overwrite replaces the properties."
+    },
+    "de": {
+      "label": "Geo-Properties mergen",
+      "info": "Verbindet eine FeatureCollection (A) mit einem Properties-Dataframe (B): merge ergänzt Spalten, overwrite ersetzt die Properties."
+    },
+    "expert": false,
+    "exturl": false,
+    "backend": false
+  },
   "loadgeo": {
     "name": "loadgeo",
     "group": "source",
     "implemented": true,
     "thumb": "/img/widgets/GEOFile.png",
     "consent": false,
+    "out": "featureset",
     "en": {
       "label": "Load GeoJSON file",
       "info": "Loads GeoJSON from a URL for map nodes."
@@ -221,6 +282,7 @@
     "implemented": true,
     "thumb": "/img/widgets/GeoMap.png",
     "consent": false,
+    "in": { "A": "featureset" },
     "en": {
       "label": "Geo Map",
       "info": "Map with the GeoJSON features of its input rendered automatically — NO options, no configuration needed. Popups show feature property 'name' (polygons) / 'NAME' (points)."

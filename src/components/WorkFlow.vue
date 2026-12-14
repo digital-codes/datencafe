@@ -190,6 +190,28 @@ const cyLoading = ref(0); // protection for story load ?
 // input-port occupancy per node id (former cytoscape node data.ports map)
 const portState = ref<Record<string, Record<string, boolean>>>({});
 
+// ---- edge typing (change geo-bridge-nodes) --------------------------------
+// the type of an edge is the source node's type: one node class produces
+// exactly one output type, declared in the nodeTypes catalog (`out`, default
+// "dataframe"); typed consumers declare their port kinds per catalog `in` —
+// this makes the dataPipes kind-mismatch connection check a live sieve
+type PortKind = "dataframe" | "featureset";
+
+function catalogOutKind(classname: string): PortKind {
+  const out = (nodeTypeDefs[classname] as any)?.out;
+  return out === "featureset" ? "featureset" : "dataframe";
+}
+
+function canvasInputs(classname: string, ports: string[]): Array<{ id: string; kind?: PortKind }> {
+  const inMap = (nodeTypeDefs[classname] as any)?.in as
+    | Record<string, string>
+    | undefined;
+  return ports.map((p) => ({
+    id: p,
+    ...(inMap?.[p] ? { kind: inMap[p] as PortKind } : {}),
+  }));
+}
+
 // pipeline DAG tracker (change pipeline-dag-tracking): per-node validity
 // derived from the graph — sources/diffusion over edges instead of trusting
 // every class to forward its own update signal
@@ -1303,7 +1325,8 @@ async function createFlowNode(
     shape: visual.pipes,
     borderColor: visual.border,
     label: newId,
-    inputs: (instance.ports as string[]).map((p: string) => ({ id: p })),
+    outputKind: catalogOutKind(nodeType),
+    inputs: canvasInputs(nodeType, instance.ports as string[]),
   };
   if (nodeIcon) cfg.icon = nodeIcon;
   pipeline.value?.addNode(cfg);
@@ -1526,7 +1549,8 @@ async function initFlow(design: any) {
           const nodeCfg: NodeConfig = {
             id: n.id, x: place.x, y: place.y, size: visual.size,
             shape: visual.pipes, borderColor: visual.border, label: n.id,
-            inputs: (instance.ports as string[]).map((p: string) => ({ id: p })),
+            outputKind: catalogOutKind(n.classname),
+            inputs: canvasInputs(n.classname, instance.ports as string[]),
           };
           if (thumb) nodeCfg.icon = thumb;
           pipeline.value?.addNode(nodeCfg);
@@ -1536,7 +1560,8 @@ async function initFlow(design: any) {
             borderColor: visual.border,
             size: visual.size,
             label: n.id,
-            inputs: (instance.ports as string[]).map((p: string) => ({ id: p })),
+            outputKind: catalogOutKind(n.classname),
+            inputs: canvasInputs(n.classname, instance.ports as string[]),
           };
           if (thumb) styles.icon = thumb;
           pipeline.value?.modifyNodeStyle(n.id, styles);
@@ -1702,7 +1727,8 @@ async function reAddNode(node: NodeSnapshot): Promise<boolean> {
       shape: visual.pipes,
       borderColor: visual.border,
       label: json.id,
-      inputs: (instance.ports as string[]).map((p: string) => ({ id: p })),
+      outputKind: catalogOutKind(json.classname),
+      inputs: canvasInputs(json.classname, instance.ports as string[]),
     };
     if (thumb) nodeCfg.icon = thumb;
     pipeline.value?.addNode(nodeCfg);
@@ -1943,6 +1969,7 @@ designOps.register({
       kmeanscluster: ["A"], pointmap: ["A"],
       addrows: ["A", "B"], addcols: ["A", "B"], joindata: ["A", "B"],
       renamecols: ["A"], grpitems: ["A"], selrows: ["A", "B"], selvalues: ["A"],
+      geocreate: ["A", "B"], gpcopy: ["A"], gpmerge: ["A", "B"],
     };
     const lang = userStore.getLang();
     return {
@@ -1953,13 +1980,18 @@ designOps.register({
             label?: string;
             info?: string;
           };
+          const inKinds = (defs as any).in as Record<string, string> | undefined;
           return {
             id,
             group: String((defs as any).group ?? ""),
             display: (defs as any).display === true,
             label: String(texts.label ?? id),
             info: boundCatalogInfo(String(texts.info ?? "")),
-            inputs: INPUT_PORTS[id] ?? [],
+            inputs: (INPUT_PORTS[id] ?? []).map((p) => ({
+              id: p,
+              ...(inKinds?.[p] ? { kind: inKinds[p] } : {}),
+            })),
+            out: catalogOutKind(id),
           };
         }),
     };
