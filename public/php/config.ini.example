@@ -23,7 +23,7 @@ timeout = 300
 ; (tools/agentIndex.py --tier local) must be built with a COMPATIBLE model:
 ; BGE-M3 stays BGE-M3 across hosts/vector dims.
 emburl = http://127.0.0.1:11434/v1/embeddings
-embmd = BAAI/bge-m3
+embmdl = BAAI/bge-m3
 ; empty if the endpoint does not need a key
 embkey =
 ; optional, seconds for the embedding call (default 120)
@@ -44,7 +44,7 @@ timeout = 180
 ; #embeddings — remote-tier embedding endpoint (hosted, same model family
 ; as the index build: e.g. deepinfra BAAI/bge-m3)
 emburl = https://api.deepinfra.com/v1/embeddings
-embmd = BAAI/bge-m3
+embmdl = BAAI/bge-m3
 embkey = CHANGE-ME
 ; embtimeout = 120
 

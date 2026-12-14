@@ -153,7 +153,7 @@ if (!$EMBED || (string) ($EMBED['emburl'] ?? '') === '') {
 }
 $timeoutSec = (int) ($EMBED['embtimeout'] ?? 120);
 try {
-    $vec = embedQuery((string) $EMBED['emburl'], (string) ($EMBED['embmd'] ?? 'BAAI/bge-m3'), (string) ($EMBED['embkey'] ?? ''), $query, $timeoutSec);
+    $vec = embedQuery((string) $EMBED['emburl'], (string) ($EMBED['embmdl'] ?? 'BAAI/bge-m3'), (string) ($EMBED['embkey'] ?? ''), $query, $timeoutSec);
 } catch (RuntimeException $e) {
     http_response_code(502);
     exit(json_encode(['status' => 'error', 'error' => $e->getMessage()]));
