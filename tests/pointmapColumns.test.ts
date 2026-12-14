@@ -43,6 +43,12 @@ describe('propertyKeys / rebuildOptions', () => {
     expect(rebuilt.find((o) => o.id === 'text1')!.current).toBe(NONE); // key gone
     expect(rebuilt.find((o) => o.id === 'text2')!.current).toBe('name');
     expect(rebuilt.find((o) => o.id === 'text3')!.current).toBe(NONE);
+    // the value lists must carry the NEW keys (the raw "none" entry + both),
+    // otherwise the config popover renders empty selects
+    for (const o of rebuilt) {
+      expect(o.value).toEqual(['-', 'name', 'pop']);
+    }
+    expect(rebuilt[0].id).toBe('color');
   });
 });
 

@@ -27,8 +27,9 @@ export function optionValues(keys: string[]): string[] {
 
 /**
  * Rebuild the four column options (color, text1..3) for a new key set:
- * value lists follow the new keys, still-valid selections survive
- * (the restoreCurrents selective rule, applied inline).
+ * the FULL option records come back — value lists follow the new keys,
+ * still-valid selections survive (the restoreCurrents selective rule,
+ * applied inline). Callers spread these over the stored options.
  */
 export function rebuildOptions(
   options: Array<Record<string, any>>,
@@ -43,7 +44,7 @@ export function rebuildOptions(
       typeof prev === "string" && prev !== "" && values.includes(prev)
         ? prev
         : NONE;
-    return { id, current };
+    return { id, current, value: [...values] };
   });
 }
 
