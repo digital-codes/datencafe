@@ -6,6 +6,9 @@
 basedir.txt
 public/php/basedir.txt
 
+# runtime artifacts of the corsProxy (test scratch files)
+public/php/CORS*
+
 # 
 *~
 *.sw[mnpcod]
