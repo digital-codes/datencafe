@@ -89,6 +89,22 @@
         "Several renames/drops go into ONE configureNode call, verify with getPreview and report the resulting column set."
       ],
       "notes": "The rename option values are free-form (no select list). Dropping ALL columns leaves an empty table — keep only what the user asked to keep. Unknown option ids are refused with the valid column list."
+    },
+    {
+      "id": "multi-file-union-totals",
+      "title": "Totals across multiple schema-identical files (stack + aggregate)",
+      "summary": "Several files with identical columns (each file one level of a category, e.g. one age group) are stacked into one table and reduced to totals per key columns (e.g. Stadtteil + Jahr) with the aggvalues GROUP BY node.",
+      "goal": "One table with one row per key combination holding the aggregated values (e.g. sums) across ALL stacked files.",
+      "steps": [
+        "Load EVERY file with its own 'loadcsv' node (one URL per file) and read the real columns via getPreview/getState on one loaded table — no column names invented.",
+        "Stack the tables bottom-up with 'addrows': addNode 'addrows', connectNode file1 -> addrows (port A) and file2 -> addrows (port B); for every further file connect the previous addrows -> next addrows (A) and the next file -> (B). All files MUST have identical column names and types.",
+        "addNode 'aggvalues' and connectNode the LAST addrows -> aggvalues (port A).",
+        "getState aggvalues: every column carries one role option — configureNode with the EXPLICIT roles, e.g. {Stadtteil: 'Group', Jahr: 'Group', Personen: 'Sum', ...}. Several Group columns are allowed (that is the GROUP BY key); numeric columns offer Sum/Count/Min/Max/Mean/Median, text columns only Group/Ignore. Every column is either a key, an aggregate, or dropped (Ignore).",
+        "Missing values in aggregate columns follow the node 'fillna' option (0/Backfill/Forwardfill, default 0) — 0 for totals over sparse columns; Forwardfill/Backfill carry the previous/next valid value for longer missing runs.",
+        "addNode 'tableplot' and connectNode aggvalues -> tableplot to show the totals table.",
+        "Verify with getPreview on tableplot: compare one key combination's total against the summed source rows of the stacked table, then report what was built."
+      ],
+      "notes": "Never use grpitems for aggregation: it only emits the DISTINCT values of one column, it does NOT aggregate. The addcols Add-chain alternative (adding file B's value columns onto file A's result) works ONLY when all inputs have identical row counts AND identical key order — different row counts abort loudly, a different ORDER fails SILENTLY (mislabelled totals); aggvalues is the robust keyed path. Fill strategies: 0 is sum-neutral, Backfill takes the next valid value, Forwardfill the previous; Group columns are never filled."
     }
   ]
 }

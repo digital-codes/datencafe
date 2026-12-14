@@ -250,8 +250,18 @@ instead of guessing. The configurability classes the `info` texts encode
 | class | input ports | options |
 |---|---|---|
 | `loadcsv`, `loadjson`, `loadgeo`, `loadexcel`, `randomgen`, `realtime`, `datainfo` | none / A | **immediately** (static options, e.g. url, cols, run) |
-| `lineplot`, `barplot`, `scatterplot`, `histoplot`, `linregress`, `kmeanscluster`, `pointmap`, `addcols`, `renamecols`, `joindata`, `grpitems`, `selrows`, `selvalues` | A [B] | **only after data is connected** (built from the live schema — read `getState`) |
+| `lineplot`, `barplot`, `scatterplot`, `histoplot`, `linregress`, `kmeanscluster`, `pointmap`, `addcols`, `renamecols`, `joindata`, `grpitems`, `aggvalues`, `selrows`, `selvalues` | A [B] | **only after data is connected** (built from the live schema — read `getState`) |
 | `tableplot`, `addrows` | A [B] | **none** — these render/stack as-is and cannot be configured |
+
+Capability reminders for planning (2026-12-14, SQL-style catalog texts):
+`grpitems` emits the DISTINCT values of one column — it is the value-list
+helper for `selrows` port B, **not** an aggregation (`aggvalues` is the
+GROUP BY node: per-column roles `Group`/`Ignore`, numeric-only
+aggregates `Sum`/`Count`/`Min`/`Max`/`Mean`/`Median`, node-level `fillna`
+option with `0`/`Backfill`/`Forwardfill` — default `0` — that fills missing
+values in every aggregate column before the aggregate). `addcols` is a
+row-aligned two-input combiner: both inputs required, row counts must match
+exactly, no join key, and it cannot create constant/literal columns.
 
 Empty `options` in `getState` after connecting data means "not
 configurable"; `configureNode` refuses such attempts naming the fact.

@@ -18,6 +18,7 @@ const { LoadCsv } = await import("@/classes/LoadCsv");
 const { JoinData } = await import("@/classes/JoinData");
 const { RenameCols } = await import("@/classes/RenameCols");
 const { GrpItems } = await import("@/classes/GrpItems");
+const { AggValues } = await import("@/classes/AggValues");
 const { LinePlot } = await import("@/classes/LinePlot");
 const { RealTime } = await import("@/classes/RealTime");
 const {
@@ -57,8 +58,9 @@ class FakeSocket {
 
 // ---------------------------------------------------------------
 // fixture: srcA (month,sales) + srcB (month,price) -> join1 -> ren1 ->
-// grp1, ren1 -> vis1, realtime rt1 isolated. Saved choices: join on month
-// with mode outer, rename sales -> revenue, group by revenue.
+// grp1, ren1 -> vis1, realtime rt1 isolated, srcC -> agg1. Saved choices:
+// join on month with mode outer, rename sales -> revenue, group by revenue,
+// aggregate cat/val with fillna Backfill.
 
 const srcA = [
   { month: "Jan", sales: 1 },
@@ -69,6 +71,11 @@ const srcB = [
   { month: "Jan", price: 10 },
   { month: "Feb", price: 20 },
   { month: "Apr", price: 40 },
+];
+const srcC = [
+  { cat: "A", val: 1 },
+  { cat: "A", val: NaN },
+  { cat: "B", val: 3 },
 ];
 
 const edges = [
@@ -139,6 +146,20 @@ const specLessNodes = [
     sigs: [{ signal: "UPD-ren1", port: "A" }],
   },
   {
+    id: "agg1",
+    name: "agg1",
+    classname: "aggvalues",
+    config: {
+      pop: "mixed",
+      options: [
+        { id: "fillna", type: "string", label: "Fill NA (aggregates)", select: true, current: "Backfill" },
+        { id: "cat", type: "string", label: "cat", select: true, current: "Group" },
+        { id: "val", type: "string", label: "val", select: true, current: "Sum" },
+      ],
+    },
+    sigs: [{ signal: "UPD-srcC", port: "A" }],
+  },
+  {
     id: "vis1",
     name: "vis1",
     classname: "lineplot",
@@ -190,6 +211,7 @@ function makeDoc(fullData: boolean) {
     data: [
       { id: "srcA", data: fullData ? srcA : {}, root: true, loaded: fullData, meta: {} },
       { id: "srcB", data: fullData ? srcB : {}, root: true, loaded: fullData, meta: {} },
+      { id: "srcC", data: fullData ? srcC : {}, root: true, loaded: fullData, meta: {} },
     ],
     next: 8,
     story: { title: "Round Trip", author: "phase07" },
@@ -206,6 +228,7 @@ async function simulateImport(design: any) {
     joindata: (id: string) => new JoinData(id, {}),
     renamecols: (id: string) => new RenameCols(id, {}),
     grpitems: (id: string) => new GrpItems(id, {}),
+    aggvalues: (id: string) => new AggValues(id, {}),
     lineplot: (id: string) => {
       const plot: any = new LinePlot(id, {});
       plot.draw = async () => {}; // jsdom: no echarts canvas target
@@ -279,7 +302,7 @@ describe("0.8 design exchange round trip", () => {
     createdLegacy = await simulateImport(doc);
 
     // no graph wiring here beyond signals: trigger the roots like initFlow
-    await emitRoots(["srcA", "srcB"]);
+    await emitRoots(["srcA", "srcB", "srcC"]);
 
     // join: rebuilt WITH restored selections (mode + join keys)
     const join = createdLegacy.find((i) => i.id == "join1");
@@ -307,6 +330,15 @@ describe("0.8 design exchange round trip", () => {
     expect(grp.config.options[0].current).toBe("revenue");
     expect(DcNode.providers.hasData("grp1")).toBe(true);
 
+    // aggvalues: saved roles + fill strategy survived and the aggregate ran
+    const agg = createdLegacy.find((i) => i.id == "agg1");
+    expect(agg.config.options.find((o: any) => o.id == "cat").current).toBe("Group");
+    expect(agg.config.options.find((o: any) => o.id == "val").current).toBe("Sum");
+    expect(agg.config.options.find((o: any) => o.id == "fillna").current).toBe("Backfill");
+    expect(DcNode.providers.hasData("agg1")).toBe(true);
+    const aggregated = new DataFrame(DcNode.providers.getDataById("agg1"));
+    expect(aggregated.columnNames()).toEqual(["cat", "val"]);
+
     // viz node: saved axis restored after its own rebuild+merge
     const vis = createdLegacy.find((i) => i.id == "vis1");
     expect(
@@ -326,7 +358,7 @@ describe("0.8 design exchange round trip", () => {
     const doc = makeDoc(true);
     DcNode.providers.init(doc.data);
     createdLegacy = await simulateImport(doc);
-    await emitRoots(["srcA", "srcB"]);
+    await emitRoots(["srcA", "srcB", "srcC"]);
     const before = liveNodes(createdLegacy);
 
     // simulate generateFlowUrl: flow section from the live list, node
@@ -355,6 +387,7 @@ describe("0.8 design exchange round trip", () => {
         joindata: { ports: ["A", "B"] },
         renamecols: { ports: ["A"] },
         grpitems: { ports: ["A"] },
+        aggvalues: { ports: ["A"] },
         lineplot: { ports: ["A"] },
         realtime: { ports: [] },
       }).filter((i) => i.severity === "error")
@@ -367,7 +400,7 @@ describe("0.8 design exchange round trip", () => {
     DcNode.providers.clear();
     DcNode.providers.init(exported.data);
     createdRoundTrip = await simulateImport(exported);
-    await emitRoots(["srcA", "srcB"]);
+    await emitRoots(["srcA", "srcB", "srcC"]);
     const afterNodes = liveNodes(createdRoundTrip);
 
     // node records equal: config, sigs and specs reproduced
@@ -386,6 +419,9 @@ describe("0.8 design exchange round trip", () => {
     const renamed = new DataFrame(DcNode.providers.getDataById("ren1"));
     expect(renamed.columnNames()).toEqual(["month", "revenue", "price"]);
     expect(DcNode.providers.hasData("grp1")).toBe(true);
+    expect(DcNode.providers.hasData("agg1")).toBe(true);
+    const reAggregated = new DataFrame(DcNode.providers.getDataById("agg1"));
+    expect(reAggregated.columnNames()).toEqual(["cat", "val"]);
     // realtime still idle on re-import
     expect(FakeSocket.instances.length).toBe(0);
   });

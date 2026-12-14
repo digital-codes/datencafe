@@ -46,6 +46,7 @@ describe("agent recipes (skills layer)", () => {
     expect(list.map((r) => r.id)).toContain("geojson-wrapped-in-json");
     expect(list.map((r) => r.id)).toContain("show-geo-map");
     expect(list.map((r) => r.id)).toContain("drop-or-rename-columns");
+    expect(list.map((r) => r.id)).toContain("multi-file-union-totals");
   });
 
   it("get_recipe returns the full ordered steps; unknown ids self-correct", async () => {
@@ -112,6 +113,29 @@ describe("agent recipes (skills layer)", () => {
     expect(dropBlob).toContain("''");
     expect(dropBlob).toContain("configureNode");
     expect(dropBlob).toContain("getPreview");
+
+    const totals = (await executeTool("get_recipe", { id: "multi-file-union-totals" }, ctx)) as {
+      ok: boolean;
+      result?: { steps: string[]; notes: string };
+    };
+    expect(totals.ok).toBe(true);
+    const totalsBlob = totals.result!.steps.join(" ");
+    // the flow: per-file loadcsv -> addrows chain -> aggvalues GROUP BY -> table
+    expect(totalsBlob).toContain("loadcsv");
+    expect(totalsBlob).toContain("addrows");
+    expect(totalsBlob).toContain("aggvalues");
+    expect(totalsBlob).toContain("Group");
+    expect(totalsBlob).toContain("'Sum'");
+    expect(totalsBlob).toContain("tableplot");
+    expect(totalsBlob).toContain("getPreview");
+    // the notes carry the addcols Add-chain precondition and the fillna choices
+    const totalsNotes = totals.result!.notes;
+    expect(totalsNotes).toContain("does NOT aggregate");
+    expect(totalsNotes).toContain("identical row counts");
+    expect(totalsNotes).toContain("identical key order");
+    expect(totalsNotes).toContain("0 is sum-neutral");
+    expect(totalsNotes).toContain("Backfill");
+    expect(totalsNotes).toContain("Forwardfill");
 
     const bad = (await executeTool("get_recipe", { id: "nope" }, ctx)) as {
       ok: boolean;

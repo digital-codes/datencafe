@@ -92,8 +92,17 @@ export class RenameCols extends DcNode {
         )
       }
       // merge surviving saved renames after the rebuild — a stored current
-      // is restored onto the still-existing column (free-form option rule)
+      // is restored onto the still-existing column (free-form option rule).
+      // An EMPTY stored target (a DROP) must survive too — the generic
+      // restoreCurrents skips empty currents by design, so it is re-applied
+      // here explicitly (owner report 2026-12-14: drops vanished on import)
       this.restoreCurrents(storedOptions, config.options);
+      for (const o of config.options) {
+        const prev = (storedOptions ?? []).find((s) => s.id === o.id);
+        if (prev && prev.current === "") {
+          o.current = "";
+        }
+      }
       this.config = config;
       // import path: with saved selections restored the operation can run
       // at once — one re-run (the rebuild branch otherwise cancels and the

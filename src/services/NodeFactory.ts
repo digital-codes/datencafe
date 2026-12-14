@@ -23,6 +23,7 @@ import { AddRows } from "@/classes/AddRows";
 import { AddCols } from "@/classes/AddCols";
 import { RenameCols } from "@/classes/RenameCols";
 import { GrpItems } from "@/classes/GrpItems";
+import { AggValues } from "@/classes/AggValues";
 import { PointMap } from "@/classes/PointMap";
 import { GeoCreate } from "@/classes/GeoCreate";
 import { GpCopy } from "@/classes/GpCopy";
@@ -70,6 +71,8 @@ export const nodeFactory = async (id: string, type: any) => {
       return await new JoinData(id, type);
     case "grpitems":
       return await new GrpItems(id, type);
+    case "aggvalues":
+      return await new AggValues(id, type);
     case "selcell":
       return await new SelCell(id, type);
     case "selcols":

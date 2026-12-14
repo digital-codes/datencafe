@@ -35,7 +35,7 @@ validation, dependency-ordered import and choice preservation.
 - `src/classes/DcNode.ts`: `json()` now serialises `specs`;
   `restoreCurrents` gained the free-form (non-select) rule — rename targets
   restore onto still-existing columns.
-- Schema-dependent classes `joindata`, `renamecols`, `grpitems`, `addcols`:
+- Schema-dependent classes `joindata`, `renamecols`, `grpitems`, `addcols`, `aggvalues`:
   capture stored options before the specs-driven rebuild, merge survivors
   back via `restoreCurrents`, and **defer instead of clearing** when inputs
   are missing. **Behaviour change** (deliberate, spec-driven):
@@ -61,7 +61,7 @@ validation, dependency-ordered import and choice preservation.
 1. `designDoc.ts` module + tests, no behaviour change.
 2. `WorkFlow.vue` switch (validation, migration, topo-ordered init,
    export) + `GlobalDefs` version bump.
-3. `DcNode` specs restore + the four schema-dependent classes.
+3. `DcNode` specs restore + the (now five) schema-dependent classes.
 4. Documentation + full-suite verification.
 
 ## Third-party dependencies
@@ -92,7 +92,7 @@ happened in phases 02/04 or are deferred to 06).
   any future version bump (0.9+) by extending `SUPPORTED_VERSIONS` and
   adding a migration step in `designDoc.ts` — keep the "validate the
   migrated result" order.
-- The four schema-dependent classes now share the same rebuild-or-restore
+- The (now five) schema-dependent classes share the same rebuild-or-restore
   contract; if a new schema-dependent node class is added, follow the
   pattern in `JoinData.ts` (capture before rebuild → `restoreCurrents` →
   one re-run guarded by `rerunning`).

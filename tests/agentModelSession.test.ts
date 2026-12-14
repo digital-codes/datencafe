@@ -254,7 +254,7 @@ const INPUT_PORTS: Record<string, string[]> = {
   scatterplot: ["A"], histoplot: ["A"], linregress: ["A"],
   kmeanscluster: ["A"], pointmap: ["A"],
   addrows: ["A", "B"], addcols: ["A", "B"], joindata: ["A", "B"],
-  renamecols: ["A"], grpitems: ["A"], selrows: ["A", "B"], selvalues: ["A"],
+  renamecols: ["A"], grpitems: ["A"], aggvalues: ["A"], selrows: ["A", "B"], selvalues: ["A"],
 };
 
 const SELECT_MODES = ["equal", "not equal", "less", "less or equal", "greater", "greater or equal"];

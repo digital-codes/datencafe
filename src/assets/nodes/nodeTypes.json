@@ -42,7 +42,10 @@
     "thumb": "/img/widgets/GeoTransform.png",
     "consent": false,
     "out": "featureset",
-    "in": { "A": "dataframe", "B": "dataframe" },
+    "in": {
+      "A": "dataframe",
+      "B": "dataframe"
+    },
     "en": {
       "label": "Create point features",
       "info": "Builds a point FeatureCollection from a properties frame (A) and a coordinate frame (B); CRS configurable."
@@ -51,7 +54,7 @@
       "label": "Punkt-Features erzeugen",
       "info": "Erzeugt eine Punkt-FeatureCollection aus Properties (A) und Koordinaten (B); CRS konfigurierbar."
     },
-    "expert": false,
+    "expert": true,
     "exturl": false,
     "backend": false
   },
@@ -62,7 +65,9 @@
     "thumb": "/img/widgets/Geocoding.png",
     "consent": false,
     "out": "dataframe",
-    "in": { "A": "featureset" },
+    "in": {
+      "A": "featureset"
+    },
     "en": {
       "label": "Copy geo properties",
       "info": "Extracts the feature properties as a dataframe, plus a feature index column."
@@ -71,7 +76,7 @@
       "label": "Geo-Properties kopieren",
       "info": "Extrahiert die Feature-Properties als Dataframe, plus Feature-Index-Spalte."
     },
-    "expert": false,
+    "expert": true,
     "exturl": false,
     "backend": false
   },
@@ -82,7 +87,10 @@
     "thumb": "/img/widgets/MergeData.png",
     "consent": false,
     "out": "featureset",
-    "in": { "A": "featureset", "B": "dataframe" },
+    "in": {
+      "A": "featureset",
+      "B": "dataframe"
+    },
     "en": {
       "label": "Merge geo properties",
       "info": "Combines a FeatureCollection (A) with a properties dataframe (B): merge adds columns, overwrite replaces the properties."
@@ -91,7 +99,7 @@
       "label": "Geo-Properties mergen",
       "info": "Verbindet eine FeatureCollection (A) mit einem Properties-Dataframe (B): merge ergänzt Spalten, overwrite ersetzt die Properties."
     },
-    "expert": false,
+    "expert": true,
     "exturl": false,
     "backend": false
   },
@@ -282,7 +290,9 @@
     "implemented": true,
     "thumb": "/img/widgets/GeoMap.png",
     "consent": false,
-    "in": { "A": "featureset" },
+    "in": {
+      "A": "featureset"
+    },
     "en": {
       "label": "Geo Map",
       "info": "Map with the GeoJSON features of its input rendered automatically — NO options, no configuration needed. Popups show feature property 'name' (polygons) / 'NAME' (points)."
@@ -393,11 +403,11 @@
     "consent": false,
     "en": {
       "label": "Add columns",
-      "info": "Adds computed/joined columns onto input A. Options appear after both inputs are connected."
+      "info": "Row-aligned two-input column combiner: per column one op (Ignore, Only-A, Only-B, Append; numeric columns additionally Add/Sub/Mul/Div), computed element-wise row i of A with row i of B. Both inputs required, row counts must match EXACTLY, no join key. Cannot create constant or literal columns — values only come from the two inputs."
     },
     "de": {
       "label": "Spalten hinzufügen",
-      "info": "Fügt berechnete/sammengesetzte Spalten zu Eingabe A hinzu. Optionen erscheinen nach Anschluss beider Eingaben."
+      "info": "Zeilen-ausgerichteter Zwei-Eingaben-Spalten-Kombinierer: je Spalte eine Operation (Ignore, Only-A, Only-B, Append; numerische Spalten zusätzlich Add/Sub/Mul/Div), elementweise Zeile i aus A mit Zeile i aus B. Beide Eingaben nötig, Zeilenzahlen müssen EXAKT gleich sein, kein Join-Schlüssel. Kann keine Konstanten-/Literal-Spalten erzeugen — Werte kommen nur aus den beiden Eingaben."
     },
     "expert": false,
     "exturl": false,
@@ -447,11 +457,29 @@
     "consent": false,
     "en": {
       "label": "Get group item values",
-      "info": "Groups rows by column(s) and aggregates. Options appear after data is connected."
+      "info": "Emits the DISTINCT values of one column as a single-column list — data classes for SelectRows port B. NOT an aggregation: it never sums or averages (use aggvalues for GROUP BY totals)."
     },
     "de": {
       "label": "Gruppenwerte holen",
-      "info": "Gruppiert Zeilen nach Spalten und aggregiert. Optionen erscheinen nach Datenanschluss."
+      "info": "Gibt die DISTINCT-Werte einer Spalte als einspaltige Liste aus — Datenklassen für SelectRows Port B. KEINE Aggregation: es wird nichts summiert oder gemittelt (dafür aggvalues)."
+    },
+    "expert": true,
+    "exturl": false,
+    "backend": false
+  },
+  "aggvalues": {
+    "name": "aggvalues",
+    "group": "processing",
+    "implemented": true,
+    "thumb": "/img/widgets/AggregateColumns.png",
+    "consent": false,
+    "en": {
+      "label": "Aggregate values (GROUP BY)",
+      "info": "SQL GROUP BY: mark the key columns as Group (several allowed), then Sum/Count/Min/Max/Mean/Median per numeric value column; every other column is either a key or dropped (Ignore). Missing values in aggregate columns get the node fillna strategy (0/Backfill/Forwardfill). Options appear after data is connected."
+    },
+    "de": {
+      "label": "Werte aggregieren (GROUP BY)",
+      "info": "SQL GROUP BY: Schlüsselspalten auf Group setzen (mehrere erlaubt), dann Sum/Count/Min/Max/Mean/Median je numerischer Wertspalte; jede andere Spalte ist entweder Schlüssel oder wird entfernt (Ignore). Fehlende Werte in Aggregatspalten werden nach der fillna-Strategie des Knotens gefüllt (0/Backfill/Forwardfill). Optionen erscheinen nach Datenanschluss."
     },
     "expert": true,
     "exturl": false,

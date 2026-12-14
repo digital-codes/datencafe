@@ -113,8 +113,8 @@ position rounding.
 ## Choice preservation on import
 
 Saved selections survive the import in three layers (see
-`src/classes/DcNode.ts` → `restoreCurrents` and the four schema-dependent
-classes):
+`src/classes/DcNode.ts` → `restoreCurrents` and the five
+schema-dependent classes):
 
 1. **Specs restore** — because node records carry the `specs` the node last
    ran against, a first update finds the input schema unchanged and does
@@ -122,13 +122,16 @@ classes):
    (this is the normal path for 0.8 exports).
 2. **Rebuild + merge** — when the upstream schema genuinely changed (or a
    legacy document supplies no specs), the schema-dependent classes
-   (`joindata`, `renamecols`, `grpitems`, `addcols`) capture their stored
-   options *before* rebuilding from the inputs and merge survivors back:
+   (`joindata`, `renamecols`, `grpitems`, `addcols`, `aggvalues`) capture
+   their stored options *before* rebuilding from the inputs and merge
+   survivors back:
    - select options: stored `current` kept when still in the value list
      (e.g. join keys, group-by column, chart axis);
    - number options: kept when within range;
    - free-form options (e.g. rename targets): kept when the option
-     (column) still exists.
+     (column) still exists — an EMPTY target (a drop) survives too
+     (RenameCols re-applies stored empty currents after the generic
+     merge, owner report 2026-12-14).
    After such a rebuild the node re-runs once so the restored selections
    actually produce output — without this, a legacy import would rebuild
    and then silently never compute.

@@ -14,6 +14,9 @@ export class SelRows extends DcNode {
   static _type = NodeSpec.PROC
   private updCnt = 0
   static _display = false
+  // recursion guard for the one-shot re-run after a rebuild with restored
+  // saved selections (import path)
+  private rerunning = false
   // column the current port-B-less filter list was built from (dirty flag
   // for the 2026-12-12 owner change: port B is optional — without it the
   // filter choices are the DISTINCT values of the selected column of A,
@@ -33,11 +36,11 @@ export class SelRows extends DcNode {
   get display() { return SelRows._display }
   // methods
   async configure(optionString: string) {
-    // port B is optional: one attached data source is enough to configure
+    // port B is optional: one attached data source is enough to configure.
+    // With no source attached the staged choices are KEPT (defer, never
+    // clear — phase-07 import contract) until the input attaches.
     DcNode.print("Signals attached:" + JSON.stringify(this.signals))
     if (this.signals.length < 1) {
-      this.config.options = []
-      this.specs = []
       return
     }
     const options = JSON.parse(optionString)
@@ -60,7 +63,8 @@ export class SelRows extends DcNode {
     // check ports
     if (this.signals.length < 1) {
       DcNode.print("Update. Too few sources for " + this.id)
-      this.config.options = []
+      // defer: keep the stored options until the input attaches
+      // (never clear — a transient missing input must not wipe choices)
       return
     }
 
@@ -72,12 +76,12 @@ export class SelRows extends DcNode {
     // even if source attached, data might not be available. check this first
     if (!DcNode.providers.hasData(sigA.signal.split("-")[1])) {
       DcNode.print("No data port A")
-      this.config.options = []
+      // defer, never clear (phase-07 import contract)
       return
     }
     if (sigB !== undefined && !DcNode.providers.hasData(sigB.signal.split("-")[1])) {
       DcNode.print("No data port B")
-      this.config.options = []
+      // defer, never clear (phase-07 import contract)
       return
     }
     // -------
@@ -117,8 +121,16 @@ export class SelRows extends DcNode {
         types: DcNode.dfd.ctypes(dfB),
       });
     }
-    if (oldSpecs.length == 0 || this.specsChanged(specs)) {
+    // the option list must carry the three filter options; an imported
+    // document that obeys the old clear-on-missing behaviour ships specs
+    // with WIPED options — treat that as needing a rebuild too
+    const haveFilterOptions = ["mode", "columns", "filter"].every((id) =>
+      (this.config.options as Array<any>).some((o) => o.id === id)
+    )
+    if (oldSpecs.length == 0 || this.specsChanged(specs) || !haveFilterOptions) {
       this.specs = specs;
+      const storedOptions = this.config
+        .options as Array<{ id: string; current?: unknown }>
       // set new config, default pick first column as filter column
       const config = this.config;
       config.pop = "mixed";
@@ -159,8 +171,39 @@ export class SelRows extends DcNode {
           current: (firstList[0] as unknown) ?? "",
         }
       )
-      this.lastFilterCol = firstCol
+      // merge surviving saved choices after the rebuild — select currents
+      // are kept only when still in the value list (import contract)
+      this.restoreCurrents(storedOptions, config.options);
+      // the filter list must match the (possibly restored) filter column
+      const colOpt = config.options.find((o: any) => o.id === "columns")
+      const filterCol = (colOpt.current as string) ?? firstCol
+      if (filterCol !== firstCol) {
+        const list = sigB !== undefined
+          ? valueList
+          : (Array.from(new Set(dfA.column(filterCol).values as unknown[])))
+        const filterOpt = config.options.find((o: any) => o.id === "filter")
+        filterOpt.value = list
+        if (!(list as unknown[]).includes(filterOpt.current)) {
+          filterOpt.current = (list[0] as unknown) ?? ""
+        }
+      }
+      this.lastFilterCol = filterCol
       this.config = config;
+      // import path: with restored saved selections the operation can run
+      // at once — one re-run (the rebuild branch otherwise cancels and the
+      // set pipeline would stay uncomputed)
+      if (
+        Array.isArray(storedOptions) &&
+        storedOptions.length > 0 &&
+        !this.rerunning
+      ) {
+        this.rerunning = true;
+        try {
+          await this.updated(msg)
+        } finally {
+          this.rerunning = false
+        }
+      }
       // we're done
       DcNode.print("New config. cancel update")
       return

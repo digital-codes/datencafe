@@ -89,6 +89,22 @@
         "mehrere Umbenennungen/Entfernungen in EINEN configureNode-Aufruf, dann mit getPreview prüfen und das resultierende Spaltenbild melden."
       ],
       "notes": "Die Umbenennungs-Werte sind freitextlich (keine Auswahlliste). Alle Spalten entfernen ergibt eine leere Tabelle — nur behalten, was der Nutzer wollte. Unbekannte Options-Ids werden mit der gültigen Spaltenliste abgewiesen."
+    },
+    {
+      "id": "multi-file-union-totals",
+      "title": "Gesamtwerte über mehrere spaltenidentische Dateien (stapeln + aggregieren)",
+      "summary": "Mehrere Dateien mit identischen Spalten (jede Datei eine Stufe einer Kategorie, z. B. eine Altersgruppe) werden zu einer Tabelle gestapelt und mit dem aggvalues-GROUP-BY-Knoten auf Gesamtwerte je Schlüsselspalten (z. B. Stadtteil + Jahr) reduziert.",
+      "goal": "Eine Tabelle mit einer Zeile je Schlüsselkombination mit den aggregierten Werten (z. B. Summen) über ALLE gestapelten Dateien.",
+      "steps": [
+        "Lade JEDE Datei mit einem eigenen 'loadcsv'-Knoten (eine URL pro Datei) und lies die echten Spalten über getPreview/getState an einer geladenen Tabelle — keine Spaltennamen erfinden.",
+        "Staple die Tabellen von unten nach oben mit 'addrows': addNode 'addrows', connectNode Datei1 -> addrows (Port A) und Datei2 -> addrows (Port B); für jede weitere Datei das bisherige addrows -> nächstes addrows (A) und die nächste Datei -> (B). Alle Dateien MÜSSEN identische Spaltennamen und -typen haben.",
+        "addNode 'aggvalues' und connectNode das LETZTE addrows -> aggvalues (Port A).",
+        "getState von aggvalues: jede Spalte trägt eine Rollen-Option — configureNode mit den EXPLIZITEN Rollen, z. B. {Stadtteil: 'Group', Jahr: 'Group', Personen: 'Sum', ...}. Mehrere Group-Spalten sind erlaubt (das ist der GROUP-BY-Schlüssel); numerische Spalten bieten Sum/Count/Min/Max/Mean/Median, Textspalten nur Group/Ignore. Jede Spalte ist entweder Schlüssel, Aggregat oder wird entfernt (Ignore).",
+        "Fehlende Werte in Aggregatspalten folgen der Node-Option 'fillna' (0/Backfill/Forwardfill, Voreinstellung 0) — 0 für Gesamtwerte über lückenhafte Spalten; Forwardfill/Backfill tragen den vorherigen/nächsten gültigen Wert bei längeren Lücken.",
+        "addNode 'tableplot' und connectNode aggvalues -> tableplot, um die Gesamtwert-Tabelle zu zeigen.",
+        "Prüfe mit getPreview am tableplot: vergleiche den Gesamtwert einer Schlüsselkombination mit der Summe der Quellzeilen der gestapelten Tabelle und melde, was gebaut wurde."
+      ],
+      "notes": "Niemals grpitems zum Aggregieren nutzen: er liefert nur die DISTINCT-Werte einer Spalte, er aggregiert NICHT. Die addcols-Add-Ketten-Alternative (Wertspalten von Datei B auf das Ergebnis von Datei A addieren) funktioniert NUR, wenn alle Eingaben identische Zeilenzahlen UND identische Schlüssel-Reihenfolge haben — abweichende Zeilenzahlen brechen laut ab, eine andere REIHENFOLGE scheitert STILL (falsch beschriftete Gesamtwerte); aggvalues ist der robuste, schlüsselbasierte Weg. Fill-Strategien: 0 ist summenneutral, Backfill nimmt den nächsten gültigen Wert, Forwardfill den vorherigen; Group-Spalten werden nie gefüllt."
     }
   ]
 }
