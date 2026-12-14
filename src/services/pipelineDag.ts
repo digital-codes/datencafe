@@ -32,8 +32,6 @@ export interface DagEnv {
   configured: (id: string) => boolean;
   // whether the data store currently holds an output for the node
   hasData: (id: string) => boolean;
-  // nudge a node's listeners to recompute (emit UPD-<id> upstream feed)
-  kick: (upstreamId: string) => Promise<void>;
 }
 
 export function findCyclePath(edges: DagEdge[]): string[] | null {
@@ -76,9 +74,6 @@ export function createPipelineDag(env: DagEnv) {
   const consumed = new Map<string, number>();
   // open pulse count per node (>0 = computing; the canvas owns the visual)
   const pulses = new Map<string, number>();
-  // one kick per upstream version — prevents recompute storms, and rescues
-  // configured nodes whose class forgets to forward its own UPD signal
-  const kickedAt = new Map<string, number>();
   const states = new Map<string, DagState>();
   const known = new Set<string>();
 
@@ -95,7 +90,6 @@ export function createPipelineDag(env: DagEnv) {
         versions.delete(id);
         consumed.delete(id);
         pulses.delete(id);
-        kickedAt.delete(id);
         states.delete(id);
       }
     }
@@ -104,10 +98,13 @@ export function createPipelineDag(env: DagEnv) {
   const inputsOf = (id: string): string[] =>
     env.edges().filter((e) => e.to === id).map((e) => e.from);
 
-  // re-derive all states in topological order; returns nodes that turned
-  // stale-and-rescuable (kick candidates). Cycles (defensive: refused at the
-  // boundary) degrade to stale so evaluation always terminates.
-  const evaluate = (): string[] => {
+  // re-derive all states in topological order — pure function of the graph
+  // plus the runtime facts (configured/hasData/pulse counts): NO side
+  // effects, propagation itself stays with the per-class UPD signal net
+  // (which the node classes already run after every compute; emitting our
+  // own UPD kicks here re-triggered those chains in a livelock — see the
+  // pipeline-dag-tracking change tasks)
+  const evaluate = (): void => {
     refreshRegistry();
     const edges = env.edges();
     const cycle = findCyclePath(edges);
@@ -135,7 +132,6 @@ export function createPipelineDag(env: DagEnv) {
     }
     for (const n of nodeIds) if (!order.includes(n)) order.push(n); // cycles last
 
-    const kickCandidates: string[] = [];
     for (const id of order) {
       const ups = inputsOf(id);
       const maxIn = Math.max(0, ...ups.map((u) => versions.get(u) ?? 0));
@@ -159,30 +155,11 @@ export function createPipelineDag(env: DagEnv) {
       } else if (upsReady && isFresh) {
         state = "valid";
       } else {
-        // stale: inputs not ready, or fresher upstream data not consumed
+        // stale: inputs not ready, or fresher upstream data not consumed —
+        // the per-class UPD net owns the recompute
         state = "stale";
-        // silent-stall rescue: a configured node whose inputs moved on but
-        // whose class forgot to forward its own UPD signal gets ONE kick
-        // per upstream version
-        if (env.configured(id) && upsReady) {
-          const maxKicked = kickedAt.get(id) ?? 0;
-          if (maxIn > maxKicked) {
-            kickedAt.set(id, maxIn);
-            for (const u of ups) {
-              if (!kickCandidates.includes(u)) kickCandidates.push(u);
-            }
-          }
-        }
       }
       states.set(id, state);
-    }
-    return kickCandidates;
-  };
-
-  // emit upstream feeds for rescuable stalls exactly once per version
-  const applyEval = async (): Promise<void> => {
-    for (const up of evaluate()) {
-      await env.kick(up);
     }
   };
 
@@ -211,23 +188,22 @@ export function createPipelineDag(env: DagEnv) {
       // a configuration pass may resolve needs-config/stale downstream —
       // the class computes on its own; evaluation just re-derives visibility
       known.add(id);
-      void applyEval();
+      evaluate();
     },
     edgesChanged(): void {
-      void applyEval();
+      evaluate();
     },
     forget(id: string): void {
       known.delete(id);
       versions.delete(id);
       consumed.delete(id);
       pulses.delete(id);
-      kickedAt.delete(id);
       states.delete(id);
     },
     resetAll(): void {
-      for (const s of [versions, consumed, pulses, kickedAt, states]) s.clear();
+      for (const s of [versions, consumed, pulses, states]) s.clear();
       known.clear();
-      void applyEval();
+      evaluate();
     },
     state(id: string): DagState {
       return states.get(id) ?? "stale";
@@ -236,7 +212,7 @@ export function createPipelineDag(env: DagEnv) {
     edgeValid(from: string): boolean {
       return this.state(from) === "valid";
     },
-    refresh: applyEval,
+    refresh: evaluate,
     edgeWouldCycle(from: string, to: string): boolean {
       // the edge from→to closes a cycle iff `to` can already reach `from`
       const reach = new Set<string>();

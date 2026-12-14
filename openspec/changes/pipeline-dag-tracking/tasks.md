@@ -3,8 +3,8 @@
 ## 1. DAG tracker service
 
 - [x] 1.1 New `src/services/pipelineDag.ts`: graph build from flow edges, reachability/reach-set queries, cycle detection (`findCyclePath` reports the offending path), per-node state store (`valid/stale/needs-config/computing`) with output versions + consumed snapshots for dirt tracking.
-- [x] 1.2 Propagation engine: `evaluate()` re-derives states in topological order over the reachable graph; silent-stall rescue kicks each configured-but-lagging node exactly once per upstream version (via `UPD-<upstream>`); pulse counting feeds the canvas star without timers racing.
-- [x] 1.3 Unit tests (`tests/pipelineDag.test.ts`, 10 cases): DAG build, cycle path detection, needs-config for unconfigured ready nodes, configured-intermediate chain percolation, stale propagation, one-kick-per-version rescue, `edgeWouldCycle`, structural edits + forgets.
+- [x] 1.2 Propagation engine: `evaluate()` re-derives states in topological order — PURE state derivation, no side effects. The original rescue-upstream-kick design caused a recompute livelock on multi-hop chains (each kick-produced compute bumped an upstream version, re-arming the next kick — thousands of `UPD-N*` recomputes in seconds, high CPU; live report "Demo: Einfache Kombination mehrerer Datenquellen"). Emission stays with the per-class UPD signal net, which forwards reliably.
+- [x] 1.3 Unit tests (`tests/pipelineDag.test.ts`, 10 cases): DAG build, cycle path detection, needs-config for unconfigured ready nodes, configured-intermediate chain percolation, stale propagation, lagging-node stays stale (no side-effect kicks), `edgeWouldCycle`, structural edits + forgets.
 
 ## 2. Acyclicity at the editor boundary
 
@@ -23,6 +23,7 @@
 
 - [x] 4.1 Story/design import: derived settle pass (`dag.resetAll()` — sources with data valid, downstream stale, configured chains kicked through); no state persisted (format 0.8 unchanged); `clearFlow` resets the tracker.
 - [x] 4.2 `tests/storyAssets.test.ts` stays green; designRoundTrip suite (the multi-hop story-equivalent with shuffled legacy import) green.
+- [x] 4.3 Livelock fix for the reported demo: headless verification of "Demo: Einfache Kombination mehrerer Datenquellen" (18 nodes) — import settles (console counts freeze, zero repeated recomputes, zero page errors). Two follow-up defects from the same run fixed with the chart classes: (a) the silent-stall kick livelock (removed, see 1.2), (b) `Column "undefined" does not exist` — the four chart classes (BarPlot/LinePlot/ScatterPlot/HistoPlot) drew from EMPTY frames (`cols[len-1]` → undefined → dflib throw) during import churn; the draws now bail on zero-column frames.
 
 ## 5. Docs and verification
 

@@ -3,17 +3,14 @@ import { createPipelineDag, findCyclePath, type DagEnv } from '@/services/pipeli
 
 // plain fixture environment: edges are mutated by the tests, kicks recorded
 function makeEnv(edges: Array<{ from: string; to: string }>, configured: Record<string, boolean> = {}, withData: Record<string, boolean> = {}): DagEnv & {
-  edges: unknown; kicks: string[]; setEdges(e: Array<{ from: string; to: string }>): void;
+  setEdges(e: Array<{ from: string; to: string }>): void;
 } {
   let current = edges;
-  const kicks: string[] = [];
   return {
     edges: () => current,
     setEdges(e) { current = e; },
     configured: (id) => configured[id] ?? false,
     hasData: (id) => withData[id] ?? false,
-    kick: async (id) => { kicks.push(id); },
-    kicks,
   };
 }
 
@@ -83,22 +80,18 @@ describe('pipeline DAG tracker', () => {
     expect(dag.state('O')).toBe('needs-config');
   });
 
-  it('rescues a stalled configured node once per upstream version', async () => {
+  it('a lagging configured node stays stale (no side-effect kicks — the class UPD net owns recomputes)', async () => {
     const env = makeEnv([{ from: 'S', to: 'P' }, { from: 'P', to: 'O' }],
-      { P: true, O: true }, { S: true, P: true, O: false });
+      { P: true, O: true }, { S: true, P: true, O: true });
     const dag = createPipelineDag(env);
-    // both P and O forget to forward after the first pulse — the tracker
-    // kicks P's feed so O recomputes (quiet config/pulse flow omitted here)
     dag.pulse('S');
-    dag.pulse('P'); // consumed S-1
-    dag.pulse('O'); // consumed P-1 — CHAIN DID run?? O consumed P-1 = current…
-    // make O lag: P emits a NEW version (second pulse) — O never fires
-    dag.pulse('P'); // P-2; O consumed = P-1 → stale
+    dag.pulse('P'); // consumed S
+    dag.pulse('O'); // consumed P-1
+    dag.pulse('P'); // P-2 — O never recomputed: lagging
     await dag.refresh();
+    expect(dag.state('P')).toBe('valid');
     expect(dag.state('O')).toBe('stale');
-    // the tracker kicks configured+data'ed nodes with fresher inputs:
-    // candidate = P (O's upstream feed) — O gets its kick through P
-    expect(env.kicks).toContain('P');
+    expect(dag.edgeValid('P')).toBe(true); // P valid — the edge INTO O is fine
   });
 
   it('cycle would be refused (edgeWouldCycle)', async () => {

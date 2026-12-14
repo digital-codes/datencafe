@@ -130,6 +130,8 @@ export class LinePlot extends DcNode {
       (option: any) => option.id == "xaxis"
     );
     const cols = df.columnNames();
+    // empty frame (churn during import/churn cycles): nothing to chart — bail
+    if (!cols || cols.length === 0) return;
 
     // define a formatting function
     const formatFloat = (value:number) => { return typeof(value) == "number" ?  value.toFixed(2) : value }

@@ -130,6 +130,8 @@ export class HistoPlot extends DcNode {
       (option: any) => option.id == "xaxis"
     );
     const cols = df.columnNames();
+    // empty frame (churn during import/churn cycles): nothing to chart — bail
+    if (!cols || cols.length === 0) return;
     let xCol = cols[cols.length - 1]; // will become variable
     if (xConfig !== undefined && xConfig.current != "") {
       xCol = xConfig.current;

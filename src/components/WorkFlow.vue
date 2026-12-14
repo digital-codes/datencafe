@@ -199,9 +199,6 @@ const dag = createPipelineDag({
   configured: (id) =>
     nodeList.value.find((n) => n.id === id)?.configured ?? false,
   hasData: (id) => providers.exists(id),
-  kick: async (upstreamId) => {
-    await eventBus.emit(Signals.UPDPREFIX + upstreamId);
-  },
 });
 
 // paint the validity visuals: edges dotted while their source carries no
