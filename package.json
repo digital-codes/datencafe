@@ -63,7 +63,7 @@
     "vue-demi@0.14.10": true,
     "github:digital-codes/dfLib#ddb49400423cfc938925ee7e1e0d2ce30f06174c": true,
     "github:digital-codes/xlsxReader#8fae2a4fbdb4a26a45bfaf5201ca9267eb4e5c7e": true,
-    "github:digital-codes/dataPipes#2ba6336ad4ccc176507f087a46d603fca6859246": true
+    "github:digital-codes/dataPipes#39ed044a96871901a28e01e6cc9654475bc60f3b": true
   },
   "overrides": {
     "editorconfig": "^4.0.3",
