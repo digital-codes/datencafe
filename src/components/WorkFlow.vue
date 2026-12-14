@@ -334,7 +334,11 @@ async function onNodeHold(id: string) {
   const idx = nodeList.value.findIndex((e) => e.id == id);
   if (idx == -1) throw new Error("Invalid id");
   const instance = nodeList.value[idx];
-  const options = ["config", "remove"];
+  // peek on EVERY node: the preview seam reads the published store data
+  // (configless publishers like gpcopy/gpmerge have no INPUT affordance,
+  // their outputs still deserve the bounded table preview; empty ones show
+  // the "no data" state)
+  const options = ["config", "remove", "peek"];
   switch (instance.type) {
     case NodeSpec.CHART:
     case NodeSpec.TABLE:
@@ -345,7 +349,6 @@ async function onNodeHold(id: string) {
     case NodeSpec.INPUT:
       options.push("upload");
       options.push("connect");
-      options.push("peek"); // source data preview (read-only peek seam)
       break;
     default:
       options.push("connect");
