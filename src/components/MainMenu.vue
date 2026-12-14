@@ -42,13 +42,27 @@ const items = [
 </script>
 
 <style scoped>
+/* overlay drawer on EVERY viewport (legacy ion-menu parity): closed by
+   default, toggled by the title bar hamburger, backdrop closes it, and the
+   parent App closes it on route change — no reserved page column anywhere */
 .menu {
+  position: fixed;
+  top: 0;
+  left: 0;
   width: 220px;
-  flex: 0 0 220px;
+  height: 100vh;
+  z-index: 60;
   background-color: var(--dc-surface);
   border-right: 1px solid var(--dc-border);
   padding: 1rem 0.5rem;
   box-sizing: border-box;
+  transform: translateX(-100%);
+  transition: transform 0.25s ease-out;
+  box-shadow: 0 0 0.75rem rgba(0, 0, 0, 0.2);
+}
+
+.menu.open {
+  transform: none;
 }
 
 .menu-list {
@@ -88,31 +102,9 @@ const items = [
 }
 
 .menu-backdrop {
-  display: none;
-}
-
-@media only screen and (max-width: 576px) {
-  .menu {
-    position: fixed;
-    top: 0;
-    left: 0;
-    height: 100vh;
-    z-index: 60;
-    transform: translateX(-100%);
-    transition: transform 0.25s ease-out;
-    box-shadow: 0 0 0.75rem rgba(0, 0, 0, 0.2);
-  }
-
-  .menu.open {
-    transform: none;
-  }
-
-  .menu-backdrop {
-    display: block;
-    position: fixed;
-    inset: 0;
-    z-index: 50;
-    background: rgba(0, 0, 0, 0.25);
-  }
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgba(0, 0, 0, 0.25);
 }
 </style>

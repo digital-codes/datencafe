@@ -65,19 +65,15 @@ const infoItem = (idx: number, id: string): string => {
   article {page-break-after: always;}
 }
 </style>
-<style scoped>
-
-
+<!-- legacy-parity front page layout. NOT scoped: .dc-card lands on the
+     Vuestic va-card root, which does not receive this component's data-v
+     scope attribute (config-transport wrapper drops it, same pitfall as
+     .lang-select in TitleBar2) — scoped rules would never match, so cards
+     silently lost their surface, margins and centering -->
+<style>
 #container {
   text-align: center;
-  margin:10px;
-  /*
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 50%;
-  transform: translateY(-50%);
-  */
+  margin: 10px;
 }
 
 #container strong {
@@ -96,48 +92,73 @@ const infoItem = (idx: number, id: string): string => {
   text-decoration: none;
 }
 
+/* one card per info item, centered column, vertical gap between cards */
 .dc-card {
-  margin-left: auto;
-  margin-right: auto;
+  margin: 1.25rem auto;
   max-width: 996px;
   background-color: var(--dc-bg-alt);
 }
 
-.image {
+/* the card title area must stack (heading → image → date/link), it is a
+   flex row in the Vuestic defaults which crams everything side by side —
+   triple specificity beats the scoped .va-card__title[data-v] rules */
+.dc-card .va-card-title.va-card__title {
+  display: block;
+  text-align: center;
+  font-size: unset;
+  letter-spacing: normal;
+  line-height: normal;
+  text-transform: none;
+  font-weight: unset;
+}
+
+.dc-card .va-card-title.va-card__title h3 {
+  margin: 0.75rem 0 0.25rem;
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+/* image block: grey placeholder area, image centered at natural width,
+   capped like the legacy ion-img { height: 150px } */
+.dc-card .image {
   background-color: #ddd;
-  opacity:.8;
+  opacity: 0.8;
   padding: 1rem;
-  margin-top:1rem;
-
+  margin: 1rem 0 0.5rem;
 }
 
-.image img {
-  height: 150px;
-  width: 100%;
-  object-fit: cover;
+.dc-card .image img {
+  display: block;
+  height: auto;
+  max-height: 150px;
+  width: auto;
+  max-width: 100%;
+  margin: 0 auto;
 }
 
-.attribution {
+.dc-card .attribution {
   display: block;
   font-size: 70%;
-  color:#444;
+  color: #444;
   background: #eee;
 }
 
-.card-subtitle {
+.dc-card .card-subtitle {
   color: var(--dc-text-soft);
-  font-size: .9rem;
+  font-size: 0.9rem;
+  text-align: center;
 }
 
-.infoCard {
+/* full text always visible (owner decision 2026-12-14: the hover-expand
+   clip of the legacy version read as broken text) */
+.dc-card .infoCard {
   text-align: justify;
-  max-height: 100px;
-}
-.infoCard:hover {
-  max-height: unset;
-}
-.infoCard:active {
-  max-height: unset;
 }
 
+body.dark .dc-card .attribution {
+  color: var(--dc-text);
+  background: var(--dc-border);
+}
 </style>

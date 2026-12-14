@@ -12,6 +12,7 @@ self.addEventListener("install", (event) => {
       "/index.html",
       "/img/logo/pwa/icon-192.png",
       "/img/logo/pwa/icon-512.png",
+      "/fonts/material-icons.woff2",
       "/manifest.webmanifest",
     ])).then(() => self.skipWaiting())
   );

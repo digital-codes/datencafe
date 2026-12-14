@@ -524,10 +524,21 @@ export const useAgent = defineStore("agent", {
         this.planApproved || (!this.pendingPlan && writes.direct === 0);
       let planReminded = false;
       let stopNoted = false;
+      // trace attribution: each message must only carry the trace entries
+      // produced SINCE the previous push — passing the shared array by
+      // reference made every earlier chip row re-render with the full
+      // accumulated set (owner live report 2026-12-14: 4 identical chip
+      // groups stacked)
+      let traceShown = 0;
+      const traceSlice = (): TraceEntry[] => {
+        const part = trace.slice(traceShown);
+        traceShown = trace.length;
+        return part;
+      };
       const pushStopNote = () => {
         if (stopNoted) return;
         stopNoted = true;
-        this.push({ role: "assistant", content: prompt.texts.stopNote, trace });
+        this.push({ role: "assistant", content: prompt.texts.stopNote, trace: traceSlice() });
       };
 
       try {
@@ -574,7 +585,7 @@ export const useAgent = defineStore("agent", {
             // honest busy-pause — no pointless second 90 s tools-flip retry
             this.proxyState = "up";
             this.lastError = res.error;
-            this.push({ role: "assistant", content: prompt.texts.backendBusy, trace });
+            this.push({ role: "assistant", content: prompt.texts.backendBusy, trace: traceSlice() });
             break;
           } else if (useTools) {
             // upstream servers without tool support (or with picky tool
@@ -590,7 +601,7 @@ export const useAgent = defineStore("agent", {
             // degradation / no provider (spec)
             this.proxyState = "down";
             this.lastError = res.error;
-            this.push({ role: "assistant", content: prompt.texts.noServer, trace });
+            this.push({ role: "assistant", content: prompt.texts.noServer, trace: traceSlice() });
             break;
           }
 
@@ -600,15 +611,21 @@ export const useAgent = defineStore("agent", {
             // junk out of history, pause honestly (relay is up)
             this.proxyState = "up";
             this.lastError = String(msg.content ?? "");
-            this.push({ role: "assistant", content: prompt.texts.backendBusy, trace });
+            this.push({ role: "assistant", content: prompt.texts.backendBusy, trace: traceSlice() });
             break;
           }
           // ---- native tool-calling path
           if (useTools && Array.isArray(msg.tool_calls) && msg.tool_calls.length > 0) {
+            // per-round ownership: the assistant message gets its OWN trace
+            // array up front, this round's tool results append into it —
+            // chips appear live on the right turn, never on earlier turns
+            // (shared-reference bug: every earlier chip row re-rendered with
+            // the full accumulated set — 4 identical chip groups stacked)
+            const roundTrace: TraceEntry[] = [];
             this.push({
               role: "assistant",
               content: msg.content ?? "",
-              trace,
+              trace: roundTrace,
             });
             // record the tool call shape for the next wire round-trip
             const lastAssistant: any = this.messages[this.messages.length - 1];
@@ -652,7 +669,7 @@ export const useAgent = defineStore("agent", {
                 pushTool(`ERROR: ${name} ${verdict.error}`);
                 consecErrors++;
                 journal.lastError = verdict.error ?? "";
-                trace.push({
+                roundTrace.push({
                   tool: name,
                   label: `${name} — repeat refused`,
                   detail: JSON.stringify(args).slice(0, 80),
@@ -701,7 +718,7 @@ export const useAgent = defineStore("agent", {
                 prompt.texts.traceLabels[name] ??
                 prompt.texts.traceLabels[name.replace(/^(add|configure|connect|remove)/, (m0: string) => m0.toLowerCase())] ??
                 name;
-              trace.push({
+              roundTrace.push({
                 tool: name,
                 label: outcome.ok ? label : `${label} — ${outcome.error ?? ""}`.slice(0, 60),
                 detail: JSON.stringify(args).slice(0, 80),
@@ -718,8 +735,9 @@ export const useAgent = defineStore("agent", {
             if (consecErrors >= toolErrorCap) {
               // honest early stop: this failure loop (live test: repeated
               // addNode + failing configureNode while ids drifted) would
-              // otherwise burn the whole step budget rebuilding
-              this.push({ role: "assistant", content: prompt.texts.toolErrorStop, trace });
+              // otherwise burn the whole step budget rebuilding — the note
+              // needs no chips of its own (they sit on the round's message)
+              this.push({ role: "assistant", content: prompt.texts.toolErrorStop });
               break;
             }
             continue; // next round with the tool results
@@ -728,10 +746,13 @@ export const useAgent = defineStore("agent", {
           // ---- text answer: tagged tool calls from small models first
           const extracted = extractToolCalls(msg.content ?? "");
           if (extracted.calls.length > 0) {
-            this.push({ role: "assistant", content: extracted.stripped, trace });
+            // per-round ownership as in the native path: the tagged message
+            // carries exactly the chips of ITS extracted calls
+            const roundTrace: TraceEntry[] = [];
+            this.push({ role: "assistant", content: extracted.stripped, trace: roundTrace });
             const trailingErrors = await this.runExtractedCalls(
               extracted.calls,
-              trace,
+              roundTrace,
               prompt,
               {
                 writeAllowed: ctxWriteAllowed(),
@@ -742,7 +763,7 @@ export const useAgent = defineStore("agent", {
             );
             consecErrors = trailingErrors;
             if (consecErrors >= toolErrorCap) {
-              this.push({ role: "assistant", content: prompt.texts.toolErrorStop, trace });
+              this.push({ role: "assistant", content: prompt.texts.toolErrorStop });
               break;
             }
             continue; // next round with the tool results
@@ -753,10 +774,10 @@ export const useAgent = defineStore("agent", {
             // hidden wire context, the pane only shows the short note
             repairs++;
             if (repairs > repairCap) {
-              this.push({ role: "assistant", content: prompt.texts.modelNoise, trace });
+              this.push({ role: "assistant", content: prompt.texts.modelNoise });
               break;
             }
-            this.push({ role: "assistant", content: prompt.texts.repairNote, trace });
+            this.push({ role: "assistant", content: prompt.texts.repairNote });
             this.push({
               role: "user",
               content: "Invalid tool call: the tool name is missing. " + prompt.jsonFallback,
@@ -775,7 +796,7 @@ export const useAgent = defineStore("agent", {
             // presented in a LATER run gets its own chip). Hidden: the
             // model needs the steps, the pane does not (owner live report:
             // repeated visible recap messages read as duplicates)
-            const traceCopy = trace.slice();
+            const traceCopy = traceSlice();
             this.push({
               role: "assistant",
               content: parsed.reply ?? msg.content ?? "",
@@ -784,12 +805,13 @@ export const useAgent = defineStore("agent", {
               trace: traceCopy,
             });
             trace.length = 0;
+            traceShown = 0;
             continue;
           }
           if (parsed && parsed.plan && !this.planApproved) {
             this.pendingPlan = true; // presentation turn: writes gated off
           }
-          const traceCopy = trace.slice();
+          const traceCopy = traceSlice();
           this.push({
             role: "assistant",
             content: parsed?.reply ?? msg.content ?? "",
@@ -798,6 +820,7 @@ export const useAgent = defineStore("agent", {
             trace: traceCopy,
           });
           trace.length = 0;
+          traceShown = 0;
           break; // presentation turn ends the run
         }
         if (this.stopRequested) {
@@ -866,6 +889,14 @@ export const useAgent = defineStore("agent", {
       }
       this.running = true;
       const trace: TraceEntry[] = [];
+      // same slicing rule as the main loop: a message carries only the
+      // trace entries produced since the previous push
+      let traceShown = 0;
+      const traceSlice = (): TraceEntry[] => {
+        const part = trace.slice(traceShown);
+        traceShown = trace.length;
+        return part;
+      };
       const repeatState = { lastSig: "", count: 0 };
       const writesForFallback = { direct: 0 };
       this.stopRequested = false;
@@ -886,7 +917,7 @@ export const useAgent = defineStore("agent", {
           if (this.stopRequested) {
             if (!stopNoted) {
               stopNoted = true;
-              this.push({ role: "assistant", content: prompt.texts.stopNote, trace });
+              this.push({ role: "assistant", content: prompt.texts.stopNote, trace: traceSlice() });
             }
             break;
           }
@@ -894,11 +925,11 @@ export const useAgent = defineStore("agent", {
             if (isTransientBackendError(String(res.error ?? "")) && (res.code ?? 0) !== 0) {
               this.proxyState = "up";
               this.lastError = res.error;
-              this.push({ role: "assistant", content: prompt.texts.backendBusy, trace });
+              this.push({ role: "assistant", content: prompt.texts.backendBusy, trace: traceSlice() });
               break;
             }
             this.proxyState = "down";
-            this.push({ role: "assistant", content: prompt.texts.noServer, trace });
+            this.push({ role: "assistant", content: prompt.texts.noServer, trace: traceSlice() });
             break;
           }
           this.proxyState = "up";
@@ -907,7 +938,7 @@ export const useAgent = defineStore("agent", {
           const content = String(res.message?.content ?? "");
           if (backendFailureInMessage(content)) {
             this.lastError = content;
-            this.push({ role: "assistant", content: prompt.texts.backendBusy, trace });
+            this.push({ role: "assistant", content: prompt.texts.backendBusy, trace: traceSlice() });
             break;
           }
           const parsed = this.tryParseEnvelope(content);
@@ -936,7 +967,7 @@ export const useAgent = defineStore("agent", {
               content: show,
               cards: parsed?.cards,
               plan: parsed?.plan,
-              trace: trace.slice(),
+              trace: traceSlice(),
             });
             break;
           }
@@ -988,7 +1019,8 @@ export const useAgent = defineStore("agent", {
             role: "tool",
             content: outcome.ok ? JSON.stringify(outcome.result).slice(0, TOOL_RESULT_CAP) : `ERROR: ${outcome.error}`,
             toolName: String(action.tool),
-            trace: trace.slice(),
+            // no trace on tool messages: the accumulated chips surface once
+            // on the final assistant message, not stacked on every result
           } as Partial<ChatMessage> as any);
         }
       } finally {

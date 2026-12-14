@@ -21,7 +21,7 @@ digital-codes/ragExample/search (vector service).
 | prompts loader | `src/services/agentPrompts.ts` |
 | prompt texts (de/en) | `src/assets/agent/prompts.{de,en}.json` |
 | pane | `src/components/agent/AgentPane.vue` (slot: `src/views/WorkPage.vue`) |
-| designed datasets template | `public/assets/datasets.template.json` |
+| designed datasets template | `src/assets/datasets.template.json` |
 
 ## Auth: access.ini, basedir, users.csv (rag_demo model)
 
@@ -120,7 +120,13 @@ nodes take the value array, mixed-pop nodes the JSON string — see
 
 Stages per prompts JSON: **search → scope → plan → build → review** — the
 model presents dataset/plan cards and ends its turn; the user confirms;
-each tool call appears as a trace chip. Tool manifests are MCP-shaped
+each tool call appears as a trace chip on ITS turn (per-round attribution
+in `agent.ts` — the shared per-run array is sliced per push, never passed
+by reference; consecutive turns that ran the identical tool sequence
+collapse into one chip row with a ×N counter, rendered by
+`AgentPane.vue`). A run stops honestly at `config.maxSteps` (48 steps);
+the pane shows a budget-stop footer marker when a run hit that cap.
+Tool manifests are MCP-shaped
 (`{name, description, inputSchema}`) so they can be lifted to MCP servers
 later without redesign; on the wire they are translated to the
 OpenAI-compatible function format (`{"type":"function","function":{...}}`)

@@ -26,6 +26,13 @@
           <font-awesome-icon :icon="isDark ? ['fas', 'sun'] : ['fas', 'moon']" />
         </va-button>
 
+        <!-- legacy title bar order: theme → globe → language selector → user;
+             the globe marks the small select as a language control -->
+        <font-awesome-icon
+          aria-hidden="true"
+          :icon="['fas', 'globe']"
+          class="lang-globe"
+        />
         <va-select
           v-model="language"
           class="lang-select"
@@ -51,14 +58,14 @@
               class="user-action"
               @click="signOut"
             >
-              {{ $t("nav.logout") }}
+              {{ $t("titles.logout") }}
             </va-button>
             <va-button
               v-else
               class="user-action"
               @click="goLogin"
             >
-              {{ $t("nav.login") }}
+              {{ $t("titles.login") }}
             </va-button>
           </div>
         </va-dropdown>
@@ -259,11 +266,9 @@ onBeforeMount(async () => {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  margin-right: 1rem;
-}
-
-.lang-select {
-  width: 96px;
+  /* hug the right edge: paired with .title { margin-right: auto } the
+     order color-switch → language → user forms one compact group */
+  margin-right: 0.5rem;
 }
 
 .tok {
@@ -301,5 +306,24 @@ onBeforeMount(async () => {
     height: 44px;
     width: 44px;
   }
+}
+</style>
+
+<!-- NOT scoped: .lang-select lands on the Vuestic VaSelect root, which does
+     not receive this component's data-v scope attribute (the config-transport
+     wrapper drops it) — scoped rules would never match, the select renders at
+     Vuestic's 250px default width -->
+<style>
+.lang-select {
+  width: 4rem;
+  --va-input-wrapper-min-width: 4rem;
+}
+
+.lang-globe {
+  color: var(--dc-text-soft);
+}
+
+.lang-select .va-input-wrapper__field {
+  padding-inline: 0.375rem;
 }
 </style>

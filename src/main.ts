@@ -10,6 +10,7 @@ import { createVuestic } from 'vuestic-ui';
 import './theme/theme.css';
 import './theme/legacy-ion.css';
 import './theme/layout.css';
+import './theme/material-icons.css';
 
 /* import the fontawesome core */
 import { library } from '@fortawesome/fontawesome-svg-core'
@@ -82,6 +83,11 @@ import { faVideo } from '@fortawesome/free-solid-svg-icons'
 import { faPencil } from '@fortawesome/free-solid-svg-icons'
 import { faBars } from '@fortawesome/free-solid-svg-icons/faBars'
 import { faXmark } from '@fortawesome/free-solid-svg-icons/faXmark'
+import { faArrowRotateLeft } from '@fortawesome/free-solid-svg-icons/faArrowRotateLeft'
+import { faPaperPlane } from '@fortawesome/free-solid-svg-icons/faPaperPlane'
+import { faRobot } from '@fortawesome/free-solid-svg-icons/faRobot'
+import { faStop } from '@fortawesome/free-solid-svg-icons/faStop'
+import { faCircleCheck } from '@fortawesome/free-solid-svg-icons/faCircleCheck'
 
 /* add icons to the library */
 library.add(faUserSecret, faTwitter, faMugHot, faCoffee,faCaretRight)
@@ -96,6 +102,9 @@ library.add(faList, faListCheck, faTag, faTags, faHeading, faTimeline, faNewspap
 library.add(faPenToSquare, faInfo, faMessage,faComment,faFilePdf)
 library.add(faRecycle,faPeopleRoof,faCloudSunRain,faMicroscope,faBookMedical,faLeaf)
 library.add(faGear, faLock, faLockOpen,faVideo,faPencil)
+library.add(faArrowRotateLeft, faPaperPlane)
+library.add(faRobot, faStop)
+library.add(faCircleCheck)
 
 // pinia
 import { createPinia  } from 'pinia'
@@ -114,6 +123,13 @@ app.use(i18n)
 
 app.use(createVuestic({
   config: {
+    /* teleport every VaDropdown (and VaSelect/VaPopover/VaMenu on top of
+       it) into #va-popover-layer so the popover layer — not Vuestic's
+       tiny inline open-stack z-index — decides their altitude
+       (theme.css z-index ladder) */
+    components: {
+      VaDropdown: { teleport: '#va-popover-layer' },
+    },
     colors: {
       currentPresetName: 'light',
       presets: {

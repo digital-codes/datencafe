@@ -186,7 +186,7 @@ let pos = element.offsetTop;
 .focus1 {
   position: fixed;
   top: 150px;
-  z-index: 1000;
+  z-index: var(--z-pinned-preview);
   background: #fff;
   height:calc(60vh);
 }
@@ -229,6 +229,10 @@ h3 {
 }
 
   .chartItem {
+    /* contain every chart's internal stacking (leaflet panes use
+       z-index 400) — untouched, they would escape into the page's root
+       stacking context and cover body-level popovers */
+    isolation: isolate;
     /*
     overflow-x: scroll;
     */

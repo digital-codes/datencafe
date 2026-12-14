@@ -47,7 +47,7 @@ const modelValue = defineModel<boolean>({ default: false });
   position: fixed;
   top: 72px;
   right: 16px;
-  z-index: 1000;
+  z-index: var(--z-data-preview);
   max-width: min(560px, calc(100vw - 32px));
   background: var(--va-background-primary, #ffffff);
   border: 1px solid var(--va-background-border, #dee5ef);

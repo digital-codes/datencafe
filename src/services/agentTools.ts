@@ -11,7 +11,7 @@ import { useDesignOps } from "@/services/designOps";
 import { useJournal } from "@/services/journal";
 import testFetch from "@/services/TestFetch";
 import { sniffDelimiter, parseCsv } from "@/services/csvParse";
-import datasetTemplate from "@/../public/assets/datasets.template.json";
+import datasetTemplate from "@/assets/datasets.template.json";
 
 export interface ToolManifest {
   name: string;

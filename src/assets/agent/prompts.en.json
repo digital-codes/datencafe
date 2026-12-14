@@ -1,6 +1,6 @@
 {
   "config": {
-    "maxSteps": 24,
+    "maxSteps": 48,
     "maxChars": 30000,
     "historyTurns": 12,
     "temperature": 0.2,

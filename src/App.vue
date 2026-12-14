@@ -21,6 +21,10 @@
         </router-view>
       </main>
     </div>
+    <!-- teleport target for ALL popover content (set via the Vuestic
+         components.VaDropdown.teleport default; styles + rationale in
+         theme.css z-index ladder) -->
+    <div id="va-popover-layer"></div>
   </div>
 </template>
 

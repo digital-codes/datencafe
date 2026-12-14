@@ -2687,8 +2687,7 @@ const openSettings = () => {
   position: absolute;
   top: 0;
   left: 0;
-  z-index: 10;
-  max-width: 34rem;
+  z-index: var(--z-canvas-overlay);
   border: 3px solid var(--dc-border);
   display: flex;
   align-items: center;
@@ -2700,8 +2699,7 @@ const openSettings = () => {
   position: absolute;
   top: 0;
   left: 0;
-  z-index: 10;
-  max-width: 22rem;
+  z-index: var(--z-canvas-overlay);
   border: 3px solid #000;
   display: flex;
   align-items: center;

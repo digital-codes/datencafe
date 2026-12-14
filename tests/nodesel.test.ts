@@ -61,33 +61,38 @@ describe('NodeSel node selection', () => {
     return wrapper;
   };
 
-  it('renders implemented nodes with thumb, label and checkbox', async () => {
+  it('renders implemented nodes with thumb tile and label', async () => {
     const wrapper = await mountNodeSel();
-    const boxes = wrapper.findAll('input[type="checkbox"]');
-    expect(boxes.length).toBe(3);
+    const tiles = wrapper.findAll('button.tile');
+    expect(tiles.length).toBe(3);
+    for (const tile of tiles) {
+      expect(tile.attributes('aria-pressed')).toBe('false');
+    }
     expect(wrapper.text()).toContain('de-loadcsv');
   });
 
-  it('emits the node type on the configured signal when a checkbox is clicked', async () => {
+  it('emits the node type on the configured signal when a tile is clicked', async () => {
     const wrapper = await mountNodeSel();
     const spy = vi.spyOn(eventBus, 'emit');
 
-    const containers = wrapper.findAll('.va-checkbox__input-container');
-    await containers[1]!.trigger('click');
+    const tiles = wrapper.findAll('button.tile');
+    await tiles[1]!.trigger('click');
     await flushPromises();
 
     expect(spy).toHaveBeenCalledWith('nodeSelection', 'kmeans');
+    expect(tiles[1]!.attributes('aria-pressed')).toBe('true');
   });
 
   it('does not emit when unchecking', async () => {
     const wrapper = await mountNodeSel();
     const spy = vi.spyOn(eventBus, 'emit');
 
-    const containers = wrapper.findAll('.va-checkbox__input-container');
-    await containers[0]!.trigger('click');
-    await containers[0]!.trigger('click');
+    const tiles = wrapper.findAll('button.tile');
+    await tiles[0]!.trigger('click');
+    await tiles[0]!.trigger('click');
     await flushPromises();
 
+    expect(tiles[0]!.attributes('aria-pressed')).toBe('false');
     const calls = spy.mock.calls.filter((c) => c[0] === 'nodeSelection');
     expect(calls.length).toBe(1);
   });

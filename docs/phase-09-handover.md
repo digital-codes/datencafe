@@ -35,7 +35,9 @@ lives in docs/phase-08-handover.md items 9–25; the short list:
   guard; consecutive tool-error stop (3); user STOP button with
   AbortController; backendBusy pause for HTTP-200 failure wrappers AND
   relay-level 5xx busy/timeout (relay does one bounded retry); budget
-  chat message dropped (budgetTruncated footer marker only; maxSteps 24).
+  chat message dropped (budgetTruncated footer marker only; maxSteps 48,
+  raised from 24 on 2026-12-14 — multi-node recipes no longer stall on
+  "continue" prompts).
 - **Approval model**: NO message is an approval — plan-card chip only;
   plan stage demands the strict-JSON card; markdown fences are stripped
   (```json) in both envelope paths; chip gated to actual pending cards;

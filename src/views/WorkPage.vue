@@ -205,6 +205,7 @@ const scrollToTop = () => {
 
     <va-modal
       v-model="loaderVisible"
+      :z-index="70"
       hide-default-actions
       no-outside-dismiss
       no-esc-dismiss

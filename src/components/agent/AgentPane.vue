@@ -7,7 +7,7 @@
 
 import { computed, ref, nextTick, watch, onMounted } from "vue";
 import { useI18n } from "vue-i18n";
-import { useAgent } from "@/services/agent";
+import { useAgent, type ChatMessage } from "@/services/agent";
 import { useJournal } from "@/services/journal";
 import { agentPrompts } from "@/services/agentPrompts";
 import { UserStore } from "@/services/UserStore";
@@ -54,6 +54,34 @@ const disabled = computed(() => agent.proxyState === "down");
 // wire-only feedback (repair complaints) stays out of the chat view
 const visibleMessages = computed(() => agent.messages.filter((m) => !m.hidden));
 const needsLogin = computed(() => !disabled.value && !userStore.exists());
+
+// compact trace view: consecutive turns that ran the IDENTICAL tool
+// sequence collapse into one chip row with a ×N counter (owner report
+// 2026-12-14: repeated addNode/configureNode rows stacked 4×) — the rows
+// stay honest (chips, fail-marking, tooltips), only the repetition shrinks
+type TraceRow = { chips: NonNullable<ChatMessage["trace"]>; repeats: number };
+const traceRows = computed(() => {
+  const rows = new Map<string, TraceRow>(); /* key: m.id */
+  let lastSig = "";
+  let lastRow: TraceRow | null = null;
+  let separated = true; // a visible message without chips appeared since the last row
+  for (const m of visibleMessages.value) {
+    if (m.role === "tool") continue; // tool results carry no chip row
+    const tr = m.trace ?? [];
+    const sig = tr.map((t) => `${t.label}|${t.ok ? 1 : 0}`).join(";");
+    if (tr.length && lastRow && !separated && sig === lastSig) {
+      lastRow.repeats += 1;
+    } else {
+      lastRow = tr.length ? { chips: tr, repeats: 1 } : null;
+      lastSig = tr.length ? sig : "";
+      if (lastRow) rows.set(String(m.id), lastRow);
+    }
+    separated = m.role !== "assistant" || tr.length === 0;
+  }
+  return rows;
+});
+const traceRowFor = (id: string | number): TraceRow | undefined =>
+  traceRows.value.get(String(id));
 
 // proactive reachability probe (stateless relay, no auto chatter)
 const onOpen = () => {
@@ -154,16 +182,20 @@ const undoStep = () => {
     <div v-if="open" ref="listEl" class="agentList">
       <p v-if="agent.empty" class="placeholder">{{ i18n.t("titles.agent.placeholder") }}</p>
       <template v-for="m in visibleMessages" :key="m.id">
-        <!-- trace chips: every tool call / write (educational transparency) -->
-        <div v-if="m.trace?.length" class="trace">
+        <!-- trace chips: every tool call / write (educational transparency);
+             consecutive identical tool runs collapse into one row + ×N -->
+        <div v-if="traceRowFor(m.id)" class="trace">
           <span
-            v-for="(t, ti) in m.trace"
+            v-for="(t, ti) in traceRowFor(m.id)!.chips"
             :key="ti"
             class="trace-chip"
             :class="{ fail: !t.ok }"
             :title="`${t.tool}: ${t.detail}`"
           >
             {{ t.label }}
+          </span>
+          <span v-if="traceRowFor(m.id)!.repeats > 1" class="trace-count">
+            ×{{ traceRowFor(m.id)!.repeats }}
           </span>
         </div>
         <div v-if="m.role !== 'tool'" class="msg" :class="m.role">
@@ -237,7 +269,7 @@ const undoStep = () => {
   flex-direction: column;
   min-height: 0;
   overflow: hidden;
-  z-index: 5;
+  z-index: var(--z-agent-drawer);
 }
 @media (max-width: 900px) {
   .agentPane {
@@ -336,6 +368,11 @@ const undoStep = () => {
 .trace-chip.fail {
   color: #a33;
   border-color: #a33;
+}
+.trace-count {
+  font-size: 0.68rem;
+  color: var(--dc-text-soft);
+  align-self: center;
 }
 .msg {
   display: flex;

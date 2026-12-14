@@ -5,12 +5,20 @@
         <ul class="list">
           <li class="item" v-for="p in optionsFor('source')" :key="p.o.type">
             <div class="row" v-if="visible(p.o)">
-              <span class="thumb">
-                <img :alt='p.o.type' :src="p.o.thumb" />
-              </span>
-              <va-checkbox
+              <button
+                type="button"
+                class="tile"
+                :class="{ checked: chk[p.i] }"
                 :disabled="(p.o.consent && !consentOk)"
-                v-model="chk[p.i]" @update:model-value="clk(p.i, $event)"></va-checkbox>
+                :aria-pressed="!!chk[p.i]"
+                :aria-label="nodeItem(p.o.type, 'label')"
+                @click="toggle(p.i, p.o)"
+              >
+                <img :alt='p.o.type' :src="p.o.thumb" />
+                <span class="checkmark">
+                  <font-awesome-icon aria-hidden="true" :icon="['fas', 'circle-check']" />
+                </span>
+              </button>
               <span class="label hide-sm-down">
                 {{ nodeItem(p.o.type,"label") }}
               </span>
@@ -25,12 +33,20 @@
         <ul class="list">
           <li class="item" v-for="p in optionsFor('processing')" :key="p.o.type">
             <div class="row" v-if="visible(p.o)">
-              <span class="thumb">
-                <img :alt='p.o.type' :src="p.o.thumb" />
-              </span>
-              <va-checkbox
+              <button
+                type="button"
+                class="tile"
+                :class="{ checked: chk[p.i] }"
                 :disabled="(p.o.consent && !consentOk)"
-                v-model="chk[p.i]" @update:model-value="clk(p.i, $event)"></va-checkbox>
+                :aria-pressed="!!chk[p.i]"
+                :aria-label="nodeItem(p.o.type, 'label')"
+                @click="toggle(p.i, p.o)"
+              >
+                <img :alt='p.o.type' :src="p.o.thumb" />
+                <span class="checkmark">
+                  <font-awesome-icon aria-hidden="true" :icon="['fas', 'circle-check']" />
+                </span>
+              </button>
               <span class="label hide-sm-down">
                 {{ nodeItem(p.o.type,"label") }}
               </span>
@@ -45,12 +61,20 @@
         <ul class="list">
           <li class="item" v-for="p in optionsFor('display')" :key="p.o.type">
             <div class="row" v-if="visible(p.o)">
-              <span class="thumb">
-                <img :alt='p.o.type' :src="p.o.thumb" />
-              </span>
-              <va-checkbox
+              <button
+                type="button"
+                class="tile"
+                :class="{ checked: chk[p.i] }"
                 :disabled="(p.o.consent && !consentOk)"
-                v-model="chk[p.i]" @update:model-value="clk(p.i, $event)"></va-checkbox>
+                :aria-pressed="!!chk[p.i]"
+                :aria-label="nodeItem(p.o.type, 'label')"
+                @click="toggle(p.i, p.o)"
+              >
+                <img :alt='p.o.type' :src="p.o.thumb" />
+                <span class="checkmark">
+                  <font-awesome-icon aria-hidden="true" :icon="['fas', 'circle-check']" />
+                </span>
+              </button>
               <span class="label hide-sm-down">
                 {{ nodeItem(p.o.type,"label") }}
               </span>
@@ -126,12 +150,14 @@ const optionsFor = (group: string): OptionIndex[] => {
     .filter((p: OptionIndex) => p.o.group === group && visible(p.o))
 }
 
-const clk = async (n: number, v?: boolean) => {
-  console.log("clicked:",n)
-  console.log(v ?? chk.value[n],options.value[n].type)
-  if (v ?? chk.value[n]) {
-    console.log('signal',props.signal)
-    await eventBus.emit(props.signal!, options.value[n].type);
+/* the whole thumbnail tile acts as the checkbox: clicking toggles the
+   state, selecting a node additionally emits the pipeline signal */
+const toggle = async (n: number, p: NodeOption) => {
+  chk.value[n] = !chk.value[n]
+  console.log("toggled:", n, p.type, chk.value[n])
+  if (chk.value[n]) {
+    console.log('signal', props.signal)
+    await eventBus.emit(props.signal!, p.type)
   }
 }
 
@@ -179,14 +205,56 @@ onMounted(async () => {
   background-color: var(--dc-bg-alt);
 }
 
-.thumb {
+/* the 48px thumbnail tile doubles as the checkbox */
+.tile {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  flex: 0 0 48px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 4px;
   background: #fff;
+  cursor: pointer;
 }
 
-.thumb img {
+.tile img {
   width: 48px;
   height: 48px;
   object-fit: contain;
+  display: block;
+}
+
+.tile:focus-visible {
+  outline: 2px solid var(--dc-primary);
+}
+
+.tile.checked {
+  border-color: var(--dc-primary);
+  box-shadow: 0 0 0 1px var(--dc-primary);
+}
+
+.tile.checked img {
+  opacity: 1;
+}
+
+.tile:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.checkmark {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  display: none;
+  color: var(--dc-primary);
+  background: var(--dc-surface);
+  border-radius: 50%;
+  line-height: 1;
+}
+
+.tile.checked .checkmark {
   display: block;
 }
 
@@ -202,12 +270,14 @@ onMounted(async () => {
   white-space: nowrap;
 }
 
+/* hover note overlays the label area only — the tile stays visible
+   (checkbox row: .75rem padding + 48px tile + .5rem gap) */
 .tooltip {
   visibility: hidden;
   position: absolute;
-  left: 0;
+  left: calc(0.75rem + 48px + 0.5rem);
+  right: 0;
   top: 0;
-  width: 90%;
   height: 100%;
   color: var(--dc-primary);
   background-color: var(--dc-bg-alt);
