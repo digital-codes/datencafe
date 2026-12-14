@@ -17,6 +17,17 @@ const userStore = UserStore();
 
 import chroma from "chroma-js";
 
+// column-driven colour + popup derivations (change pointmap-columns)
+import {
+  NONE,
+  propertyKeys,
+  optionValues,
+  rebuildOptions,
+  colourStrategy,
+  colourFor,
+  popupText,
+} from "@/services/mapColumns";
+
 // tile template config + compositing export helper
 import { tileLayerConfig, exportMapImage } from "@/services/mapTiles";
 
@@ -34,6 +45,9 @@ export class PointMap extends DcNode {
   private tileLayer: L.TileLayer | null = null;
   private layer: L.GeoJSON | null = null;
   private geoData: any = {};
+  // memoized property-key signature of the rendered collection (config
+  // rebuild trigger, change pointmap-columns)
+  private keySig = "";
   // constructor
   constructor(id: string, typeInfo: any) {
     // although we need to call this first,
@@ -42,7 +56,19 @@ export class PointMap extends DcNode {
     // may result in "undefined" ...
     const ports: string[] = ["A"];
     const edges: string[] = ["d"];
-    super(id, "pointmap", ports, edges);
+    // column options (colour + up to three popup columns): select lists are
+    // rebuilt from the loaded collection's property keys at render time
+    const keyList = optionValues([]);
+    const cfg = {
+      pop: "mixed",
+      options: [
+        { id: "color", type: "string", label: "Colour col", select: true, value: keyList, column: false, current: NONE },
+        { id: "text1", type: "string", label: "Popup text 1", select: true, value: keyList, column: false, current: NONE },
+        { id: "text2", type: "string", label: "Popup text 2", select: true, value: keyList, column: false, current: NONE },
+        { id: "text3", type: "string", label: "Popup text 3", select: true, value: keyList, column: false, current: NONE },
+      ],
+    };
+    super(id, "pointmap", ports, edges, cfg as any);
     DcNode.print(PointMap._type + " created"); // no access to super._id etc here
   }
   // getters/setters
@@ -128,10 +154,10 @@ export class PointMap extends DcNode {
       alert(`Only first ${MAX_FEATURES} features are drawn.`);
     }
 
-    // chroma colour scale over the feature indices (preserved from the
-    // plotly version: red -> blue domain, 0.1 alpha fills)
+    // chroma index scale (legacy default: red -> blue over the feature
+    // position) — used whenever no colour column is selected
     const numFeatures = features.length;
-    const cs = chroma.scale(["#ff0000", "#0000ff"]).domain([0, numFeatures]);
+    const indexScale = chroma.scale(["#ff0000", "#0000ff"]).domain([0, numFeatures]);
 
     for (let idx = 0; idx < features.length; idx++) {
       const element = features[idx];
@@ -149,16 +175,38 @@ export class PointMap extends DcNode {
       }
     }
 
+    // ---- column configuration (colour + popup text) ---------------------
+    // the select lists rebuild from the collection's property keys whenever
+    // the key set changes; still-valid selections survive (restoreCurrents
+    // rule applied inline by rebuildOptions)
+    const keys = propertyKeys(features);
+    const sig = keys.join("|");
+    if (sig !== this.keySig) {
+      this.keySig = sig;
+      const rebuilt = rebuildOptions(this.config.options ?? [], keys);
+      this.config.options = rebuilt.map((o) => {
+        const option = (this.config.options ?? []).find((x: any) => x.id == o.id) ?? {};
+        return { ...option, ...o };
+      });
+      this.config.pop = "mixed";
+      this.configured = true;
+    }
+    const sel = (id: string): string => {
+      const o = (this.config.options ?? []).find((x: any) => x.id == id);
+      return o && o.current && o.current !== NONE ? String(o.current) : "";
+    };
+    const colourColumn = sel("color") || null;
+    const textColumns = [sel("text1"), sel("text2"), sel("text3")].filter((c) => c !== "");
+    const strategy = colourStrategy(features, colourColumn, indexScale);
+
     const style = (feature?: any): L.PathOptions => {
       const geometry = feature?.geometry?.type?.toLowerCase();
       if (geometry === "point") {
         // points carry their own (higher-contrast) styling from pointToLayer
         return {};
       }
-      const idx: number = feature?.properties?.__dcIdx ?? 0;
       // strokes fully opaque for contrast on raster tiles, fills light
-      const stroke = cs(idx).css();
-      const fill = cs(idx).alpha(0.15).css();
+      const { stroke, fill } = colourFor(strategy, feature, colourColumn);
       return {
         color: stroke,
         weight: 2.5,
@@ -166,6 +214,11 @@ export class PointMap extends DcNode {
         fillOpacity: 1, // alpha carried by the fill color itself
       };
     };
+
+    // popup text: the selected columns (points + polygons); the colour
+    // column's value appends on the polygon line set
+    const popupFor = (feature: any): string | null =>
+      popupText(feature.properties, textColumns, colourColumn);
 
     // points: red core + white ring stays visible over dark tile art
     const pointToLayer = (feature: any, latlng: L.LatLng): L.Layer => {
@@ -176,18 +229,15 @@ export class PointMap extends DcNode {
         fillColor: "#ff0000",
         fillOpacity: 0.9,
       });
-      const text =
-        feature.properties?.popupContent ??
-        feature.properties?.NAME ??
-        "Marker";
+      const text = popupFor(feature) ?? "Marker";
       marker.bindPopup(String(text));
       return marker;
     };
 
     const onEachFeature = (feature: any, layer: L.Layer): void => {
       if (feature.geometry?.type?.toLowerCase() !== "point") {
-        const text = feature.properties?.name ?? "";
-        if (text !== "") {
+        const text = popupFor(feature);
+        if (text !== null && text !== "") {
           (layer as L.Path).bindPopup(String(text));
         }
       }
