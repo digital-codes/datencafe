@@ -15,7 +15,7 @@
 ## 3. Canvas visuals
 
 - [x] 3.1 PipelineCanvas: timer race replaced by pulse counting (`beginPulse` + open-pulse counter per node; the class shape is captured once per batch and restored exactly when the last pulse ends).
-- [x] 3.2 App-side render bridge instead of the datapipes bump (deviation recorded in design.md): `EdgeConfig` in ~0.2.1 has no style field and the owner repo is unreachable from this environment — `PipelineCanvas.patchEdgeRendering()` patches `drawEdgeLine` at mount so edges honour `lineStyle: "solid" | "dotted"` + `lineColor` through the existing `modifyEdgeStyle`; exposed as `setEdgeStyle`.
+- [x] 3.2 Datapipes native support prepared by the owner (branch `feat/edge-line-style`, tag `v0.2.2`, awaiting push): `EdgeConfig.lineStyle`/`lineColor` with own render tests (48 passing, above the previous 45). The temporary app-side shim was REMOVED again; the pin is now `#semver:~0.2.2` — after the push/merge run `npm install` to regenerate `package-lock.json`.
 - [x] 3.3 WorkFlow wiring: NODEANIMATE → tracker pulse + canvas pulse; config dialogs → `configChanged`; wire/remove edges and nodes → tracker updates; state → dotted/solid edges via `applyEdgeStyles`.
 - [x] 3.4 Boot-level verification (headless Chromium, /work): canvas mounts, no page errors, patched render path active; automated coverage through the pulse-safety test. The star-restore and dotted visuals on a REAL multi-node session (tmp/activated.png scenario) need the owner's live check in the dev session — noted for handover.
 

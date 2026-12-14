@@ -41,7 +41,6 @@ const pipe = ref<DataPipes | null>(null);
 
 onMounted(() => {
   if (!canvasHost.value) return;
-  patchEdgeRendering();
   pipe.value = new DataPipes(
     canvasHost.value,
     props.canvasWidth ?? 2000,
@@ -220,77 +219,9 @@ function beginPulse(id: string, durationMs = 1000): void {
   }, durationMs);
 }
 
-// ---- edge validity styling bridge ---------------------------------------
-// dataPipes ~0.2.1 has no per-edge style field; the render path is patched
-// here until the owner release ships `lineStyle`/`lineColor` natively
-// (design plan B in change pipeline-dag-tracking). Remove this shim once
-// the library supports it and drop the local types.
-type StyledEdgeConfig = EdgeConfig & {
-  lineStyle?: "solid" | "dotted";
-  lineColor?: string;
-};
-
-function patchEdgeRendering(): void {
-  const proto = DataPipes.prototype as unknown as Record<string, unknown>;
-  if (proto.__dcEdgeStylePatched) return;
-  proto.__dcEdgeStylePatched = true;
-  proto.drawEdgeLine = function (
-    this: {
-      selectedEdge: unknown;
-      borderColor: string;
-      textColor: string;
-      edgeWidth: number;
-      textSize: number;
-    },
-    ctx: CanvasRenderingContext2D,
-    startX: number,
-    startY: number,
-    endX: number,
-    endY: number,
-    edge: StyledEdgeConfig
-  ): void {
-    const selected = this.selectedEdge === edge;
-    ctx.strokeStyle =
-      edge.lineColor ?? (selected ? this.borderColor : this.textColor);
-    ctx.lineWidth = selected ? this.edgeWidth + 2 : this.edgeWidth;
-    ctx.setLineDash(edge.lineStyle === "dotted" ? [4, 6] : []);
-    ctx.beginPath();
-    ctx.moveTo(startX, startY);
-    ctx.lineTo(endX, endY);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    const midX = (startX + endX) / 2;
-    const midY = (startY + endY) / 2;
-    if (edge.label) {
-      ctx.fillStyle = this.textColor;
-      ctx.font = `${this.textSize}px Arial`;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.strokeStyle = this.borderColor;
-      ctx.fillText(edge.label, midX + 8, midY - 8);
-    }
-    const len = Math.hypot(endX - startX, endY - startY) || 1;
-    const arrowOffsetX = ((endX - startX) / len) * 20;
-    const arrowOffsetY = ((endY - startY) / len) * 20;
-    const arrowSize = 16;
-    const angle = Math.atan2(endY - startY, endX - startX);
-    ctx.beginPath();
-    ctx.moveTo(midX + arrowOffsetX, midY + arrowOffsetY);
-    ctx.lineTo(
-      midX + arrowOffsetX - arrowSize * Math.cos(angle - Math.PI / 6),
-      midY + arrowOffsetY - arrowSize * Math.sin(angle - Math.PI / 6)
-    );
-    ctx.lineTo(
-      midX + arrowOffsetX - arrowSize * Math.cos(angle + Math.PI / 6),
-      midY + arrowOffsetY - arrowSize * Math.sin(angle + Math.PI / 6)
-    );
-    ctx.closePath();
-    ctx.fillStyle = this.textColor;
-    ctx.fill();
-  };
-}
-
-function setEdgeStyle(id: string, style: Partial<StyledEdgeConfig>): void {
+// per-edge validity styling (native dataPipes >= 0.2.2 support):
+// dotted marks edges whose source carries no valid data
+function setEdgeStyle(id: string, style: Partial<EdgeConfig>): void {
   pipe.value?.modifyEdgeStyle(id, style);
 }
 

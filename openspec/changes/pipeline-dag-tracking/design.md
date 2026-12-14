@@ -63,15 +63,19 @@ compute implementations, agent pane.
    through the same handler/signal (single choke point), so refusal is
    uniform. Import: `validateDesign` gains a cycle section (paths shown);
    the doc format stays 0.8.
-5. **Dotted edges via an app-side render bridge (plan B, taken).** The
-   pinned `datapipes` ~0.2.1 `EdgeConfig` has no style field and there is no
-   push access to the owner repo from the working environment, so
-   `PipelineCanvas` patches the library's `drawEdgeLine` render path at
-   mount (guarded by a `__dcEdgeStylePatched` flag): edges honour
-   `lineStyle: "solid" | "dotted"` + `lineColor`, set through the existing
-   `modifyEdgeStyle` (which already merges arbitrary fields and re-renders).
-   Removing the shim is the follow-up once the owner release ships the field
-   natively.
+5. **Dotted edges via native per-edge line style (final).** Initially taken
+   as an app-side render bridge (plan B: no push access to the owner repo
+   from the working environment); the owner then prepared the library change
+   directly: `dataPipes` **0.2.2** (branch `feat/edge-line-style`, tag
+   `v0.2.2` — per-edge `lineStyle: "solid" | "dotted"` + `lineColor`, own
+   browser-mode render tests) awaits the owner's push/merge. The app-side
+   shim in `PipelineCanvas` was removed again and the pin moved to
+   `github:digital-codes/dataPipes#semver:~0.2.2`; after the push, one
+   `npm install` regenerates the lockfile. (Verification note: the local
+   verification ran against the 0.2.2 build via a temporary `file:` install;
+   the semantics of the native `drawEdgeLine` and the removed shim copy are
+   identical — same dash pattern `setLineDash([4, 6])`, same color override
+   precedence.)
 6. **States derived, never persisted.** On story/design import all
    non-source nodes start `stale` (sources `valid` when they have data) and
    the tracker immediately pushes a propagation pass — matching "load story
