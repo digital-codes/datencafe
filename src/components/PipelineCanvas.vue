@@ -4,7 +4,7 @@
 // exposes the graph operations WorkFlow.vue needs (phase 04: cytoscape out).
 import { onMounted, onBeforeUnmount, ref } from "vue";
 import DataPipes from "datapipes";
-import type { EdgeConfig, NodeConfig, GraphJSON } from "datapipes";
+import type { EdgeConfig, NodeConfig, GraphJSON, NodeShape } from "datapipes";
 
 interface EdgeTargetPayload {
   from: string;
@@ -41,6 +41,7 @@ const pipe = ref<DataPipes | null>(null);
 
 onMounted(() => {
   if (!canvasHost.value) return;
+  patchEdgeRendering();
   pipe.value = new DataPipes(
     canvasHost.value,
     props.canvasWidth ?? 2000,
@@ -191,18 +192,106 @@ function getViewRect(): { x1: number; y1: number; w: number; h: number } {
   );
 }
 
-// NODEANIMATE: temporary star-shape flicker (a shape flicker parity with the
-// former cytoscape node.style("shape","star") trick)
-function animateNode(id: string, durationMs = 1000): void {
+// NODEANIMATE: pulse-counted computing visual (pipeline-dag change). The
+// former single setTimeout raced nested pulses and restored the star's own
+// shape — the class shape is now captured once per pulse batch and the star
+// leaves exactly when the last open pulse ends.
+const classShape = new Map<string, NodeShape>();
+const pulseCount = new Map<string, number>();
+function beginPulse(id: string, durationMs = 1000): void {
   const p = pipe.value;
   if (!p) return;
   const node = p.getNodes().find((n) => n.id === id);
   if (!node) return;
-  const oldShape = node.shape;
-  p.modifyNodeStyle(id, { shape: "star" });
+  const n = (pulseCount.get(id) ?? 0) + 1;
+  pulseCount.set(id, n);
+  if (n === 1) {
+    classShape.set(id, node.shape ?? "roundrect");
+    p.modifyNodeStyle(id, { shape: "star" });
+  }
   setTimeout(() => {
-    p.modifyNodeStyle(id, { shape: oldShape });
+    const rest = Math.max(0, (pulseCount.get(id) ?? 1) - 1);
+    pulseCount.set(id, rest);
+    if (rest === 0) {
+      const restore = classShape.get(id) ?? node.shape;
+      if (restore) p.modifyNodeStyle(id, { shape: restore });
+      classShape.delete(id);
+    }
   }, durationMs);
+}
+
+// ---- edge validity styling bridge ---------------------------------------
+// dataPipes ~0.2.1 has no per-edge style field; the render path is patched
+// here until the owner release ships `lineStyle`/`lineColor` natively
+// (design plan B in change pipeline-dag-tracking). Remove this shim once
+// the library supports it and drop the local types.
+type StyledEdgeConfig = EdgeConfig & {
+  lineStyle?: "solid" | "dotted";
+  lineColor?: string;
+};
+
+function patchEdgeRendering(): void {
+  const proto = DataPipes.prototype as unknown as Record<string, unknown>;
+  if (proto.__dcEdgeStylePatched) return;
+  proto.__dcEdgeStylePatched = true;
+  proto.drawEdgeLine = function (
+    this: {
+      selectedEdge: unknown;
+      borderColor: string;
+      textColor: string;
+      edgeWidth: number;
+      textSize: number;
+    },
+    ctx: CanvasRenderingContext2D,
+    startX: number,
+    startY: number,
+    endX: number,
+    endY: number,
+    edge: StyledEdgeConfig
+  ): void {
+    const selected = this.selectedEdge === edge;
+    ctx.strokeStyle =
+      edge.lineColor ?? (selected ? this.borderColor : this.textColor);
+    ctx.lineWidth = selected ? this.edgeWidth + 2 : this.edgeWidth;
+    ctx.setLineDash(edge.lineStyle === "dotted" ? [4, 6] : []);
+    ctx.beginPath();
+    ctx.moveTo(startX, startY);
+    ctx.lineTo(endX, endY);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    const midX = (startX + endX) / 2;
+    const midY = (startY + endY) / 2;
+    if (edge.label) {
+      ctx.fillStyle = this.textColor;
+      ctx.font = `${this.textSize}px Arial`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.strokeStyle = this.borderColor;
+      ctx.fillText(edge.label, midX + 8, midY - 8);
+    }
+    const len = Math.hypot(endX - startX, endY - startY) || 1;
+    const arrowOffsetX = ((endX - startX) / len) * 20;
+    const arrowOffsetY = ((endY - startY) / len) * 20;
+    const arrowSize = 16;
+    const angle = Math.atan2(endY - startY, endX - startX);
+    ctx.beginPath();
+    ctx.moveTo(midX + arrowOffsetX, midY + arrowOffsetY);
+    ctx.lineTo(
+      midX + arrowOffsetX - arrowSize * Math.cos(angle - Math.PI / 6),
+      midY + arrowOffsetY - arrowSize * Math.sin(angle - Math.PI / 6)
+    );
+    ctx.lineTo(
+      midX + arrowOffsetX - arrowSize * Math.cos(angle + Math.PI / 6),
+      midY + arrowOffsetY - arrowSize * Math.sin(angle + Math.PI / 6)
+    );
+    ctx.closePath();
+    ctx.fillStyle = this.textColor;
+    ctx.fill();
+  };
+}
+
+function setEdgeStyle(id: string, style: Partial<StyledEdgeConfig>): void {
+  pipe.value?.modifyEdgeStyle(id, style);
 }
 
 function png(options: { bg?: string; maxWidth?: number } = {}): string {
@@ -233,7 +322,8 @@ defineExpose({
   pan,
   getView,
   getViewRect,
-  animateNode,
+  beginPulse,
+  setEdgeStyle,
   png,
 });
 </script>

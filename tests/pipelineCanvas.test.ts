@@ -90,12 +90,13 @@ describe('PipelineCanvas', () => {
     wrapper.unmount();
   });
 
-  it('animateNode, fit, png and viewport helpers are safe no-ops/failures hosts can rely on', () => {
+  it('pulse visuals, fit, png and viewport helpers are safe no-ops/failures hosts can rely on', () => {
     const wrapper = mountCanvas();
     const p = wrapper.vm as any;
-    expect(() => p.animateNode('missing')).not.toThrow();
+    expect(() => p.beginPulse('missing')).not.toThrow();
     p.addNode({ id: 'n1', x: 1, y: 1, size: 30 });
-    expect(() => p.animateNode('n1')).not.toThrow();
+    expect(() => p.beginPulse('n1')).not.toThrow();
+    expect(() => p.setEdgeStyle('e-x', { lineStyle: 'dotted' })).not.toThrow();
     expect(() => p.fitToContent()).not.toThrow();
     expect(p.png({ bg: '#ffffff', maxWidth: 1280 })).toBe('data:image/png;base64,STUB');
     expect(p.getView().scale).toBeGreaterThanOrEqual(0.25); // zoom floor (jsdom has no layout)

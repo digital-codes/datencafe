@@ -63,13 +63,15 @@ compute implementations, agent pane.
    through the same handler/signal (single choke point), so refusal is
    uniform. Import: `validateDesign` gains a cycle section (paths shown);
    the doc format stays 0.8.
-5. **Dotted edges via a dataPipes style field.** Smallest viable library
-   change: `EdgeConfig.lineStyle?: "solid" | "dotted"` rendered in the SVG
-   stroke (`stroke-dasharray`), plus optional `lineColor`. App bumps the
-   pinned version (`~0.2.x` owner repo) and sets the style in
-   `modifyEdgeStyle` from tracker state. Fallback if the bump stalls:
-   overlay dashed `<line>` elements in PipelineCanvas (kept as a plan B, not
-   implemented by default).
+5. **Dotted edges via an app-side render bridge (plan B, taken).** The
+   pinned `datapipes` ~0.2.1 `EdgeConfig` has no style field and there is no
+   push access to the owner repo from the working environment, so
+   `PipelineCanvas` patches the library's `drawEdgeLine` render path at
+   mount (guarded by a `__dcEdgeStylePatched` flag): edges honour
+   `lineStyle: "solid" | "dotted"` + `lineColor`, set through the existing
+   `modifyEdgeStyle` (which already merges arbitrary fields and re-renders).
+   Removing the shim is the follow-up once the owner release ships the field
+   natively.
 6. **States derived, never persisted.** On story/design import all
    non-source nodes start `stale` (sources `valid` when they have data) and
    the tracker immediately pushes a propagation pass — matching "load story

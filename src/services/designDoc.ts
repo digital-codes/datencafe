@@ -10,6 +10,7 @@
 // source and documents the old vocabulary.
 
 import { PipesShape, cytToPipesShape } from "@/services/pipelineGraph";
+import { findCyclePath } from "@/services/pipelineDag";
 
 export const DESIGN_VERSION = "0.8";
 // versions accepted on import: 0.8 as-is, 0.7 via one-shot migration
@@ -140,6 +141,30 @@ export function validateDesign(
     });
   } else {
     validateFlow(flow, classInfo, issues);
+    // acyclicity (change pipeline-dag-tracking): a cyclic pipeline is not
+    // deterministically computable — refuse with the offending path
+    const flowEdges = (flow as { edges?: unknown }).edges;
+    if (Array.isArray(flowEdges)) {
+      const cycle = findCyclePath(
+        flowEdges
+          .filter((e) => typeof e === "object" && e !== null)
+          .map((e) => {
+            const r = e as Record<string, unknown>;
+            return { from: String(r.from ?? ""), to: String(r.to ?? "") };
+          })
+          .filter((e) => e.from !== "" && e.to !== "")
+      );
+      if (cycle) {
+        issues.push({
+          section: "flow",
+          severity: "error",
+          message:
+            'Design contains a cycle "' +
+            cycle.join(" -> ") +
+            '" — pipelines must be acyclic',
+        });
+      }
+    }
   }
 
   // nodes (per-node instance records)

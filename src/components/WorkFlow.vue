@@ -81,6 +81,7 @@ import StoryPop from "@/components/popovers/StoryPopover.vue";
 // --------------------
 import NodeSel from "@/components/popovers/NodeSel.vue";
 import nodeTypes from "@/assets/nodes/nodeTypes.json";
+import { createPipelineDag } from "@/services/pipelineDag";
 type NodeTypeDef = { thumb: string; [key: string]: unknown };
 const nodeTypeDefs = nodeTypes as unknown as Record<string, NodeTypeDef>;
 import { nodeFactory } from "@/services/NodeFactory";
@@ -188,6 +189,31 @@ const cyLoading = ref(0); // protection for story load ?
 
 // input-port occupancy per node id (former cytoscape node data.ports map)
 const portState = ref<Record<string, Record<string, boolean>>>({});
+
+// pipeline DAG tracker (change pipeline-dag-tracking): per-node validity
+// derived from the graph — sources/diffusion over edges instead of trusting
+// every class to forward its own update signal
+const dag = createPipelineDag({
+  edges: () =>
+    (pipeline.value?.getEdges() ?? []).map((e) => ({ from: e.from, to: e.to })),
+  configured: (id) =>
+    nodeList.value.find((n) => n.id === id)?.configured ?? false,
+  hasData: (id) => providers.exists(id),
+  kick: async (upstreamId) => {
+    await eventBus.emit(Signals.UPDPREFIX + upstreamId);
+  },
+});
+
+// paint the validity visuals: edges dotted while their source carries no
+// valid data (star states are held by the canvas pulse counter)
+async function applyEdgeStyles(): Promise<void> {
+  const edges = pipeline.value?.getEdges() ?? [];
+  for (const e of edges) {
+    pipeline.value?.setEdgeStyle(e.id ?? "", {
+      lineStyle: dag.edgeValid(e.from) ? "solid" : "dotted",
+    });
+  }
+}
 
 const ww = ref(800);
 const wh = ref(400);
@@ -370,6 +396,22 @@ async function wireEdge(
   if (targetIdx == -1) throw new Error("Invalid instance");
   const targetInstance = nodeList.value[targetIdx];
 
+  // DAG invariant (change pipeline-dag-tracking): a wire that closes a cycle
+  // would make the network non-computable — refuse for every creator
+  // (manual drag, agent tool, journal undo) at this single choke point
+  if (dag.edgeWouldCycle(p.from, p.to)) {
+    console.log(
+      "Edge refused: " + p.from + " -> " + p.to + " would create a loop"
+    );
+    alert(
+      "Connection rejected: the pipeline must stay a directed acyclic graph — " +
+        p.to +
+        " already feeds " +
+        p.from +
+        ", this wire would create a loop."
+    );
+    return null;
+  }
   // edge label numbering (owner rule 2026-12-13): the label's number is the
   // edge's ACTUAL canvas ordinal (id E-<idx>; the DataPipes counter is
   // max(suffixNumber(ids), edge count)) with the port suffix — shared by
@@ -400,14 +442,17 @@ async function wireEdge(
   portState.value[p.to] = ports;
   const signal = Signals.UPDPREFIX + p.from;
   await targetInstance.msgOn(signal, p.toPort);
+  // re-derive the validity states for the new edge (its feed renders
+  // dotted until valid data flows — see pipeline-dag)
+  dag.edgesChanged();
+  await applyEdgeStyles();
   // kick data through if the source already has data (root)
   if (providers.exists(p.from) && providers.isLoadedRoot(p.from)) {
     await eventBus.emit(signal);
   }
   if (actor !== null) {
     journal.recordConnect(actor, {
-      id: String(edgeId),
-      from: p.from,
+      id: String(edgeId),      from: p.from,
       to: p.to,
       toPort: p.toPort,
       label: edgeLabel, // journal parity: the ACTUAL allocated label
@@ -453,6 +498,8 @@ async function onEdgeRemoved(payload: { edges: Array<EdgeConfig> }) {
     const signal = Signals.UPDPREFIX + e.from;
     await nodeList.value[dstIdx].msgOff(signal);
   }
+  dag.edgesChanged();
+  await applyEdgeStyles();
 }
 
 function onEdgeRejected(payload: { reason: string; edge: { from?: string; to?: string; toPort?: string } }) {
@@ -705,11 +752,16 @@ onMounted(async () => {
     pipeline.value?.fitToContent();
   });
 
-  // subscribe to nodeanimate
+  // subscribe to nodeanimate: a successful compute pulse — the DAG tracker
+  // bumps the node's output version and re-derives the validity states
   eventBus.on(Signals.NODEANIMATE, async (id: string) => {
     console.log("animate", id);
     try {
-      pipeline.value?.animateNode(id);
+      dag.pulse(id);
+      pipeline.value?.beginPulse(id);
+      await applyEdgeStyles();
+      await dag.refresh();
+      await applyEdgeStyles();
       console.log("Animated");
     } catch (e) {
       console.log("Node not there ...", id);
@@ -1153,6 +1205,11 @@ async function removeFlowNode(id: string, actor: JournalActor | null = "user") {
   }
   delete portState.value[id];
   nodeList.value.splice(idx, 1);
+  // the tracker drops the node's bookkeeping and re-derives the downstream
+  // states (its former feeds are gone — dependent nodes show the pause)
+  dag.forget(id);
+  dag.edgesChanged();
+  await applyEdgeStyles();
 }
 
 // head line from nodeTypes definitions: localized label + classname + group
@@ -1184,6 +1241,10 @@ async function configNode(instance: any) {
         console.log("Updating instance with ", config);
         instance.configure(config); // value array
         journal.recordConfigure("user", instance.id, prevOptions);
+        // configured node may resolve its own needs-config pause and its
+        // downstream continues (pipeline-dag tracking)
+        dag.configChanged(instance.id);
+        await applyEdgeStyles();
       }
       break;
     case "select":
@@ -1193,6 +1254,8 @@ async function configNode(instance: any) {
         console.log("Updating instance with ", config);
         instance.configure(config); // value array
         journal.recordConfigure("user", instance.id, prevOptions);
+        dag.configChanged(instance.id);
+        await applyEdgeStyles();
       }
       break;
     case "mixed":
@@ -1203,6 +1266,8 @@ async function configNode(instance: any) {
         console.log("Updating instance with ", config);
         instance.configure(config); // value array
         journal.recordConfigure("user", instance.id, prevOptions);
+        dag.configChanged(instance.id);
+        await applyEdgeStyles();
       }
       break;
     default:
@@ -1542,6 +1607,12 @@ async function initFlow(design: any) {
   // journal: the import as ONE snapshot entry (undo clears the workspace and
   // re-imports the captured pre-import design)
   journal.recordImport("user", { design: preImport });
+  // derived validity settle: sources with data are valid, everything
+  // downstream starts stale and the tracker percolates configured chains
+  dag.resetAll();
+  await applyEdgeStyles();
+  await dag.refresh();
+  await applyEdgeStyles();
   return true;
 }
 
@@ -1552,6 +1623,7 @@ async function clearFlow(resetJournal: boolean = true) {
   // silent canvas reset (no per-edge events; messaging is cleared below)
   pipeline.value?.clear();
   portState.value = {};
+  dag.resetAll();
   // clear storage
   providers.clear();
   // remove node messaging

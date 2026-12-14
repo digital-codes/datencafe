@@ -95,6 +95,22 @@ describe("validateDesign", () => {
     ).toBe(true);
   });
 
+  it("refuses a cyclic flow with the offending path", () => {
+    const doc = validDoc();
+    (doc.flow.edges as { from: string; to: string; id: string; toPort?: string }[]).push({
+      id: "e-back",
+      from: "joindata1",
+      to: "loadcsv1",
+      toPort: "A",
+    });
+    const issues = validateDesign(doc, classInfo);
+    const cycle = issues.find((i) => /cycle/i.test(i.message));
+    expect(cycle?.severity).toBe("error");
+    expect(cycle?.message).toContain("loadcsv1");
+    expect(cycle?.message).toContain("joindata1");
+    expect(cycle?.message).toContain("acyclic");
+  });
+
   it("refuses edges referencing undeclared nodes", () => {
     const doc = validDoc();
     (doc.flow.edges as Array<Record<string, unknown>>)[0].to = "ghost";
