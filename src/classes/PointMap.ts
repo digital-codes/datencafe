@@ -48,6 +48,8 @@ export class PointMap extends DcNode {
   // memoized property-key signature of the rendered collection (config
   // rebuild trigger, change pointmap-columns)
   private keySig = "";
+  // the port feed of the last rendered collection (configure → re-render)
+  private lastSrc = "";
   // constructor
   constructor(id: string, typeInfo: any) {
     // although we need to call this first,
@@ -79,6 +81,18 @@ export class PointMap extends DcNode {
     return PointMap._display;
   }
   // methods
+  // apply config selections and re-render the CURRENT collection (the map
+  // node renders live provider data; no full updated() round trip needed)
+  async configure(options: any) {
+    const values = typeof options === "string" ? JSON.parse(options) : options;
+    if (!Array.isArray(values)) return;
+    for (let i = 0; i < this.config.options.length; i++) {
+      if (values[i] !== undefined) this.config.options[i].current = values[i];
+    }
+    this.configured = true;
+    if (this.lastSrc === "") return; // nothing rendered yet — next update draws
+    await this.updated("UPD-" + this.lastSrc);
+  }
   // --------------------------------------------------
   // create or re-attach the leaflet map on the display div
   private ensureMap(divId: string): L.Map {
@@ -128,6 +142,7 @@ export class PointMap extends DcNode {
   async updated(msg: string, y?: any) {
     this.updCnt++;
     const src = msg.split("-")[1];
+    this.lastSrc = src; // remember the feed for configure-triggered rerenders
     DcNode.print(src + " updated " + super.id + ": " + String(this.updCnt));
     const dt = DcNode.providers.getDataById(src);
     const divId = DcNode.pre.PLOTPREFIX + super.id;
