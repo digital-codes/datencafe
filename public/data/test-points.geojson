@@ -1,0 +1,21 @@
+{
+  "type": "FeatureCollection",
+  "name": "karlsruhe_dummy_points",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [8.4034, 49.0069] },
+      "properties": { "name": "Innenstadt", "einwohner": 18200 }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [8.4220, 49.0234] },
+      "properties": { "name": "Suedweststadt", "einwohner": 10800 }
+    },
+    {
+      "type": "Feature",
+      "geometry": { "type": "Point", "coordinates": [8.3905, 49.0375] },
+      "properties": { "name": "Nordstadt", "einwohner": 15900 }
+    }
+  ]
+}
