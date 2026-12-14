@@ -220,7 +220,17 @@ const dag = createPipelineDag({
     (pipeline.value?.getEdges() ?? []).map((e) => ({ from: e.from, to: e.to })),
   configured: (id) =>
     nodeList.value.find((n) => n.id === id)?.configured ?? false,
-  hasData: (id) => providers.exists(id),
+  // placement alone is NOT data: processor classes add themselves to the
+  // store in their constructor — `loaded` flips true on the first publish.
+  // Threading classes that never add() (e.g. the map display) read as
+  // "no data" instead of throwing.
+  hasData: (id) => {
+    try {
+      return providers.isLoaded(id);
+    } catch {
+      return false;
+    }
+  },
 });
 
 // paint the validity visuals: edges dotted while their source carries no

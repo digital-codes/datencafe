@@ -124,6 +124,16 @@ export const PubStore = defineStore({
             }
             return (s.root && s.loaded)
         },
+        // any node carries a computed output (change geo-bridge-nodes /
+        // pipeline-dag: placement alone — add() — is NOT data; `loaded`
+        // flips true only on update() with data)
+        isLoaded: state => (id: string) => {
+            const s = state.items.find((item: DataSrc) => item.id === id)
+            if (s === undefined) {
+                throw new Error("Invalid item id")
+            }
+            return s.loaded === true
+        },
         getDataById: state => (id: string) => {
             const s = state.items.find((item: DataSrc) => item.id === id)
             if (s === undefined) {
