@@ -148,11 +148,15 @@ export function createPipelineDag(env: DagEnv) {
       } else if (ups.length === 0) {
         // source node: valid when data was produced, else it waits for one
         state = has ? "valid" : env.configured(id) ? "stale" : "needs-config";
-      } else if (!env.configured(id) && upsReady) {
-        // inputs are there, the node needs its configuration pass — the
-        // historic silent-stall point, now flagged
+      } else if (!has && !env.configured(id) && upsReady) {
+        // no output AND no configuration pass yet — the historic
+        // silent-stall point, now flagged (e.g. an unconfigured chart)
         state = "needs-config";
       } else if (upsReady && isFresh) {
+        // data freshness decides validity FIRST: configless classes that
+        // publish (gpcopy, table renders, generators) are valid even though
+        // they never receive a configuration pass — tying validity to the
+        // configured flag dotted live edges whose data demonstrably flowed
         state = "valid";
       } else {
         // stale: inputs not ready, or fresher upstream data not consumed —

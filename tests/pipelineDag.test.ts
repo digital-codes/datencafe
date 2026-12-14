@@ -64,6 +64,20 @@ describe('pipeline DAG tracker', () => {
     expect(dag.state('P')).toBe('needs-config');
   });
 
+  it('a publishing configless node is valid (dotted-edge defect: gpcopy/table-style nodes never get a configuration pass)', async () => {
+    const env = makeEnv([{ from: 'S', to: 'P' }, { from: 'P', to: 'O' }],
+      {}, // NO configured flags anywhere — gpcopy/tableplot receive none
+      { S: true, P: true }); // P has published data
+    const dag = createPipelineDag(env);
+    dag.pulse('S');
+    dag.pulse('P'); // P computed from S — consumed matches
+    await dag.refresh();
+    expect(dag.state('P')).toBe('valid');
+    expect(dag.edgeValid('P')).toBe(true); // the edge into O is solid
+    // O (display node) without data: needs-config while unconfigured
+    expect(dag.state('O')).toBe('needs-config');
+  });
+
   it('a pulse makes the node valid and the downstream staleness percolates', async () => {
     const env = makeEnv([{ from: 'S', to: 'P' }, { from: 'P', to: 'O' }],
       { P: true }, { S: true, P: true });

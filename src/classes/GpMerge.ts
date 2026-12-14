@@ -95,6 +95,7 @@ export class GpMerge extends DcNode {
     }>;
 
     const mode = String(this.config.options.find((o: any) => o.id == "mode").current);
+    this.configured = true; // a successful publish is a completed pass
     const meta = await DcNode.providers.getMeta(this.id);
     const out = {
       ...dtA,

@@ -69,6 +69,8 @@ export class GpCopy extends DcNode {
     });
 
     const meta = await DcNode.providers.getMeta(this.id);
+    this.configured = true; // configless node: publishing IS its activation
+
     meta.date = new Date().toISOString();
     meta.storagetype = StorageTypes.DATAFRAME;
     await DcNode.providers.update(this.id, rows, meta);

@@ -193,6 +193,7 @@ export class GeoCreate extends DcNode {
       });
     }
 
+    this.configured = true; // a successful publish is a completed pass
     const fc = { type: "FeatureCollection", features };
     const dt = await new Date().toISOString();
     meta.date = dt;
