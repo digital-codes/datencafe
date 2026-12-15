@@ -140,7 +140,7 @@ $content = curl_exec($ch);
 curl_close($ch);
 
 // save
-$tmpfile = tempnam(".", "CORS");
+$tmpfile = tempnam(sys_get_temp_dir(), "CORS");
 file_put_contents($tmpfile,$content);
 // detect type
 $mime_type = mime_content_type($tmpfile);
