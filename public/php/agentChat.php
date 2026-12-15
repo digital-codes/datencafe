@@ -330,33 +330,56 @@ if ($useLocal) {
         exit(json_encode(['status' => 'error', 'error' => 'Server busy, try again later']));
     }
 }
+// model fallback chain (owner decision 2026-12-15): model_alt1/model_alt2
+// in the SAME section (same url/key) are tried in order when the primary
+// model errors or times out; with no alts configured the historic
+// bounded same-model retry is kept. Named model entries (client-picked
+// id.url/id.model) keep the same-model retry — their section alts may
+// belong to a different provider. The whole chain shares timeoutSec.
+$models = [(string) $cfg['model']];
+if ($requestModel === '' || $requestModel === (string) ($REMOTE['model'] ?? '')) {
+    $sectionCfg = $useLocal ? $LOCAL : $REMOTE;
+    foreach (['alt1', 'alt2', 'alt3'] as $k) {
+        $m = trim((string) ($sectionCfg['model_' . $k] ?? ''));
+        if ($m !== '' && !in_array($m, $models, true)) $models[] = $m;
+    }
+}
+if (count($models) === 1) $models[] = $models[0]; // historic same-model retry
 agentLog("user=$user role=$role provider=$provider model=" . $cfg['model'] . ' messages=' . count($messages));
 if (isset($data['debugStatus'])) {
     // design status BEFORE the call (nodes/edges/configs — no data rows)
     debugLog("status user=$user design=" . json_encode($data['debugStatus']));
 }
 debugLog("request user=$user provider=$provider model=" . $cfg['model'] . ' messages=' . json_encode($messages));
-$response = remoteQuery($cfg, $body, $timeoutSec);
+// the failure can arrive as an HTTP error OR as HTTP-200 with the error
+// text inside the message content — both shapes count as a failed attempt
+$attempt = null;
+$response = null;
 $startedAt = microtime(true);
-$response = remoteQuery($cfg, $body, $timeoutSec);
-
-// ONE bounded retry when the hosted model side reports busy/timeout — the
-// second attempt often lands on a healthy instance. The failure can arrive
-// as an HTTP error OR as HTTP-200 with the error text inside the message
-// content, so both shapes are checked. Stays inside the caller timeout.
-$transient = $response['status'] === 'error'
-    ? isTransientUpstream(($response['error'] ?? '') . ' ' . ($response['detail'] ?? ''))
-    : isTransientUpstream((string) ($response['message']['content'] ?? ''));
-if ($transient) {
-    $elapsed = (int) (microtime(true) - $startedAt);
-    $remaining = $timeoutSec - $elapsed;
-    if ($remaining >= 25) {
-        debugLog("upstream busy -> one retry after {$elapsed}s (remaining {$remaining}s)");
-        sleep(3);
-        $response = remoteQuery($cfg, $body, min($timeoutSec, max(30, $remaining - 5)));
-    } else {
-        debugLog("upstream busy -> NO retry, caller timeout budget spent ({$elapsed}s)");
+for ($mi = 0; $mi < count($models); $mi++) {
+    $attemptModel = $models[$mi];
+    $remaining = $timeoutSec - (int) (microtime(true) - $startedAt);
+    if ($mi > 0 && $remaining < 25) {
+        debugLog("model chain -> budget spent, stopping after {$mi} attempt(s) (remaining {$remaining}s)");
+        break;
     }
+    if ($mi > 0) {
+        debugLog("model fallback: {$models[$mi - 1]} failed -> trying {$attemptModel} (remaining {$remaining}s)");
+        $body['model'] = $attemptModel;
+        sleep(3);
+    }
+    $attempt = remoteQuery($cfg, $body, max(25, min($timeoutSec, $remaining)));
+    $transient = $attempt['status'] === 'error'
+        ? isTransientUpstream(($attempt['error'] ?? '') . ' ' . ($attempt['detail'] ?? ''))
+        : isTransientUpstream((string) ($attempt['message']['content'] ?? ''));
+    if ($attempt['status'] === 'ok' && !$transient) {
+        $cfg['model'] = $attemptModel; // the badge shows what really answered
+        $response = $attempt;
+        break;
+    }
+    $err = $attempt['status'] === 'error' ? ($attempt['error'] ?? '') . ' ' . ($attempt['detail'] ?? '') : (string) ($attempt['message']['content'] ?? '');
+    debugLog("upstream failed on model={$attemptModel}: " . substr($err, 0, 200));
+    $response = $attempt;
 }
 
 if ($useLocal) {

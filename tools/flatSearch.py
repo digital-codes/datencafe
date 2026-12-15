@@ -1,8 +1,14 @@
 #!/usr/bin/env python3
-# flatSearch.py (phase 08): the 'flat' semantic-search backend — a tiny
-# stdlib+numpy HTTP service over the agentIndex.py flat store (vectors.bin
-# row-major float32 + meta.jsonl), like digital-codes/ragExample/search
-# pyAnnService.py but dependency-light (no flask/joblib).
+# flatSearch.py (phase 08, RETIRED 2026-12-15 by migrate-search-postgres-
+# hybrid): the 'flat' semantic-search backend — a tiny stdlib+numpy HTTP
+# service over the agentIndex.py flat store (vectors.bin row-major float32
+# + meta.jsonl), like digital-codes/ragExample/search pyAnnService.py but
+# dependency-light (no flask/joblib).
+#
+# DEPRECATED: agentSearch.php now queries PostgreSQL directly (pgvector +
+# pg_trgm hybrid); this service is no longer called by any runtime path.
+# Kept only for ops rollback of a legacy deployment — do not start for new
+# deployments; seed the DB with `php tools/pgImport.php --from-bin`.
 #
 #   python3 tools/flatSearch.py -d /var/lib/datencafe/agent -p 9010
 #

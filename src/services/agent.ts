@@ -213,6 +213,10 @@ export const useAgent = defineStore("agent", {
     proxyState: "unknown" as ProxyState,
     model: "",
     provider: "",
+    // ms timestamp while a run waits on the model — the pane renders an
+    // honest "waiting on model … Ns" hint from it (owner request after the
+    // silent 180 s deepinfra stall, 2026-12-15)
+    runStartedAt: 0,
     // write gate: flips true when the user approves a presented plan card;
     // pendingPlan blocks direct writes mid-presentation
     planApproved: false,
@@ -482,6 +486,7 @@ export const useAgent = defineStore("agent", {
         /* store unavailable (persistence out of scope) */
       }
       this.running = true;
+      this.runStartedAt = Date.now();
       this.lastError = "";
 
       // login gate: reachable servers still need a user token — surface the
@@ -577,6 +582,16 @@ export const useAgent = defineStore("agent", {
             break;
           }
           if (res.status === "ok") {
+            // fallback visibility (owner request 2026-12-15): the proxy may
+            // answer with model_altN after the primary died — say so instead
+            // of silently swapping the badge
+            if (this.model !== "" && res.model !== this.model) {
+              this.push({
+                role: "assistant",
+                content: String(prompt.texts.modelSwitched ?? "").replace("{model}", String(res.model ?? "")),
+                trace: traceSlice(),
+              });
+            }
             this.proxyState = "up";
             this.model = res.model;
             this.provider = res.provider;
@@ -834,6 +849,7 @@ export const useAgent = defineStore("agent", {
       } finally {
         this.runController = null;
         this.running = false;
+        this.runStartedAt = 0;
         this.stopRequested = false;
         // the chip approval is consumed by THIS run (owner live report
         // 2026-12-13: a second plan presented later showed no chip and
@@ -1026,6 +1042,7 @@ export const useAgent = defineStore("agent", {
       } finally {
         this.runController = null;
         this.running = false;
+        this.runStartedAt = 0;
         this.stopRequested = false;
         // the chip approval is consumed by THIS run (owner live report
         // 2026-12-13: a second plan presented later showed no chip and

@@ -1,14 +1,24 @@
 <?php
 declare(strict_types=1);
 
-// agentSearch.php (phase 08): the semantic dataset-search endpoint — JWT
-// gated like agentChat.php. Embeds the query with the configured BGE-M3
-// endpoint ([EMBED]; Ollama /api/embed or hosted /v1/embeddings), then runs
-// backend 'pg' (PDO + Postgres/pgvector HNSW) or 'flat' (POST to the
-# tools/flatSearch.py service). Body: {query, portal?, rows?, tags?};
-# answer: {status:'ok', results:[{portal, package, title, notes, url, file,
-# group, similarity}]}, bounded. No [EMBED] configured -> 500 (the tool
-# degrades to keyword search client-side).
+// agentSearch.php (phase 08, search pg-migration): the semantic dataset-
+// search endpoint — JWT gated like agentChat.php. Embeds the query with
+// the configured BGE-M3 endpoint ([LOCAL]/[REMOTE] emburl; Ollama
+// /api/embed or hosted /v1/embeddings), then runs ONE hybrid Postgres
+// query: pgvector cosine (HNSW-indexed) combined with pg_trgm similarity
+// over title/notes. Ranking = (wv*vectorSim + wt*trigramSim) / (wv + wt),
+// weights per deployment in [SEARCH] (vectorWeight/trigramWeight,
+// defaults 1). Connection: [DB] dbname/dbuser/dbpass (+ optional
+// dbhost/dbport, default 127.0.0.1:5432) in the deployment config.ini —
+// Postgres is the ONLY semantic backend now; the former python flat
+// service (tools/flatSearch.py) is never consulted (search pg-migration;
+// DB down -> 502, the client degrades to CKAN keyword search). Body:
+// {query, portal?, rows?, tags?}; answer: {status:'ok', results:[{portal,
+// package, title, notes, mimetype, url, group, similarity, vector_score,
+// trigram_score}]}, bounded. Column semantics per owner review (2026-12-
+// 15): the harvest's `url` column holds a format/mimetype string and its
+// `file` column the real resource link — the table + response therefore
+// expose mimetype + url (no legacy `file` key).
 
 header("Access-Control-Allow-Headers: *");
 header('Access-Control-Allow-Origin: *');
@@ -46,12 +56,7 @@ if (!is_file(accessConfigIniFile())) {
     exit('Agent not configured: copy config.ini.example to config.ini');
 }
 $INI = parse_ini_file(accessConfigIniFile(), true, INI_SCANNER_TYPED);
-$EMBED = is_array($INI['EMBED'] ?? null) ? $INI['EMBED'] : null;
 $SEARCH = is_array($INI['SEARCH'] ?? null) ? $INI['SEARCH'] : [];
-if (!$EMBED) {
-    http_response_code(500);
-    exit(json_encode(['status' => 'error', 'error' => 'semantic search not configured']));
-}
 
 $jti_claim = $CONFIG['jti_claim'];
 // public key via accessLib basedir-first resolution (no localhost dev
@@ -90,6 +95,26 @@ function authCheck($token): void
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'OPTIONS') {
     http_response_code(204);
     exit();
+}
+function parseTokenFull($token): array
+{
+    // local copy of agentChat.php's helper (agentSearch must run standalone):
+    // validates via the local authCheck and returns uid/role claims
+    global $publicKey;
+    $parser = new Parser(new JoseEncoder());
+    $tok = null;
+    try {
+        $tok = $parser->parse($token);
+    } catch (CannotDecodeContent | InvalidTokenStructure | UnsupportedHeaderFound $e) {
+        http_response_code(401);
+        exit('Unauthorized');
+    }
+    assert($tok instanceof UnencryptedToken);
+    authCheck($token);
+    return [
+        'user' => (string) $tok->claims()->get('uid', ''),
+        'role' => (string) $tok->claims()->get('role', 'user'),
+    ];
 }
 $authHeader = $_SERVER['HTTP_AUTHORIZATION']
     ?? (function_exists('apache_request_headers') ? (apache_request_headers()['Authorization'] ?? null) : null)
@@ -151,6 +176,17 @@ if (!$EMBED || (string) ($EMBED['emburl'] ?? '') === '') {
     http_response_code(500);
     exit(json_encode(['status' => 'error', 'error' => 'semantic search not configured for this tier']));
 }
+function embedTier(array $claims): ?array
+{
+    // tier routing like agentChat.php: user "any" / role "dummy" -> [LOCAL],
+    // role "user" -> [REMOTE]; the embedding endpoint of this tier embeds
+    // the query and MUST be the same model family the index was built with
+    global $INI;
+    $uid = (string) ($claims['user'] ?? '');
+    $role = (string) ($claims['role'] ?? 'user');
+    $section = ($uid === 'any' || $role === 'dummy') ? 'LOCAL' : 'REMOTE';
+    return is_array($INI[$section] ?? null) ? $INI[$section] : null;
+}
 $timeoutSec = (int) ($EMBED['embtimeout'] ?? 120);
 try {
     $vec = embedQuery((string) $EMBED['emburl'], (string) ($EMBED['embmdl'] ?? 'BAAI/bge-m3'), (string) ($EMBED['embkey'] ?? ''), $query, $timeoutSec);
@@ -158,66 +194,123 @@ try {
     http_response_code(502);
     exit(json_encode(['status' => 'error', 'error' => $e->getMessage()]));
 }
-$vecLit = '[' . implode(',', array_map(fn($v) => sprintf('%.6f', $v), $vec)) . ']';
+$vecLit = '[' . implode(',', array_map(fn($v) => sprintf('%.9f', $v), $vec)) . ']';
 
-// ---- 2. run the configured backend
-$backend = (string) ($SEARCH['backend'] ?? 'flat');
-$results = [];
-
-if ($backend === 'pg') {
-    $dsn = (string) ($SEARCH['dsn'] ?? '');
-    if ($dsn === '' || !in_array('pdo_pgsql', PDO::getAvailableDrivers(), true)) {
-        http_response_code(500);
-        exit(json_encode(['status' => 'error', 'error' => 'pg backend unavailable (dsn or pdo_pgsql missing)']));
-    }
-    try {
-        $pdo = new PDO($dsn, null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
-        $stmt = $pdo->prepare('SELECT portal, package, title, notes, url, file, group_name, 1 - (embedding <=> :vec::vector) AS similarity FROM agent_docs ORDER BY embedding <=> :vec::vector LIMIT :rows');
-        $stmt->bindValue(':vec', $vecLit);
-        $stmt->bindValue(':rows', $rows, PDO::PARAM_INT);
-        $stmt->execute();
-        $results = $stmt->fetchAll(PDO::FETCH_ASSOC);
-    } catch (PDOException $e) {
-        http_response_code(502);
-        exit(json_encode(['status' => 'error', 'error' => 'pg backend failed']));
-    }
-} else {
-    // flat backend (tools/flatSearch.py)
-    $flatUrl = (string) ($SEARCH['flatUrl'] ?? '');
-    if ($flatUrl === '') {
-        http_response_code(500);
-        exit(json_encode(['status' => 'error', 'error' => 'flat backend not configured (SEARCH.flatUrl)']));
-    }
-    $ch = curl_init($flatUrl);
-    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-    curl_setopt($ch, CURLOPT_POST, true);
-    curl_setopt($ch, CURLOPT_FOLLOWLOCATION, false);
-    curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 5);
-    curl_setopt($ch, CURLOPT_TIMEOUT, 30);
-    curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json']);
-    curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode(['vector' => $vec, 'limit' => $rows]));
-    $response = curl_exec($ch);
-    $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    curl_close($ch);
-    if ($code !== 200 || $response === false) {
-        http_response_code(502);
-        exit(json_encode(['status' => 'error', 'error' => 'flat backend failed']));
-    }
-    $flat = json_decode((string) $response, true);
-    foreach (($flat['results'] ?? []) as $hit) {
-        $m = $hit['meta'] ?? [];
-        $results[] = [
-            'portal' => $m['portal'] ?? '',
-            'package' => $m['package'] ?? '',
-            'title' => $m['title'] ?? '',
-            'notes' => $m['notes'] ?? '',
-            'group' => $m['group'] ?? '',
-            'url' => $m['url'] ?? '',
-            'file' => $m['file'] ?? '',
-            'similarity' => $hit['similarity'] ?? 0,
-        ];
-    }
+// ---- 2. hybrid pgvector + pg_trgm search (the only semantic backend:
+//         the former python flat service is never consulted)
+$DBINI = is_array($INI['DB'] ?? null) ? $INI['DB'] : [];
+$missing = [];
+foreach (['dbname', 'dbuser', 'dbpass'] as $k) {
+    if (!isset($DBINI[$k]) || (string) $DBINI[$k] === '') $missing[] = "DB.$k";
 }
+if ($missing !== []) {
+    http_response_code(500);
+    exit(json_encode(['status' => 'error', 'error' => 'DB configuration incomplete in config.ini: ' . implode(', ', $missing)]));
+}
+if (!in_array('pgsql', PDO::getAvailableDrivers(), true)) {
+    http_response_code(500);
+    exit(json_encode(['status' => 'error', 'error' => 'pdo_pgsql missing: enable the PHP extension']));
+}
+$wv = is_numeric($SEARCH['vectorWeight'] ?? null) ? (float) $SEARCH['vectorWeight'] : 1.0;
+$wt = is_numeric($SEARCH['trigramWeight'] ?? null) ? (float) $SEARCH['trigramWeight'] : 1.0;
+if ($wv < 0 || $wt < 0 || ($wv + $wt) <= 0) {
+    http_response_code(500);
+    exit(json_encode(['status' => 'error', 'error' => 'SEARCH weights invalid in config.ini: vectorWeight/trigramWeight must be >= 0 and not both 0']));
+}
+$wvS = sprintf('%.6F', $wv);
+$wtS = sprintf('%.6F', $wt);
+$dbhost = (string) ($DBINI['dbhost'] ?? '127.0.0.1');
+$dbport = (string) ($DBINI['dbport'] ?? '5432');
+$dsn = 'pgsql:host=' . $dbhost . ';port=' . $dbport . ';dbname=' . (string) $DBINI['dbname'];
+try {
+    $pdo = new PDO($dsn, (string) $DBINI['dbuser'], (string) $DBINI['dbpass'], [
+        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+        PDO::ATTR_TIMEOUT => 10,
+    ]);
+} catch (PDOException $e) {
+    http_response_code(502);
+    exit(json_encode(['status' => 'error', 'error' => "database unavailable (host=$dbhost port=$dbport, dbname={$DBINI['dbname']})"]));
+}
+function loadSearchBlacklist(string $file, string $portal): array
+{
+    // blacklist.json: {portals: [{name, url, words:[...]}]} — names match the
+    // portal id stamped into agent_docs. Missing/invalid file -> no blacklist
+    // (search keeps working, never fails because of it).
+    if (!is_file($file)) return [];
+    $j = json_decode((string) @file_get_contents($file), true);
+    $want = mb_strtolower(trim($portal));
+    $blk = [];
+    foreach ((is_array($j['portals'] ?? null) ? $j['portals'] : []) as $e) {
+        if (!is_array($e)) continue;
+        $name = mb_strtolower(trim((string) ($e['name'] ?? '')));
+        if ($want !== '' && $name !== $want) continue; // scoped: only that portal
+        foreach ((array) ($e['words'] ?? []) as $w) {
+            $w = mb_strtolower(trim((string) $w));
+            if ($w !== '') $blk[] = $w;
+        }
+        if ($want !== '' && $name === $want) break;
+    }
+    return array_values(array_unique($blk));
+}
+
+function filterQueryWords(string $query, array $blacklist): string
+{
+    // words kept for the trigram signal = query words (lowercase, punctuation
+    // stripped) that are NOT blacklisted for the scoped portal
+    $words = preg_split('/[^[:alnum:]_]+/u', mb_strtolower(trim($query)), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+    $out = [];
+    foreach ($words as $w) {
+        if ($w !== '' && !in_array($w, $blacklist, true)) $out[] = $w;
+    }
+    return implode(' ', $out);
+}
+
+$portal = (string) ($data['portal'] ?? '');
+$triWords = filterQueryWords($query, loadSearchBlacklist(__DIR__ . '/blacklist.json', $portal));
+try {
+    // trigram signal: per query word, the best fuzzy word-similarity against
+    // title/notes (words split client-safe, punctuation dropped, portal
+    // blacklist words removed above). Word-level
+    // max beats whole-string similarity() on this corpus — a generic word
+    // like "Karlsruhe" no longer outranks the topical word (owner review
+    // 2026-12-15: "Schulen Karlsruhe" must surface school datasets).
+    $triExpr = '(SELECT COALESCE(max(greatest(word_similarity(w, title), word_similarity(w, notes))), 0)'
+        . ' FROM unnest(string_to_array(:QWORD, \' \')) AS w)';
+    // ANN prefilter (design D1 escape hatch, live since govdata 2026-12-15):
+    // on ~500k rows the trigram expression cannot full-scan anywhere near
+    // interactive latency — the HNSW index picks a candidate pool (top ~10x
+    // rows by cosine), the combined scoring reranks only that pool.
+    $pool = max(200, $rows * 10);
+    $sql = 'SELECT id, portal, package, title, notes, group_name, mimetype, url,'
+        . ' (' . $wvS . ' * (1 - (embedding <=> :vec1::vector))'
+        . ' + ' . $wtS . ' * ' . str_replace(':QWORD', ':q1', $triExpr) . ')'
+        . ' / (' . $wvS . ' + ' . $wtS . ') AS similarity,'
+        . ' 1 - (embedding <=> :vec2::vector) AS vector_score,'
+        . str_replace(':QWORD', ':q2', $triExpr) . ' AS trigram_score'
+        . ' FROM agent_docs WHERE id IN (SELECT id FROM agent_docs'
+        . ($portal !== '' ? ' WHERE portal = :portal' : '')
+        . ' ORDER BY embedding <=> :vec3::vector LIMIT ' . (int) $pool . ')'
+        . ' ORDER BY similarity DESC LIMIT :rows';
+    $stmt = $pdo->prepare($sql);
+    $stmt->bindValue(':vec1', $vecLit);
+    $stmt->bindValue(':vec2', $vecLit);
+    $stmt->bindValue(':vec3', $vecLit);
+    foreach ([':q1', ':q2'] as $p) $stmt->bindValue($p, $triWords, PDO::PARAM_STR);
+    if ($portal !== '') $stmt->bindValue(':portal', $portal, PDO::PARAM_STR);
+    $stmt->bindValue(':rows', $rows, PDO::PARAM_INT);
+    $stmt->execute();
+    $results = $stmt->fetchAll(PDO::FETCH_ASSOC);
+} catch (PDOException $e) {
+    http_response_code(502);
+    exit(json_encode(['status' => 'error', 'error' => 'search query failed']));
+}
+$results = array_map(function ($r) {
+    $r['similarity'] = (float) $r['similarity'];
+    $r['vector_score'] = (float) $r['vector_score'];
+    $r['trigram_score'] = (float) $r['trigram_score'];
+    return $r;
+}, $results);
+$backend = 'pg';
 
 // ---- 3. bounded answer (card-shaped for the chat pane)
 debugLog("search backend=$backend results=" . count($results) . " titles=" . json_encode(array_slice(array_map(fn($r) => $r['title'] ?? '', $results), 0, 3)));

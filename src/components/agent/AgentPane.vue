@@ -5,7 +5,7 @@
 // covers the workpane (own screen without leaving the app).
 // All labels/prompts come from the prompts JSON loader (spec contract).
 
-import { computed, ref, nextTick, watch, onMounted } from "vue";
+import { computed, ref, nextTick, watch, onMounted, onUnmounted } from "vue";
 import { useI18n } from "vue-i18n";
 import { useAgent, type ChatMessage } from "@/services/agent";
 import { useJournal } from "@/services/journal";
@@ -22,6 +22,8 @@ const router = useRouter();
 const open = ref(false);
 const input = ref("");
 const listEl = ref<HTMLElement | null>(null);
+const nowTick = ref(Date.now());
+let tickTimer: number | null = null;
 
 const locale = computed<"de" | "en">(() =>
   i18n.locale.value.startsWith("de") ? "de" : "en"
@@ -107,7 +109,13 @@ const tryGreet = () => {
   agent.greet(locale.value === "de" ? "de" : "en");
 };
 watch(() => userStore.exists(), tryGreet, { immediate: false });
-onMounted(() => tryGreet());
+onMounted(() => {
+  tryGreet();
+  // 1 s tick so the "waiting on model" hint counts while a run hangs on the
+  // upstream (owner: one chip then three minutes of silence, 2026-12-15)
+  tickTimer = window.setInterval(() => { nowTick.value = Date.now(); }, 1000);
+});
+onUnmounted(() => { if (tickTimer !== null) window.clearInterval(tickTimer); });
 
 const send = () => {
   const text = input.value.trim();
@@ -229,6 +237,14 @@ const undoStep = () => {
     </div>
 
     <div v-if="open" class="agentInput">
+      <p v-if="agent.running" class="waitNote" role="status">
+        {{
+          locale === "de"
+            ? "wartet auf Modellantwort …"
+            : "waiting on the model …"
+        }}
+        {{ Math.max(0, Math.floor((nowTick - agent.runStartedAt) / 1000)) }}s
+      </p>
       <textarea
         v-model="input"
         rows="2"
@@ -351,6 +367,13 @@ const undoStep = () => {
 .budget {
   font-size: 0.8rem;
   opacity: 0.6;
+}
+.waitNote {
+  grid-column: 1 / -1;
+  margin: 0 0 0.25rem;
+  font-size: 0.8rem;
+  opacity: 0.65;
+  font-variant-numeric: tabular-nums;
 }
 .trace {
   display: flex;

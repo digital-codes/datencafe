@@ -96,22 +96,26 @@ const truncate = (s: unknown, n: number) =>
 
 // --------------------------------------------------------- CKAN backends
 
-async function ckanSearch(query: string, opts: { rows?: number; tags?: string[]; portal?: string; semantic?: boolean }) {
+async function ckanSearch(query: string, opts: { rows?: number; tags?: string[]; portal?: string; where?: "db" | "portal" }) {
   const tpl = loadDatasetTemplate();
   const portal =
     tpl.portals.find((p) => p.id === (opts.portal ?? "")) ?? tpl.portals[0];
   if (!portal) throw new Error("no dataset portal configured");
-  if (opts.semantic) {
+  // DB-first (owner decision 2026-12-15): the default mode queries the
+  // indexed Postgres corpus (hybrid vector/trigram); the live portal
+  // keyword search runs only on the explicit where="portal" or as the
+  // graceful fallback below
+  if (opts.where !== "portal") {
     try {
-      // server-side BGE-M3 vector search (design D6), bounded like Solr
+      // server-side hybrid search (pgvector + pg_trgm), bounded like Solr
       const r = await callAgentSearch({
         query,
-        portal: portal.id,
+        ...(opts.portal ? { portal: opts.portal } : {}),
         rows: opts.rows ?? 6,
         tags: opts.tags ?? [],
       });
       const results: Array<Record<string, unknown>> = (r as any).results ?? [];
-      return results.map((row: Record<string, unknown>) => ({ ...row, search: "vector" }));
+      return results.map((row: Record<string, unknown>) => ({ ...row, search: "db" }));
     } catch (e) {
       // degrade to keyword search with a note (spec: graceful)
       const results = await ckanKeywordSearch(portal, query, opts);
@@ -250,7 +254,12 @@ export function buildTools(): Tool[] {
           rows: { type: "number" },
           tags: { type: "array", items: { type: "string" } },
           portal: { type: "string", description: "portal id from datasets template" },
-          semantic: { type: "boolean", description: "server-side BGE-M3 vector search" },
+          where: {
+            type: "string",
+            enum: ["db", "portal"],
+            description:
+              'db (default) = search the indexed search database; portal = live keyword search in the open-data portal (only when the user explicitly asks for portal contents)',
+          },
         },
         required: ["query"],
       },
@@ -259,7 +268,7 @@ export function buildTools(): Tool[] {
           rows: args.rows ? Number(args.rows) : undefined,
           tags: Array.isArray(args.tags) ? (args.tags as string[]) : undefined,
           portal: args.portal ? String(args.portal) : undefined,
-          semantic: args.semantic === true,
+          where: args.where === "portal" ? "portal" : "db",
         }),
     },
     {

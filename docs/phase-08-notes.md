@@ -17,6 +17,50 @@ flow and journal-backed undo.
   **pgvector** (Postgres+HNSW) or **numpy brute-force** (`flat`,
   tools/flatSearch.py, ka-tp ≈3.4k rows verified; govdata ≈550 MB builds
   chunked). No new browser/npm dependencies.
+- **Search backend migration (2026-12-15)**: `flat` retired in favour of
+  PostgreSQL hybrid search (pgvector + pg_trgm, per-signal weights) fully
+  inside the PHP layer — OpenSpec change `migrate-search-postgres-hybrid`.
+  Stack verified for tux3 + remote (no SSH in between, scripts must run on
+  the default stack of both hosts): PHP 8.4 with `pdo_pgsql`+`pgsql`
+  (`php -m`, both hosts), page-local dev instance PG18.6 with
+  `vector 0.8.0` / `pg_trgm 1.6`, remote PostgreSQL 15 (pgvector version
+  read at first `tools/pgImport.php` run; HNSW skipped below pgvector
+  0.5). Import utility: `tools/pgImport.php` (PHP CLI, PDO only — no
+  psycopg, no docker, no pip).
+
+### Rollout handover for the remote host (PG15, operator actions)
+
+Every step below was rehearsed successfully on tux3 (2026-12-15) —
+including the curl round trip with weight checks; only the remote-host
+execution remains. Prerequisite handled locally as well: the search
+database user needs password-based authentication in `pg_hba.conf` for
+`127.0.0.1` (Ident auth refuses `[DB]` logins — scrypt scram entry added
+for `datencafe` on tux3; expect the same on the remote). From the repo on
+the remote:
+
+1. Prerequisites (operator-verified there): `php -m` shows `pdo_pgsql`
+   + `pgsql`; the `dcaf`/PG15 database has `vector` + `pg_trgm` created;
+   pgvector version prints on the first import run (HNSW auto-skip below
+   0.5).
+2. `config.ini` (`/var/www/files/datencafe`): keep `[DB] dbname/dbuser/
+   dbpass` as set; DELETE the `dbhost`/`dbport` lines (they hold tux3's
+   dev values — the remote answers on the default `127.0.0.1:5432`); keep
+   `[SEARCH]` `vectorWeight`/`trigramWeight` (defaults 1 if absent).
+3. Seed the index: `php tools/pgImport.php --from-bin
+   /var/lib/datencafe/agent` (uses the store's flat vectors unchanged) or
+   rebuild fresh from a harvest CSV with `--csv ... --portal <id>`.
+4. Deploy the reworked `public/php/agentSearch.php` +
+   `public/php/config.ini.example` (git pull into the deployment).
+5. Stop the python service: kill the running `tools/flatSearch.py`
+   process (e.g. `pkill -f flatSearch.py`) and remove it from any
+   start-up script; the flat store files stay untouched for rollback.
+6. Verify (valid JWT in `$TOKEN`, served web root `.../php/`):
+   `curl -X POST http://127.0.0.1/php/agentSearch.php -H "Authorization:
+   Bearer $TOKEN" -d '{"query":"...","rows":3}' -H 'Content-Type:
+   application/json'` → expect `"backend":"pg"` with `vector_score` +
+   `trigram_score` per result; `\di agent_docs*` in psql shows the HNSW
+   + trigram indexes. Down/failure states: DB down → HTTP 502, `[DB]`
+   incomplete → HTTP 500 (client keyword fallback takes over).
 - **Local model testing (2026-12-11)**: Ollama `nemotron-3-nano:4b` as the
   dev/test LLM (slow CPU: first call ≈97 s model load, warm ≈14 s —
   `[LOCAL] timeout` must cover the load), production reference Mistral

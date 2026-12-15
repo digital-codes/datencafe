@@ -145,7 +145,8 @@ choice-preservation contract on import are documented in
 ## Agent assistant
 
 A chat assistant in the workbench reads the pipeline, searches open-data
-portals (CKAN keyword + BGE-M3 vector search) and edits the design through
+portals (CKAN keyword + hybrid Postgres vector/trigram search) and edits
+the design through
 the app's validated node paths — with plans the learner approves, trace
 entries for every call and undoable steps. Setup (config.ini tiers, index
 build, prompts) lives in [docs/agent-assistant.md](docs/agent-assistant.md)

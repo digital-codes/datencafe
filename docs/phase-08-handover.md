@@ -51,7 +51,9 @@ hand-over now live here on `main`.
   `debugStatus` (nodes/edges/configs, no data) — file must live outside
   the web root (enforced).
 - Vector search: keyword path live; semantic path verified against real
-  Ollama BGE-M3 (/v1/embeddings) + flat backend (ka-tp sample).
+  Ollama BGE-M3 (/v1/embeddings) + flat backend (ka-tp sample). The flat
+  backend is since replaced by the PostgreSQL hybrid search
+  (pgvector+pg_trgm, owner review 2026-12-15 — see phase-08-notes).
 
 ## Known limits / open items for the next session
 
@@ -238,8 +240,10 @@ hand-over now live here on `main`.
 
 1. Live test with a tool-capable model: staged flow (search → scope →
    plan → approve → build → review) plus journal undo of the build.
-2. Rebuild the full ka-tp vector index (`tools/agentIndex.py`, ~30–60 min
-   on CPU) and test semantic `search_datasets` end-to-end in the pane.
+2. Rebuild the full ka-tp vector index (`tools/agentIndex.py` into a flat
+   store, ~30–60 min on CPU) and load it with `php tools/pgImport.php
+   --from-bin`, then test semantic `search_datasets` end-to-end in the
+   pane against the PostgreSQL hybrid backend.
 3. Decide on the cross-port proxy base follow-up; then `split-06`
    (design/tasks still pending) or `split-01` residue (15/16) cleanup and
    archive reviews.

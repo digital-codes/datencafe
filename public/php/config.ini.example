@@ -40,6 +40,12 @@ url = https://api.mistral.ai/v1/chat/completions
 model = mistral-small-latest
 key = CHANGE-ME
 timeout = 180
+; model fallback chain on upstream errors/timeouts (owner decision
+; 2026-12-15): SAME url + key, tried in order after the primary model
+; fails (0-bytes timeout, 5xx, busy). Leave empty for the plain
+; same-model bounded retry. The whole chain shares the timeout budget.
+; model_alt1 = alternate-org/alternate-model
+; model_alt2 = alt-org/alt-model-2
 
 ; #embeddings — remote-tier embedding endpoint (hosted, same model family
 ; as the index build: e.g. deepinfra BAAI/bge-m3)
@@ -63,15 +69,29 @@ maxMessages = 32
 maxChars = 120000
 maxTools = 16
 
+[DB]
+; Postgres connection for the semantic dataset search (agentSearch.php).
+; The database needs the pgvector and pg_trgm extensions (created once by
+; the operator); the schema (agent_docs + indexes) is created idempotently
+; by php tools/pgImport.php. Host/port are optional: default 127.0.0.1:5432.
+dbname = datencafe
+dbuser = datencafe
+dbpass = CHANGE-ME
+; dbhost = 127.0.0.1
+; dbport = 5432
+
 [SEARCH]
-; semantic dataset-search backend, built by tools/agentIndex.py:
-;   pg   = Postgres with the pgvector extension (+ pdo_pgsql), DSN below
-;   flat = python/numpy cosine service (tools/flatSearch.py) for smaller
-;          corpora (ka-tp-scale); see --out-dir there
-backend = flat
-; dsn = pgsql:host=127.0.0.1;port=5432;dbname=datencafe
-dsn =
-flatUrl = http://127.0.0.1:9010/search
+; semantic dataset search ranking: ONE hybrid Postgres query ranking by
+; pgvector cosine similarity (query embedding via [LOCAL]/[REMOTE] emburl,
+; same model family as the index build) AND pg_trgm similarity over
+; title/notes. Overall relevance = (wv*vectorSim + wt*trigramSim)/(wv+wt);
+; both weights are per-deployment (>= 0, not both 0 — defaults 1). Example:
+; slightly favour the lexical/trigram signal on typo-prone queries:
+vectorWeight = 0.7
+trigramWeight = 0.8
+; The index is filled offline: php tools/pgImport.php --from-bin <store>
+; (existing vectors.bin store) or --csv <harvest.csv> (re-embeds). The old
+; python flat service and the [SEARCH] backend/dsn/flatUrl keys are gone.
 
 [DEBUG]
 ; file logging for agentChat.php/agentSearch.php (off by default): requests

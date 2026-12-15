@@ -9,6 +9,10 @@
 # the tier that will query it), and writes either
 #   - pgvector upsert SQL (--backend pg --dsn ... --out agent_index.sql), or
 #   - the flat store: vectors.bin (row-major float32) + meta.jsonl
+# Since migrate-search-postgres-hybrid (2026-12-15) the runtime backend is
+# PostgreSQL only: seed it with `php tools/pgImport.php` (--from-bin for
+# a flat store, --csv to embed + upsert in one step); --backend pg here is
+# legacy.
 #
 # Ops tooling only — never shipped in the browser bundle. Chunked so
 # govdata-scale harvests (500 MB+) stream in batches.

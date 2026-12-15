@@ -29,6 +29,7 @@ export interface AgentPrompts {
   texts: {
     noServer: string;
     backendBusy: string;
+    modelSwitched: string;
     stopNote: string;
     planReminder: string;
     loginNeeded: string;

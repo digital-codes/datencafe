@@ -11,9 +11,9 @@ digital-codes/ragExample/search (vector service).
 | piece | file |
 |---|---|
 | chat relay (keys, tiers) | `public/php/agentChat.php` |
-| semantic dataset search | `public/php/agentSearch.php` |
-| offline index builder | `tools/agentIndex.py` |
-| flat vector backend | `tools/flatSearch.py` |
+| semantic dataset search (hybrid pgvector + trigram) | `public/php/agentSearch.php` |
+| offline index builder (flat store) | `tools/agentIndex.py` |
+| search index import to Postgres | `tools/pgImport.php` |
 | tool registry (14 tools) | `src/services/agentTools.ts` |
 | validated write/read seam | `src/services/designOps.ts` (sink registered by `WorkFlow.vue`) |
 | chat store + tool loop | `src/services/agent.ts` |
@@ -92,12 +92,51 @@ since the last chat request; in-web-root log paths are refused.
   `/v1/embeddings` (hosted deepinfra alike) and Ollama's native `/api/embed`
   are both accepted. The vector index must be built with a model compatible
   with the querying tier's embeddings (`tools/agentIndex.py --tier`).
-- `[SEARCH]` — `backend` (`pg` with `dsn`, or `flat` with `flatUrl`).
+- `[DB]` — Postgres connection of the search backend: `dbname`, `dbuser`,
+  `dbpass` (+ optional `dbhost`/`dbport`, default `127.0.0.1:5432`). The
+  database needs the `pgvector` and `pg_trgm` extensions (created once by
+  the operator); the `agent_docs` schema + indexes are created
+  idempotently by `tools/pgImport.php`.
+- `[SEARCH]` — hybrid relevance weights: `vectorWeight` and
+  `trigramWeight` (default 1, ≥ 0, not both 0). One query ranks by
+  `(wv·vectorCos + wt·trigramSim) / (wv + wt)`, i.e. each signal's
+  importance is individually configurable per deployment (e.g. `0.7`/`0.8`
+  slightly favours the lexical/trigram signal). The former
+  `backend`/`dsn`/`flatUrl` keys and the python flat search service are
+  retired — Postgres is the only semantic backend; if the DB is
+  unreachable `agentSearch.php` answers 502 and the client falls back to
+  live CKAN keyword search.
+- Word blacklist (owner decision 2026-12-15) — `public/php/blacklist.json`
+  (committed; `{portals: [{name, url, words}]}`, `name` = portal id of
+  `agent_docs`/datasets template, `url` = base URL for documentation):
+  blacklisted query words (case-insensitive, exact word match) never
+  contribute to the trigram signal for that portal; with no portal scope
+  the union of all lists applies; a missing/invalid file disables
+  filtering (search never fails on it). The vector embedding always uses
+  the original query. Seed list: `karlsruhe`/`karlsruher`/`transparenz`
+  (ka-tp), `govdata`/`deutschland`/`deutschen` (govdata).
 
 Auth reuses the datencafe JWT (same accessLib keys/jti mechanics as
 `corsProxyExec2.php`, plus the role claim). The proxy is stateless: the
 client sends the whole `messages` array per call, so follow-ups work with
 zero server-side session state.
+
+## Model fallback chain and visible waits (owner decision, 2026-12-15)
+
+- `agentChat.php` tries a **model fallback chain** on upstream errors
+  (0-bytes timeout, 5xx, hosted busy): `model_alt1`/`model_alt2`/`alt3`
+  in the same `[REMOTE]`/`[LOCAL]` section share the section's url+key and
+  are tried in order; the whole chain shares the `timeout` budget (per
+  attempt ≥ 25 s). With no alt keys configured the historic bounded
+  same-model retry applies. Client-picked named model entries
+  (`<id>.url`…) stay on the same-model retry (section alts may belong to
+  another provider). The response's `model` field shows what really
+  answered; the agent logs every switch.
+- **Visible waits**: the pane shows "wartet auf Modellantwort … Ns"
+  (abort button available) while a run waits upstream, the chat pushes the
+  existing busy note on a consumed budget, and when the proxy answered
+  with a different model an honest switch note ("… weiter mit {model}")
+  appears (new `modelSwitched` prompt text, de/en).
 
 ## Chat tool loop and stages
 
@@ -167,72 +206,91 @@ The embedding endpoint for the tier (default `local`, see `--tier`) in
 works for the build:
 
 ```bash
-# small/medium corpora — flat backend (ka-tp scale, verified: ≈3.4k rows)
+# small/medium corpora — flat store (ka-tp scale, verified: ≈3.4k rows)
 python3 tools/agentIndex.py \
   --csv  /mnt_cloud/oklab-shared/odd26/DatenPortale/ka-tp/items1-karlsruhe.csv \
   --portal ka-tp --backend flat --out-dir /tmp/opencode/agentStore
-
-# govdata-scale (550 MB, one row per distribution) — pgvector, streamed
+# govdata-scale (550 MB, one row per distribution) — flat store streams the
+# same way (the former --backend pg SQL route now lives in tools/pgImport.php)
 python3 tools/agentIndex.py \
   --csv  .../items1-govdata-de.csv --portal govdata \
-  --backend pg --out-sql /var/lib/datencafe/agent/agent_index.sql
-# then apply agent_index.sql (psql) against a Postgres with
-# `CREATE EXTENSION vector;` — table + HNSW DDL are in the SQL header
+  --backend flat --out-dir /var/lib/datencafe/agent
 ```
 
 Row selection: rows without title+notes are skipped; `--limit N` builds a
 smaller (fast) test index. Where the files land:
 
-| backend | location | contents |
+| source | location | contents |
 |---|---|---|
-| flat (default) | `--out-dir` (e.g. `/tmp/opencode/agentStore`, default `/var/lib/datencafe/agent`) | `vectors.bin` (fp32 row-major), `meta.jsonl` (one JSON doc per row: portal/package/title/notes/url/file/group), `dim.json` |
-| pg | `--out-sql` upserts applied to Postgres | `agent_docs` table (`... embedding vector(1024)`, HNSW) |
+| flat store (`agentIndex.py`) | `--out-dir` (e.g. `/tmp/opencode/agentStore`, default `/var/lib/datencafe/agent`) | `vectors.bin` (fp32 row-major), `meta.jsonl` (one JSON doc per row: portal/package/title/notes/url/file/group), `dim.json` |
+| Postgres (`tools/pgImport.php`) | the `[DB]` database | `agent_docs` table (`... embedding vector(dim)`, HNSW cosine index, trigram GIN on title/notes) |
 
-A flat store is self-contained and safe to park anywhere (an in-tree path
-also works, but do not commit it).
+### 2. Import into Postgres (`tools/pgImport.php`)
 
-### 2. Serve
+`php tools/pgImport.php` creates the schema idempotently (HNSW is skipped
+with a notice when pgvector < 0.5) and upserts in batches — PHP CLI on
+`pdo_pgsql` only, no pip/docker, PG15-compatible (runs on remote PG15 and
+local PG18 alike). Two sources:
 
 ```bash
-python3 tools/flatSearch.py -d /tmp/opencode/agentStore -p 9010   # -d must match --out-dir
-curl http://127.0.0.1:9010/          # health: {"status":"ok","vectors":N,"dim":1024}
+# (a) import an existing flat store as-is (no embedding endpoint calls):
+php tools/pgImport.php --from-bin /var/lib/datencafe/agent
+
+# (b) recreate the index from resource descriptions (re-embeds, same text
+#     construction + endpoints as tools/agentIndex.py):
+php tools/pgImport.php --csv .../items1-karlsruhe.csv --portal ka-tp --tier local
+
+# helpers: --dry-run (counts + DDL, no writes, no embedding calls),
+# --limit N (small test index), --batch N, --dbhost/--dbport/--dbname/
+# --dbuser/--dbpass overrides, --agent-config <path> (default: basedir
+# config.ini, dev copy public/php/config.ini as local fallback)
 ```
 
-Restart the service after a rebuild (vectors load at startup). Postgres
-gone the pg route runs from the DB — no extra service.
+Re-running the same source is safe (rows are replaced by their stable id
+`<portal>:<package>:<rowidx>`). No service to start: `agentSearch.php`
+queries Postgres directly.
+
+Column semantics (owner review 2026-12-15): `tools/pgImport.php` accepts
+BOTH harvest shapes and normalizes them per row — tp-style
+(`items1-normal-*.csv`/`.json`: `url` holds the real link, `file` a local
+mirror path → table `url` = link, `mimetype` derived from the file
+extension) and older ka-tp harvests (`url` holds a mimetype/format
+string, `file` the link, mapped 1:1). The table columns `mimetype` + `url`
+feed the API response (no legacy `file` key); flat store files keep the
+raw harvest keys unchanged. The trigram signal is word-level: per query
+word, the best `word_similarity` against title/notes — a generic word
+("Karlsruhe") can no longer outrank the topical word.
+Mimetype oddities are intentional: `de/graphiql` rows are GraphQL-endpoint
+resources (mobidata-bw/trk — queryable, not downloadable files); the
+extension heuristic keeps them, do not "fix" them.
 
 ### 3. Use in the app and in tests
 
-- `[SEARCH]` in `config.ini`: `backend = flat` + `flatUrl =
-  http://127.0.0.1:9010/search` (or `backend = pg` + `dsn`). `[EMBED]`
-  serves query embeddings at request time.
+- `[DB]` + `[SEARCH]` in `config.ini` (see above). Query embeddings use
+  the `[LOCAL]`/`[REMOTE]` `emburl` of the calling tier at request time.
 - Point the agent at a sample store while testing: the `search_datasets`
-  tool calls `agentSearch.php` (`semantic: true`); query embeddings and
-  the flat call happen server-side, all the browser sees is bounded
-  results. Keyword search works with no index at all (`backend` is only
-  consulted for `semantic: true`).
+  tool calls `agentSearch.php` **by default** (DB-first, owner decision
+  2026-12-15: the indexed database is searched first; `where: "portal"`
+  queries the live CKAN portal only when the user explicitly names it,
+  e.g. "was gibt es im Portal von …"). On `agentSearch.php` failure the
+  client degrades back to live keyword search with a note. Query embed and
+  the hybrid query happen server-side; all the browser sees is bounded
+  results.
 - Vector search is reachable only when logged in (`agentSearch.php` is
   JWT-gated like the other `/php` endpoints).
-- Quick round trip without the browser:
+- Quick round trip without the browser (index seeded via §2, default
+  weights):
 
   ```bash
-  python3 tools/agentIndex.py --csv harvest.csv --portal ka-tp \
-    --limit 100 --out-dir /tmp/opencode/agentStore        # fast test index
-  setsid python3 tools/flatSearch.py -d /tmp/opencode/agentStore -p 9010 &
-  curl -X POST http://127.0.0.1:9010/search -H 'Content-Type: application/json' \
-       -d "$(python3 - <<'EOF'
-import json, urllib.request, configparser  # run from the repo root
-import os
-cfg = configparser.ConfigParser()
-cfg.read("public/php/config.ini" if os.path.exists("public/php/config.ini")
-         else "public/php/config.ini.example")
-req = urllib.request.Request(cfg["LOCAL"]["emburl"], data=json.dumps(
-    {"model": cfg["LOCAL"]["embmd"], "input": ["Luftqualitaet Karlsruhe"]}).encode(),
-    headers={"Content-Type": "application/json"})
-vec = json.loads(urllib.request.urlopen(req).read())["embeddings"][0]
-print(json.dumps({"vector": vec, "limit": 3}))
-EOF
-  )"
+  php tools/pgImport.php --from-bin /tmp/opencode/agentStore   # or --csv ...
+  TOKEN=$(php -r '...your corsProxyLogin-style token...')       # any valid datencafe JWT
+  curl -X POST http://127.0.0.1:80/php/agentSearch.php \
+       -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+       -d '{"query":"Luftqualitaet Karlsruhe Feinstaub","rows":3}'
+  # -> {"status":"ok","backend":"pg","results":[{...,"similarity":0.72,
+  #     "vector_score":0.74,"trigram_score":0.71}, ...]}
+  # similarity = (vectorWeight*vector_score + trigramWeight*trigram_score)
+  #              / (vectorWeight + trigramWeight)
   ```
 
 ### 4. CKAN keyword search (no index needed)
