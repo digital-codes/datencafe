@@ -6,19 +6,24 @@ declare(strict_types=1);
 // the configured BGE-M3 endpoint ([LOCAL]/[REMOTE] emburl; Ollama
 // /api/embed or hosted /v1/embeddings), then runs ONE hybrid Postgres
 // query: pgvector cosine (HNSW-indexed) combined with pg_trgm similarity
-// over title/notes. Ranking = (wv*vectorSim + wt*trigramSim) / (wv + wt),
-// weights per deployment in [SEARCH] (vectorWeight/trigramWeight,
-// defaults 1). Connection: [DB] dbname/dbuser/dbpass (+ optional
-// dbhost/dbport, default 127.0.0.1:5432) in the deployment config.ini —
-// Postgres is the ONLY semantic backend now; the former python flat
-// service (tools/flatSearch.py) is never consulted (search pg-migration;
-// DB down -> 502, the client degrades to CKAN keyword search). Body:
-// {query, portal?, rows?, tags?}; answer: {status:'ok', results:[{portal,
-// package, title, notes, mimetype, url, group, similarity, vector_score,
-// trigram_score}]}, bounded. Column semantics per owner review (2026-12-
-// 15): the harvest's `url` column holds a format/mimetype string and its
-// `file` column the real resource link — the table + response therefore
-// expose mimetype + url (no legacy `file` key).
+// over title/notes_description. Ranking = (wv*vectorSim + wt*trigramSim) /
+// (wv + wt), weights per deployment in [SEARCH] (vectorWeight/
+// trigramWeight, defaults 1). Connection: [DB] dbname/dbuser/dbpass
+// (+ optional dbhost/dbport, default 127.0.0.1:5432) in the deployment
+// config.ini — Postgres is the ONLY semantic backend now; the former
+// python flat service (tools/flatSearch.py) is never consulted (search
+// pg-migration; DB down -> 502, the client degrades to CKAN keyword
+// search). Body: {query, portal?, rows?, tags?}; answer: {status:'ok',
+// results:[{portal, package, title, notes (combined notes_description,
+// truncated), mimetype, url, group, license, license_label, location, geo,
+// crawled_at, date, latest, dataset_id, similarity, vector_score,
+// trigram_score}]}, bounded (metadata keys always present, null when unset
+// — license search metadata, owner request 2026-12-16; dataset_id = the
+// CKAN dataset uuid for by-id package_show update checks, owner request
+// 2026-12-16; 'notes' response key unchanged for the client). Column semantics per owner review (2026-12-15): the
+// harvest's `url` column holds a format/mimetype string and its `file`
+// column the real resource link — the table + response therefore expose
+// mimetype + url (no legacy `file` key).
 
 header("Access-Control-Allow-Headers: *");
 header('Access-Control-Allow-Origin: *');
@@ -274,20 +279,25 @@ try {
     // max beats whole-string similarity() on this corpus — a generic word
     // like "Karlsruhe" no longer outranks the topical word (owner review
     // 2026-12-15: "Schulen Karlsruhe" must surface school datasets).
-    $triExpr = '(SELECT COALESCE(max(greatest(word_similarity(w, title), word_similarity(w, notes))), 0)'
+    $triExpr = '(SELECT COALESCE(max(greatest(word_similarity(w, title), word_similarity(w, notes_description))), 0)'
         . ' FROM unnest(string_to_array(:QWORD, \' \')) AS w)';
     // ANN prefilter (design D1 escape hatch, live since govdata 2026-12-15):
     // on ~500k rows the trigram expression cannot full-scan anywhere near
     // interactive latency — the HNSW index picks a candidate pool (top ~10x
     // rows by cosine), the combined scoring reranks only that pool.
+    // 2026-12-16: trigram signal over the renamed notes_description column
+    // (notes + description combined); LEFT JOIN licenses exposes the
+    // normalized license uri/label + provenance columns per result.
     $pool = max(200, $rows * 10);
-    $sql = 'SELECT id, portal, package, title, notes, group_name, mimetype, url,'
+    $sql = 'SELECT agent_docs.id, portal, package, title, notes_description, group_name, mimetype, url,'
+        . ' location, geo, crawled_at, "date", "latest", dataset_id, licenses.uri AS license, licenses.label AS license_label,'
         . ' (' . $wvS . ' * (1 - (embedding <=> :vec1::vector))'
         . ' + ' . $wtS . ' * ' . str_replace(':QWORD', ':q1', $triExpr) . ')'
         . ' / (' . $wvS . ' + ' . $wtS . ') AS similarity,'
         . ' 1 - (embedding <=> :vec2::vector) AS vector_score,'
         . str_replace(':QWORD', ':q2', $triExpr) . ' AS trigram_score'
-        . ' FROM agent_docs WHERE id IN (SELECT id FROM agent_docs'
+        . ' FROM agent_docs LEFT JOIN licenses ON licenses.id = agent_docs.license_id'
+        . ' WHERE agent_docs.id IN (SELECT agent_docs.id FROM agent_docs'
         . ($portal !== '' ? ' WHERE portal = :portal' : '')
         . ' ORDER BY embedding <=> :vec3::vector LIMIT ' . (int) $pool . ')'
         . ' ORDER BY similarity DESC LIMIT :rows';
@@ -308,6 +318,16 @@ $results = array_map(function ($r) {
     $r['similarity'] = (float) $r['similarity'];
     $r['vector_score'] = (float) $r['vector_score'];
     $r['trigram_score'] = (float) $r['trigram_score'];
+    // response key stays 'notes' (client DatasetCard + prompts); it now
+    // carries the combined notes_description text
+    $r['notes'] = (string) ($r['notes_description'] ?? '');
+    unset($r['notes_description']);
+    // metadata (owner request 2026-12-16): always-present keys, null when
+    // unset; geo arrives as a jsonb text and is decoded for the JSON answer
+    foreach (['license', 'license_label', 'location', 'crawled_at', 'date', 'latest', 'dataset_id'] as $k) {
+        $r[$k] = isset($r[$k]) && $r[$k] !== null && (string) $r[$k] !== '' ? (string) $r[$k] : null;
+    }
+    $r['geo'] = isset($r['geo']) && is_string($r['geo']) && $r['geo'] !== '' ? (json_decode($r['geo'], true) ?? null) : null;
     return $r;
 }, $results);
 $backend = 'pg';

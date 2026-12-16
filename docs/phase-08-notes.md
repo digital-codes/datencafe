@@ -27,6 +27,45 @@ flow and journal-backed undo.
   read at first `tools/pgImport.php` run; HNSW skipped below pgvector
   0.5). Import utility: `tools/pgImport.php` (PHP CLI, PDO only — no
   psycopg, no docker, no pip).
+- **Corpus reset + search metadata (2026-12-16, OpenSpec change
+  `add-license-and-crawl-metadata`)**: after the govdata import (~500k rows)
+  proved too large for the teaching tool (DB dumped by the owner 2026-12-16
+  first), the corpus was reset and enriched. `agent_docs` gained a
+  normalized `licenses` table (unique harvest `license_id` uris,
+  human-readable labels, NULL for unknown/empty), provenance columns
+  `crawled_at` (per-batch portal-crawl wall time, `--crawled`,
+  Europe/Berlin), `date`/`latest` (harvest instants from epoch-ms/UTC ISO),
+  `location` (batch/`--location`, ka-tp = "karlsruhe") and `geo` (jsonb,
+  filled by future geofixed harvests), plus the column rename
+  `notes` → `notes_description` holding notes + description combined
+  (embeddings rebuilt over the combined text — ka-tp re-imported, 786 docs).
+  New import modes: `--crawled`, `--location`, `--delete-portal`.
+  Final corpus: 786 ka-tp (crawl 2026-03-17 12:00, licensed 778/786) +
+  9,982 bw (`tmp/items1-bw.json`, portal `bw`, crawl 2026-10-29 17:34,
+  license/location/geo NULL); govdata NOT re-imported (rows deleted,
+  `VACUUM (FULL, ANALYZE)` reclaimed 4,833 MB → 114 MB;
+  `--delete-portal govdata` is the re-runnable recipe). `agentSearch.php`
+  returns `license`/`license_label`/`location`/`geo`/`crawled_at`/`date`/
+  `latest` per result (keys always present, null when unset; trigram signal
+  reads `notes_description`); client code passes rows through unchanged.
+  Same-day mimetype bugfix (owner report): `fileExtMime` let host dots leak
+  URL tails into `mimetype` (2,136 rows, e.g. `de/graphiql`); fixed to the
+  last path segment + alphanumeric cap, rows repaired in place (no re-embed).
+- **Stable ids + incremental sync (2026-12-16, OpenSpec change
+  `add-incremental-dataset-sync`)**: document ids are content-derived
+  (`<portal>:<package>:<key12>` from resource name+url; ties via the
+  notes/created bundle; `<portal>:<rid>` once harvests export the CKAN
+  resource uuid) and `agent_docs` gained `name`/`rid`/`dataset_id`
+  (the dataset uuid rides the search response for by-id `package_show`
+  update checks). `--sync` classifies a fresh harvest against the corpus —
+  unchanged rows skip the embedding endpoint (metadata refresh only),
+  changed/new re-embed, gone rows report (deleted only via `--prune`); the
+  first run re-keys a positional-id corpus with copied embeddings (ka-tp
+  done 2026-12-16: 786 rows, 0.6 s, zero embedding calls). The bw corpus
+  rows remain positional until its next harvest syncs (its `items1-bw.json`
+  was removed by the owner; the fresh harvest should come from the new
+  `tmp/getCkanBw.py` — hand-over: export the CKAN resource uuid as `rid`
+  there so ids bypass the tie logic).
 
 ### Rollout handover for the remote host (PG15, operator actions)
 

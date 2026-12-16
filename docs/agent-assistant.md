@@ -215,6 +215,10 @@ python3 tools/agentIndex.py \
 python3 tools/agentIndex.py \
   --csv  .../items1-govdata-de.csv --portal govdata \
   --backend flat --out-dir /var/lib/datencafe/agent
+# history note (2026-12-16): govdata was imported from this CSV, then
+# dropped again for size (DB dumped first) — it is NOT part of the corpus;
+# re-import would be `php tools/pgImport.php --csv .../items1-govdata-de.csv
+# --portal govdata --tier remote --embed-chunk 512`
 ```
 
 Row selection: rows without title+notes are skipped; `--limit N` builds a
@@ -223,46 +227,106 @@ smaller (fast) test index. Where the files land:
 | source | location | contents |
 |---|---|---|
 | flat store (`agentIndex.py`) | `--out-dir` (e.g. `/tmp/opencode/agentStore`, default `/var/lib/datencafe/agent`) | `vectors.bin` (fp32 row-major), `meta.jsonl` (one JSON doc per row: portal/package/title/notes/url/file/group), `dim.json` |
-| Postgres (`tools/pgImport.php`) | the `[DB]` database | `agent_docs` table (`... embedding vector(dim)`, HNSW cosine index, trigram GIN on title/notes) |
+| Postgres (`tools/pgImport.php`) | the `[DB]` database | `licenses` table (id, uri UNIQUE, label) + `agent_docs` table (`... license_id -> licenses.id, crawled_at/date/latest timestamptz, location text, geo jsonb, embedding vector(dim)`, HNSW cosine index, trigram GIN on title/notes_description) |
 
 ### 2. Import into Postgres (`tools/pgImport.php`)
 
-`php tools/pgImport.php` creates the schema idempotently (HNSW is skipped
-with a notice when pgvector < 0.5) and upserts in batches — PHP CLI on
-`pdo_pgsql` only, no pip/docker, PG15-compatible (runs on remote PG15 and
-local PG18 alike). Two sources:
+`php tools/pgImport.php` creates and migrates the schema idempotently —
+including the normalized `licenses` table, the guarded
+`notes` → `notes_description` rename and the provenance columns
+(`crawled_at`/`date`/`latest`/`location`/`geo`) — and upserts in batches —
+PHP CLI on `pdo_pgsql` only, no pip/docker, PG15-compatible (runs on remote
+PG15 and local PG18 alike). Sources and modes:
 
 ```bash
-# (a) import an existing flat store as-is (no embedding endpoint calls):
+# (a) import an existing flat store as-is (no embedding endpoint calls;
+#     legacy meta without the new keys imports with NULLs):
 php tools/pgImport.php --from-bin /var/lib/datencafe/agent
 
-# (b) recreate the index from resource descriptions (re-embeds, same text
-#     construction + endpoints as tools/agentIndex.py):
+# (b) recreate the index from resource descriptions (re-embeds; corpus text
+#     = title + notes_description + group, where notes_description = the
+#     harvest's notes + description combined):
 php tools/pgImport.php --csv .../items1-karlsruhe.csv --portal ka-tp --tier local
+php tools/pgImport.php --json .../items1-bw.json --portal bw \
+     --crawled "2026-10-29 17:34"          # portal-crawl stamp (Europe/Berlin)
+
+# (c) embedding-free ops mode: drop one portal's rows (others untouched):
+php tools/pgImport.php --delete-portal govdata       # --dry-run counts only
+
+# (d) incremental sync (--sync on a harvest; a portal-diff, not a re-import):
+#     rows are keyed by content — portal:package:<key> from name+url, the
+#     CKAN resource uuid (row key `rid`) when a harvest exports it, and tied
+#     rows (same package+name+url) separate via their notes/created bundle
+#     (never sequence numbers). Unchanged rows skip the embedding endpoint
+#     (metadata like crawled_at still refreshes); changed rows re-embed in
+#     place; new rows embed; rows gone from the harvest are reported and
+#     only deleted with --prune (opt-in). On the first run an existing
+#     positional-id corpus is re-keyed with copied embeddings (no re-embed).
+php tools/pgImport.php --json .../items1-karlsruhe.json --portal ka-tp --sync
+php tools/pgImport.php --json .../items1-karlsruhe.json --portal ka-tp --sync --prune
+php tools/pgImport.php --json .../fresh-harvest.json --portal bw --crawled "..." --sync --dry-run
 
 # helpers: --dry-run (counts + DDL, no writes, no embedding calls),
-# --limit N (small test index), --batch N, --dbhost/--dbport/--dbname/
-# --dbuser/--dbpass overrides, --agent-config <path> (default: basedir
-# config.ini, dev copy public/php/config.ini as local fallback)
+# --limit N (small test index), --batch N, --embed-chunk N,
+# --crawled "YYYY-MM-DD HH:MM[:SS]" (crawl stamp per batch), --location STR
+# (batch location default; a row's own location/geo keys win),
+# --dbhost/--dbport/--dbname/--dbuser/--dbpass overrides,
+# --agent-config <path> (default: basedir config.ini, dev copy
+# public/php/config.ini as local fallback)
 ```
 
 Re-running the same source is safe (rows are replaced by their stable id
-`<portal>:<package>:<rowidx>`). No service to start: `agentSearch.php`
-queries Postgres directly.
+`<portal>:<package>:<rowidx>`, metadata refreshed wholesale). No service to
+start: `agentSearch.php` queries Postgres directly.
 
-Column semantics (owner review 2026-12-15): `tools/pgImport.php` accepts
-BOTH harvest shapes and normalizes them per row — tp-style
+Column semantics (owner reviews 2026-12-15/16): `tools/pgImport.php`
+accepts BOTH harvest shapes and normalizes them per row — tp-style
 (`items1-normal-*.csv`/`.json`: `url` holds the real link, `file` a local
 mirror path → table `url` = link, `mimetype` derived from the file
 extension) and older ka-tp harvests (`url` holds a mimetype/format
-string, `file` the link, mapped 1:1). The table columns `mimetype` + `url`
-feed the API response (no legacy `file` key); flat store files keep the
-raw harvest keys unchanged. The trigram signal is word-level: per query
-word, the best `word_similarity` against title/notes — a generic word
-("Karlsruhe") can no longer outrank the topical word.
-Mimetype oddities are intentional: `de/graphiql` rows are GraphQL-endpoint
-resources (mobidata-bw/trk — queryable, not downloadable files); the
-extension heuristic keeps them, do not "fix" them.
+string, `file` the link, mapped 1:1). CKAN field legend (the two-level
+model behind the confusing names — datasets were called "packages" in the
+API): dataset `name` = the URL slug (unique, lowercase — our `package`
+column), dataset `title` = human title (our `title`), dataset `notes` =
+the dataset description in markdown (merged into `notes_description`),
+resource `name` = the file/track label (our `name` column), resource
+`description` = the per-resource download hint (merged into
+`notes_description`; often nearly empty — govdata 69%, bw 38%, ka 26%
+filled). The combined corpus column
+`notes_description` merges harvest `notes` + `description` (newline-joined
+when both differ, identical texts once) and feeds the embeddings; the API
+response key stays `notes` (truncated). The harvest's `license_id` is
+normalized into the `licenses` table (uri unique, `label` human-readable
+for known dcat-ap.de/dl-de values, NULL when unknown; empty license → NULL
+reference); empty/absent harvest timestamps map to NULL — `date`/`latest`
+come from the harvest's epoch-millis (JSON) or UTC datetime strings (CSV),
+`crawled_at` is the per-batch portal-crawl time given with `--crawled`
+(Europe/Berlin). All three are returned as ES ISO-8601 strings with
+offset; `location` (batch `--location` or per-row value) and `geo` (jsonb
+passthrough, set by geofixed harvests) ride along per result. The dataset
+uuid (`dataset_id`, the harvest `id` — one per package) is stored on every
+row and returned per result, so a surfaced dataset can be update-checked
+against the live portal via `package_show?id=<dataset_id>`. The table
+columns `mimetype` + `url` feed the API response (no legacy `file` key);
+flat store files keep the raw harvest keys unchanged. Document ids are
+stable and content-derived (`<portal>:<package>:<key>`; sync mode — see
+above — classifies unchanged/changed/new/gone so updates skip re-embedding).
+The trigram signal
+is word-level: per query word, the best `word_similarity` against
+title/notes_description — a generic word ("Karlsruhe") can no longer
+outrank the topical word.
+Mimetype derivation bug fixed (owner report 2026-12-16): the extension
+heuristic used to take everything after the last dot anywhere in the URL, so
+dots inside hosts (`www.berlin.de`, `mobidata-bw.de`) leaked whole URL tails
+into `mimetype` (`de/graphiql`, `de/geoserver/tba/ows`, `de/sen/.../`
+wahlatlas pages — 2,136 rows). `fileExtMime` now reads the LAST path segment
+only and accepts purely alphanumeric extensions up to 12 chars; endpoint and
+page URLs derive an empty mimetype (the URL itself still says "queryable
+endpoint"). All affected rows were repaired in place on 2026-12-16 (no
+re-embed — mimetype is not embedded text); earlier "intentional oddity"
+wording about `de/graphiql` rows described this bug, not a feature. Resource
+`format` values from CKAN would be the precise signal — hand-over: export
+them in the harvest scripts.
 
 ### 3. Use in the app and in tests
 
@@ -287,10 +351,14 @@ extension heuristic keeps them, do not "fix" them.
   curl -X POST http://127.0.0.1:80/php/agentSearch.php \
        -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
        -d '{"query":"Luftqualitaet Karlsruhe Feinstaub","rows":3}'
-  # -> {"status":"ok","backend":"pg","results":[{...,"similarity":0.72,
-  #     "vector_score":0.74,"trigram_score":0.71}, ...]}
+  # -> {"status":"ok","backend":"pg","results":[{...,"license":"https://...
+  #     ","license_label":"CC BY 4.0","location":null,"geo":null,
+  #     "crawled_at":"2026-03-17 12:00:00+01","date":"...","latest":"...",
+  #     "similarity":0.72,"vector_score":0.74,"trigram_score":0.71}, ...]}
   # similarity = (vectorWeight*vector_score + trigramWeight*trigram_score)
-  #              / (vectorWeight + trigramWeight)
+  #              / (vectorWeight + trigramWeight); the metadata keys are
+  #             always present, null when the row carries none (the bw
+  #             corpus: crawled_at stamped, license/location/geo NULL)
   ```
 
 ### 4. CKAN keyword search (no index needed)
