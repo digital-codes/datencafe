@@ -129,3 +129,89 @@ describe('point map config round trip (0.8 mechanics)', () => {
     expect(json.config.options.length).toBe(4);
   });
 });
+
+describe('featureBounds (map auto-centre)', () => {
+  it('bounds cover all point coordinates', async () => {
+    const { featureBounds } = await import('@/services/mapColumns');
+    const box = featureBounds([
+      { geometry: { type: 'Point', coordinates: [8.4, 49.0] } },
+      { geometry: { type: 'Point', coordinates: [8.2, 48.8] } },
+      { geometry: { type: 'Point', coordinates: [8.6, 49.2] } },
+    ]);
+    expect(box).toEqual({ south: 48.8, west: 8.2, north: 49.2, east: 8.6 });
+  });
+
+  it('polygon and multipolygon vertices extend the box', async () => {
+    const { featureBounds } = await import('@/services/mapColumns');
+    const box = featureBounds([
+      { geometry: { type: 'Point', coordinates: [8.4, 49.0] } },
+      { geometry: { type: 'Polygon', coordinates: [[[8.0, 48.5], [8.1, 48.5], [8.1, 48.6], [8.0, 48.5]]] } },
+      { geometry: { type: 'MultiPoint', coordinates: [[9.0, 49.5], [7.5, 48.9]] } },
+    ]);
+    expect(box).toEqual({ south: 48.5, west: 7.5, north: 49.5, east: 9.0 });
+  });
+
+  it('non-finite coordinates are skipped and empty input yields null', async () => {
+    const { featureBounds } = await import('@/services/mapColumns');
+    expect(featureBounds([])).toBeNull();
+    expect(featureBounds([{ geometry: { type: 'Point', coordinates: ['Breitengrad', NaN] } }])).toBeNull();
+  });
+});
+
+describe('point map auto-centre (stub-map render)', () => {
+  const FC2 = {
+    type: 'FeatureCollection',
+    features: [
+      { type: 'Feature', geometry: { type: 'Point', coordinates: [8.4, 49.0] }, properties: { name: 'A' } },
+      { type: 'Feature', geometry: { type: 'Point', coordinates: [8.6, 49.2] }, properties: { name: 'B' } },
+    ],
+  };
+  const FC1 = {
+    type: 'FeatureCollection',
+    features: [FC2.features[0]],
+  };
+
+  async function feed(id: string, data: unknown) {
+    const { DcNode } = await import('@/classes/DcNode');
+    const providers = (DcNode as any).providers;
+    if (!(await providers.exists(id))) await providers.add(id, true);
+    await providers.update(id, data, { storagetype: 'featureset', date: new Date().toISOString() });
+  }
+
+  it('fits the bounding box once per new collection, not on re-renders', async () => {
+    const { DcNode, DcNode: _D } = await import('@/classes/DcNode');
+    const { PointMap } = await import('@/classes/PointMap');
+    await feed('FITSRC', FC2);
+    const inst: any = new PointMap('MAPFIT', {});
+    const fits: any[] = [];
+    const fakeMap: any = {
+      getContainer: () => ({ isConnected: true }),
+      removeLayer: () => {},
+      addLayer: () => {},
+      fitBounds: (b: any, o: any) => fits.push({ b, o }),
+    };
+    inst.map = fakeMap;
+    inst.refreshTiles = async () => {}; // no tiles under the stub
+    const div = document.createElement('div');
+    div.id = (DcNode as any).pre.PLOTPREFIX + 'MAPFIT';
+    document.body.appendChild(div);
+
+    await inst.updated('UPD-FITSRC');
+    expect(fits.length).toBe(1);
+    // the box covers the two POIs (Rastatt region), with padding and a cap
+    const box = JSON.parse(JSON.stringify(fits[0].b._southWest));
+    expect(box.lat).toBeCloseTo(49.0, 5);
+    expect(box.lng).toBeCloseTo(8.4, 5);
+    expect(fits[0].o.maxZoom).toBe(14);
+
+    // re-render with the SAME set (configure): view is left alone
+    await inst.updated('UPD-FITSRC');
+    expect(fits.length).toBe(1);
+
+    // a NEW collection (changed feature count) re-fits
+    await feed('FITSRC', FC1);
+    await inst.updated('UPD-FITSRC');
+    expect(fits.length).toBe(2);
+    div.remove();
+  });
+});

@@ -13,6 +13,13 @@ export default defineConfig({
     environment: 'jsdom',
     include: ['tests/**/*.test.ts'],
     setupFiles: ['tests/setup.ts'],
+    // inline the git dependency so its ESM dist gets bundled by vite
+    // (its internal imports are extensionless; raw node externalization fails)
+    server: {
+      deps: {
+        inline: ['xlsxreader'],
+      },
+    },
     // 5 s default timed out under parallel import storms (known flake family,
     // 2026-12-13: agentSession + chartOption, each green in isolation) — the
     // real-api files set their own generous timeouts

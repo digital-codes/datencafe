@@ -48,11 +48,11 @@
     },
     "en": {
       "label": "Create point features",
-      "info": "Builds point geometries from table columns (lat/lon options) plus GeoJSON input."
+      "info": "Point feature builder: port A = properties table (its columns become feature properties), port B = coordinates table (its columns feed the lat/lon selects once connected). Rows pair positionally; same source on both ports is fine."
     },
     "de": {
       "label": "Punkt-Features erzeugen",
-      "info": "Baut Punkt-Geometrien aus Tabellenspalten (lat/lon-Optionen) plus GeoJSON-Eingabe."
+      "info": "Punkt-Features: A = Eigenschaftstabelle (Spalten werden Feature-Properties), B = Koordinatentabelle (Spalten füllen lat/lon-Auswahl erst nach Anschluss). Zeilen werden positionsweise gepaart; dieselbe Quelle auf beiden Ports ist erlaubt."
     },
     "expert": true,
     "exturl": false,

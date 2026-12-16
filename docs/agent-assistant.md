@@ -153,7 +153,11 @@ data after every revert, so it plans "modify" flows against actual state.
 localized label + description from `nodeTypes.json` (`en`/`de` info texts
 state what a node does and whether/when it is configurable — e.g.
 tableplot has NO options, charts expose axis options only after data is
-connected) plus the declared input ports. `configureNode` sets options by
+connected) plus the declared input ports. The pre-warmed NODE CATALOG
+anchor in every system message renders ports as `<port>:<kind>` and the
+output as `out:<kind>` (dataframe = table, featureset = GeoJSON
+FeatureCollection; fix 2026-12-16 — the anchor previously showed
+`[object Object]` for the input objects). `configureNode` sets options by
 option id — valid ids, ranges and select choices come from
 `getState` (`options[].id/value/current`); unknown ids are refused with
 the valid ids listed, an options-less node names that fact, and real
@@ -161,6 +165,14 @@ the valid ids listed, an options-less node names that fact, and real
 The live option widths follow the app's own popover contract (value-pop
 nodes take the value array, mixed-pop nodes the JSON string — see
 `WorkFlow.vue`).
+
+Two targeted feedback paths (change `geo-points-from-table`, 2026-12-16):
+dynamic selects rebuilt from input data (e.g. `geocreate` lat/lon) start
+with an EMPTY choice list — configuring them then rejects with
+"select <ids> have no choices yet: connect their data input first" instead
+of a generic invalid-option line; and a `connectNode` call that wires a
+`geocreate` still missing its coordinates input returns a `tip` naming port
+B and stating that connecting the SAME source to both ports is fine.
 
 Stages per prompts JSON: **search → scope → plan → build → review** — the
 model presents dataset/plan cards and ends its turn; the user confirms;
@@ -578,6 +590,39 @@ the data classes) → SelectRows port B → filter `mode/columns/filter` →
 chart ordered by year. New recipes are added by editing the JSON — no code
 (this started the recipe idea noted in the phase-08 handover; the loop
 feeds on verified live sessions).
+
+Recipe `points-from-table` (2026-12-16, live session: RegioMovePort POI
+Excel) builds point maps from tabular coordinate columns for both input
+shapes — one table holding properties AND coordinates (same source wired
+to both geocreate ports) or two separate files (one loader per port; rows
+pair positionally). Steps: preview first (which column is latitude; the
+units-row trap), wire both ports, configure `lat`/`lon`/`crs` only after
+both feeds, then `pointmap`. Non-numeric coordinate rows are skipped with a
+per-node warning (`meta.warning`, readable via getState) instead of
+suppressing the whole output; the pointmap auto-centres on the rendered
+collection's bounding box (fix 2026-12-16 - the view used to be pinned to
+Karlsruhe) and re-fits only on new collections, keeping manual pan/zoom
+across re-renders.
+
+Two node-level guarantees from the same live session: signal bookkeeping
+is per (signal, port), so one source genuinely feeds **both** geocreate
+ports (before, the second `msgOn` of the same signal name was silently
+dropped and port B looked unfed forever); and a re-imported design with
+empty coordinate selections never guesses the first column as coordinates —
+it warns "coordinate columns not configured" until lat/lon are configured
+explicitly. Single-edge removal detaches only the removed port
+(`msgOff(signal, port)`); node removal stays a full detach.
+
+The printable story (PDF round trip) carries the full Assistenz-Protokoll
+as Du/Assistenz pairs — the tasks-only print dropped all replies (owner
+report 2026-12-16) — and reply records hold up to 4000 characters so real
+summaries print unclipped.
+
+Empty rows of real sheets (the POI export carries 9,351 of 9,447): geocreate
+skips null/empty coordinate cells (no (0,0) "Null Island" markers), and
+LoadExcel reports the empty-row share via `meta.warning` with a `dropEmpty`
+0/1 toggle that drops exactly those rows **only on explicit configuration** —
+the recipe's step reads the report and ASKS the user before cleaning.
 
 ## Journal and undo
 

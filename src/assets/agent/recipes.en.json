@@ -105,6 +105,21 @@
         "Verify with getPreview on tableplot: compare one key combination's total against the summed source rows of the stacked table, then report what was built."
       ],
       "notes": "Never use grpitems for aggregation: it only emits the DISTINCT values of one column, it does NOT aggregate. The addcols Add-chain alternative (adding file B's value columns onto file A's result) works ONLY when all inputs have identical row counts AND identical key order — different row counts abort loudly, a different ORDER fails SILENTLY (mislabelled totals); aggvalues is the robust keyed path. Fill strategies: 0 is sum-neutral, Backfill takes the next valid value, Forwardfill the previous; Group columns are never filled."
+    },
+    {
+      "id": "points-from-table",
+      "title": "Point map from table coordinate columns (geocreate)",
+      "summary": "Build a GeoJSON point layer from a TABLE whose columns hold coordinates (X/Y, lon/lat): geocreate takes properties on port A and coordinates on port B, then pointmap displays it. NOT for FeatureCollection files — those use loadgeo (see geojson-wrapped-in-json).",
+      "goal": "A pointmap node showing one point per table row, with the remaining columns as feature properties in the popups.",
+      "steps": [
+        "Load the source(s) with 'loadexcel' or 'loadcsv' and getPreview FIRST: identify which columns hold LATITUDE vs LONGITUDE (conventions differ - the RegioMovePort POI file has X = Breitengrad/lat, Y = Längengrad/lon) and watch for a units row (first data row holding 'Breitengrad' etc.) - geocreate skips non-numeric rows, so the valid rows still map.",
+        "Check the load node's warning: if it reports a sizeable EMPTY row share, ASK the user whether to drop empty rows before processing; on an explicit yes configureNode {dropEmpty: 1} on the loadexcel node (it republishes without the empties). Never clean silently.",
+        "addNode 'geocreate'. Wire BOTH inputs: ONE table with everything -> connectNode the SAME source to geocreate twice (free ports pick A then B); TWO files -> connectNode properties table -> geocreate (port A) and coordinates table -> geocreate (port B). Rows pair positionally; differing row counts truncate with a node warning.",
+        "getState geocreate: the lat/lon selects now list the COORDINATE frame's real columns - configureNode geocreate {lat: '<latitude column>', lon: '<longitude column>', crs: 'EPSG:4326'} (use the file's CRS for projected coordinates; EPSG:25832 is supported).",
+        "addNode 'pointmap' and connectNode geocreate -> pointmap; pointmap renders automatically and needs no configuration - the map view auto-centres on the features' bounding box (centre/extent of the POIs), wherever they sit, so at least one point is visible immediately.",
+        "Verify with getPreview/getState: the feature count matches the numeric rows, the properties carry the non-coordinate columns (e.g. NAME), and any node warning names skipped non-numeric rows."
+      ],
+      "notes": "geocreate needs BOTH inputs before lat/lon can be configured (the selects are rebuilt from port B's data). Connecting the same source to both ports is fine for single-table datasets. Configure calls before both ports carry data are rejected with a self-correcting error. Two more guarantees (fix-xlsxreader sibling change geo-points-from-table): the same source may feed BOTH geocreate ports (per-port signal bookkeeping), and a re-imported design with empty selections NEVER guesses the first column as coordinates - it warns 'coordinate columns not configured' until lat/lon are configured explicitly. The map re-centres on every NEW collection (source or feature count changed); plain re-renders (configure popup/colour columns) keep the user's panned view."
     }
   ]
 }

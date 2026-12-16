@@ -51,7 +51,10 @@ const userStore = UserStore();
 // change journal (phase 08): all design modifications — agent and manual —
 // traced here at the chokepoints and undoable from the agent pane
 import { useJournal, type JournalActor, type NodeSnapshot } from "@/services/journal";
-import { useDesignOps, mapCurrents, validatePort, boundCatalogInfo, uniqueIdWithin, clipTableRows } from "@/services/designOps"; const designOps = useDesignOps();
+import { useDesignOps, mapCurrents, validatePort, boundCatalogInfo, uniqueIdWithin, clipTableRows, agentProtocolHtml } from "@/services/designOps"; const designOps = useDesignOps();
+
+// story labels (agent protocol headings) for the printable story
+import labelsJson from "@/assets/stories/catsAndTags.json";
 const journal = useJournal();
 
 // delay timer
@@ -540,11 +543,13 @@ async function onEdgeRemoved(payload: { edges: Array<EdgeConfig> }) {
     if (e.toPort && portState.value[e.to]) {
       portState.value[e.to][e.toPort] = false;
     }
-    // detach messaging on the target instance
+    // detach messaging on the target instance — port-scoped: removing one of
+    // two edges from the SAME source (e.g. geocreate A and B) must keep the
+    // other port listening (msgOff without port = full detach, node removal)
     const dstIdx = nodeList.value.findIndex((item) => item.id == e.to);
     if (dstIdx == -1) continue; // node already gone (removeNode flow)
     const signal = Signals.UPDPREFIX + e.from;
-    await nodeList.value[dstIdx].msgOff(signal);
+    await nodeList.value[dstIdx].msgOff(signal, e.toPort);
   }
   dag.edgesChanged();
   await applyEdgeStyles();
@@ -654,17 +659,20 @@ const htmlDocs = async () => {
     htm += "</ul>\n";
     htm += "</p style='" + html.style.p + "'>" + story.text + "</>\n";
 
-    // story (agent assistance): the queries that led to this pipeline
+    // story (agent assistance): the FULL Du/Assistenz protocol in print —
+    // the tasks-only list dropped every assistant reply, so the PDF showed
+    // two lines where the story held the whole log (owner report 2026-12-16)
     const agentTasks: string[] = story.agentTasks ?? [];
-    if (agentTasks.length > 0) {
-      htm += "<h2 style='" + html.style.h2 + "'>Agent tasks</h2>\n";
-      htm += "<ul style='" + html.style.ul + "'>\n";
-      for (let t = 0; t < agentTasks.length; t++) {
-        htm +=
-          "<li style='" + html.style.li + "'>" + (t + 1) + ". " + agentTasks[t] + "</li>\n";
-      }
-      htm += "</ul>\n";
-    }
+    const agentReplies: string[] = story.agentReplies ?? [];
+    const protocolLabels =
+      (labelsJson as any)[userStore.getLang()]?.fields ??
+      (labelsJson as any).en.fields;
+    htm += agentProtocolHtml(
+      agentTasks,
+      agentReplies,
+      protocolLabels,
+      { h2: html.style.h2, ul: html.style.ul }
+    );
 
     // add meta rsources
     htm += "<h2 style='" + html.style.h2 + "'>Resouce Information</h2>\n";

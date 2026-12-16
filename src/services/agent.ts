@@ -21,7 +21,7 @@ import {
 } from "@/services/agentTools";
 import { agentPrompts, type AgentPrompts } from "@/services/agentPrompts";
 import { useJournal } from "@/services/journal";
-import { useDesignOps } from "@/services/designOps";
+import { useDesignOps, catalogLine } from "@/services/designOps";
 import { searchFilters } from "@/services/searchFilters";
 import { DEVPROXY } from "@/services/GlobalDefs";
 
@@ -483,7 +483,7 @@ export const useAgent = defineStore("agent", {
         if (!cat.classnames.length) return "";
         const lines = cat.classnames
           .slice(0, 24)
-          .map((c) => `${c.id} [${c.group}] ${c.label}: ${c.info}${c.inputs.length ? ` (inputs: ${c.inputs.join("/")})` : ""}`);
+          .map((c) => catalogLine(c));
         return `${prompt.texts.catalogAnchor}\n${lines.join("\n")}`;
       } catch {
         return "";

@@ -57,3 +57,39 @@ describe('scoped msgOff (shared source signal)', () => {
     a.msgOff('UPD-SRC2');
   });
 });
+
+describe('per-port signal bookkeeping (same source on two ports)', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+  });
+
+  it('two ports of one node can share one source signal (geocreate pattern)', async () => {
+    const { GeoCreate } = await import('@/classes/GeoCreate');
+    const g: any = new GeoCreate('TG', {});
+    g.msgOn('UPD-SRC', 'A');
+    g.msgOn('UPD-SRC', 'B');
+    // both port entries are booked even though the signal name is shared
+    expect(g.signals.map((s: any) => s.port).sort()).toEqual(['A', 'B']);
+
+    // removing edge A keeps B listening (shared handler stays attached)
+    g.msgOff('UPD-SRC', 'A');
+    expect(g.signals.map((s: any) => s.port)).toEqual(['B']);
+
+    // removing edge B empties the signal completely
+    g.msgOff('UPD-SRC', 'B');
+    expect(g.signals.length).toBe(0);
+    // handler detached too: re-emitting must not fire updated
+    const spy = vi.spyOn(g as any, 'updated');
+    eventBus.emit('UPD-SRC', 1);
+    expect(spy).toHaveBeenCalledTimes(0);
+  });
+
+  it('msgOff without port stays a full detach (backwards compatible)', async () => {
+    const { GeoCreate } = await import('@/classes/GeoCreate');
+    const g: any = new GeoCreate('TG2', {});
+    g.msgOn('UPD-SRC2', 'A');
+    g.msgOn('UPD-SRC2', 'B');
+    g.msgOff('UPD-SRC2'); // node-removal path: everything goes
+    expect(g.signals.length).toBe(0);
+  });
+});

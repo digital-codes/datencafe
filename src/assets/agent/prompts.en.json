@@ -64,7 +64,7 @@
     "modelNoise": "This model repeatedly produced unusable tool calls. Try a tool-capable model (e.g. Mistral Small, nemotron) or rephrase the request as plain text.",
     "toolErrorStop": "The tool calls keep failing, so I am stopping this run — nothing beyond the trace was applied. You can undo steps in the journal.",
     "stateAnchor": "CURRENT DESIGN STATE (the only valid node/edge ids — never reuse ids remembered from earlier turns):",
-    "catalogAnchor": "NODE CATALOG (building blocks; use only these ids — per-node details via getState):",
+    "catalogAnchor": "NODE CATALOG (building blocks; use only these ids — per-node details via getState). Port formats: inputs render as <port>:<kind>, output as out:<kind>; dataframe = table (loader/processing output — feeds dataframe inputs), featureset = GeoJSON FeatureCollection (loadgeo output — feeds pointmap).",
     "greeting": "Hi! I'm the datencafe assistant. Ask me for open data (portals like Karlsruhe or govdata), or say what you want to compute or display — I'll suggest nodes and a plan you approve step by step.",
     "planReminder": "Your write was refused because the plan is not approved yet. Present the remaining steps as a plan card (one JSON object: {\"reply\": \"...\", \"plan\": [{\"n\": 1, \"action\": \"...\", \"detail\": \"...\"}]}) so the user can click approve.",
     "filterAnchor": "ACTIVE FILTERS (chips; your searches are automatically scoped to this, mention it in your answers):"

@@ -131,6 +131,31 @@ export async function fetchFacets(match = ""): Promise<Record<string, any>> {
 const truncate = (s: unknown, n: number) =>
   String(s ?? "").length > n ? String(s).slice(0, n) + "…" : String(s ?? "");
 
+// geo two-port contract at wire time (owner request 2026-12-16, change
+// geo-points-from-table): when a geocreate still misses its coordinates input
+// (port B), the connectNode tool result carries a tip naming it and the
+// same-source-to-both-ports allowance; derived from getState — no signature
+// change in designOps.connectNode, no tip for other classes or fed nodes
+function geoConnectTip(
+  ops: ReturnType<typeof useDesignOps>,
+  to: string
+): string | undefined {
+  try {
+    const state = ops.getState();
+    const node = state.nodes.find((n) => n.id === to);
+    if (!node || (node as any).classname !== "geocreate") return undefined;
+    const incoming = state.edges.filter((e) => e.to === to);
+    if (incoming.length === 0 || incoming.length >= 2) return undefined;
+    return (
+      "geocreate needs BOTH inputs: port A = properties frame, port B = coordinates frame. " +
+      "The coordinates input (port B) is still missing — connecting the SAME source node to both ports " +
+      "is fine (single table with coordinate columns), otherwise wire a separate coordinate table."
+    );
+  } catch (e) {
+    return undefined;
+  }
+}
+
 // --------------------------------------------------------- CKAN backends
 
 // chip filters: chips win only where the model set NO explicit argument
@@ -528,12 +553,14 @@ export function buildTools(): Tool[] {
         required: ["from", "to"],
       },
       execute: async (args) => {
+        const to = String(args.to ?? "");
         const id = await ops().connectNode(
           String(args.from ?? ""),
-          String(args.to ?? ""),
+          to,
           args.toPort ? String(args.toPort) : undefined
         );
-        return { id };
+        const tip = geoConnectTip(ops(), to);
+        return tip ? { id, tip } : { id };
       },
     },
     {

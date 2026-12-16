@@ -26,6 +26,7 @@ import {
   colourStrategy,
   colourFor,
   popupText,
+  featureBounds,
 } from "@/services/mapColumns";
 
 // tile template config + compositing export helper
@@ -50,6 +51,9 @@ export class PointMap extends DcNode {
   private keySig = "";
   // the port feed of the last rendered collection (configure → re-render)
   private lastSrc = "";
+  // rendered-set signature of the last view fit (src:count) — re-renders
+  // with the same set keep the user's panned/zoomed view
+  private lastFitSig = "";
   // constructor
   constructor(id: string, typeInfo: any) {
     // although we need to call this first,
@@ -269,6 +273,25 @@ export class PointMap extends DcNode {
     );
     this.layer.addTo(map);
 
+    // centre the view on the data (owner request 2026-12-16: the map
+    // defaulted to Karlsruhe while POIs can be anywhere). Fit the rendered
+    // set's bounding box — once per new collection (source or feature
+    // count changed); re-renders (configure) keep the user's view
+    const fitSig = `${src}:${features.length}`;
+    if (fitSig !== this.lastFitSig) {
+      this.lastFitSig = fitSig;
+      const box = featureBounds(features);
+      if (box !== null) {
+        map.fitBounds(
+          L.latLngBounds(
+            L.latLng(box.south, box.west),
+            L.latLng(box.north, box.east)
+          ),
+          { padding: [24, 24], maxZoom: 14 } // single points must not zoom to street level
+        );
+      }
+    }
+
     await this.messaging.emit(DcNode.signals.NODEANIMATE, this.id);
   }
 
@@ -276,8 +299,8 @@ export class PointMap extends DcNode {
   msgOn(x: string, y: string) {
     this.listenSignal(x, y);
   }
-  msgOff(x: string) {
-    this.unlistenSignal(x);
+  msgOff(x: string, y?: string) {
+    this.unlistenSignal(x, y);
   }
   // overwrite consent
   get consent() {

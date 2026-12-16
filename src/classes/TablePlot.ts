@@ -92,8 +92,8 @@ export class TablePlot extends DcNode {
   msgOn(x: string, y: string) {
     this.listenSignal(x, y);
   }
-  msgOff(x: string) {
-    this.unlistenSignal(x);
+  msgOff(x: string, y?: string) {
+    this.unlistenSignal(x, y);
   }
   async getImage() {
     // plain HTML table: no canvas to export (whole-page export covers it)

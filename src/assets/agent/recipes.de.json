@@ -105,6 +105,21 @@
         "Prüfe mit getPreview am tableplot: vergleiche den Gesamtwert einer Schlüsselkombination mit der Summe der Quellzeilen der gestapelten Tabelle und melde, was gebaut wurde."
       ],
       "notes": "Niemals grpitems zum Aggregieren nutzen: er liefert nur die DISTINCT-Werte einer Spalte, er aggregiert NICHT. Die addcols-Add-Ketten-Alternative (Wertspalten von Datei B auf das Ergebnis von Datei A addieren) funktioniert NUR, wenn alle Eingaben identische Zeilenzahlen UND identische Schlüssel-Reihenfolge haben — abweichende Zeilenzahlen brechen laut ab, eine andere REIHENFOLGE scheitert STILL (falsch beschriftete Gesamtwerte); aggvalues ist der robuste, schlüsselbasierte Weg. Fill-Strategien: 0 ist summenneutral, Backfill nimmt den nächsten gültigen Wert, Forwardfill den vorherigen; Group-Spalten werden nie gefüllt."
+    },
+    {
+      "id": "points-from-table",
+      "title": "Punktkarte aus Tabellen-Koordinaten (geocreate)",
+      "summary": "Punkt-Layer aus einer TABELLE mit Koordinatenspalten (X/Y, lon/lat): geocreate nimmt Properties an Port A und Koordinaten an Port B, pointmap zeigt sie. Nicht für FeatureCollection-Dateien - dafür loadgeo (siehe geojson-wrapped-in-json).",
+      "goal": "Ein pointmap-Knoten mit einem Punkt pro Tabellenzeile, die übrigen Spalten als Feature-Properties in den Popups.",
+      "steps": [
+        "Quelle(n) mit 'loadexcel' oder 'loadcsv' laden und ZUERST getPreview: klären, welche Spalten BREITE (Latitude) bzw. LÄNGE (Longitude) halten (Konventionen variieren - die RegioMovePort-POI-Datei hat X = Breitengrad/lat, Y = Längengrad/lon) und auf eine Einheiten-Zeile achten (erste Datenzeile mit 'Breitengrad' o.ä.) - geocreate überspringt nicht-numerische Zeilen, gültige Zeilen erscheinen trotzdem.",
+        "Prüfe die Warnung des Load-Knotens: meldet sie einen deutlichen Anteil LEERER Zeilen, frage die Nutzerin/den Nutzer, ob leere Zeilen entfernt werden sollen; bei explizitem Ja configureNode {dropEmpty: 1} am loadexcel-Knoten (er veröffentlicht neu ohne die Leerzeilen). Nie stillschweigend bereinigen.",
+        "addNode 'geocreate'. BEIDE Eingänge verdrahten: EINE Tabelle mit allem -> connectNode derselben Quelle zu geocreate zweimal (freie Ports wählen A dann B); ZWEI Dateien -> connectNode Eigenschaftstabelle -> geocreate (Port A) und Koordinatentabelle -> geocreate (Port B). Zeilen werden positionsweise gepaart; unterschiedliche Zeilenzahlen kürzen mit Warnung.",
+        "getState geocreate: die lat/lon-Auswahlen listen nun die echten Spalten des KOORDINATEN-Frames - configureNode geocreate {lat: '<Breitenspalte>', lon: '<Längenspalte>', crs: 'EPSG:4326'} (bei projizierten Koordinaten die Datei-CRS; EPSG:25832 wird unterstützt).",
+        "addNode 'pointmap' und connectNode geocreate -> pointmap; pointmap rendert automatisch ohne Konfiguration - die Kartenansicht zentriert sich automatisch auf die Bounding-Box der Features (Mitte/Ausdehnung der POIs), egal wo sie liegen, damit sofort mindestens ein Punkt sichtbar ist.",
+        "Prüfen mit getPreview/getState: Feature-Anzahl entspricht den numerischen Zeilen, Properties tragen die übrigen Spalten (z.B. NAME), eine Warnung benennt übersprungene nicht-numerische Zeilen."
+      ],
+      "notes": "geocreate braucht BEIDE Eingänge, bevor lat/lon konfigurierbar ist (die Auswahlen werden aus den Daten von Port B aufgebaut). Dieselbe Quelle an beiden Ports ist erlaubt (eine Tabelle). configureNode vor Anschluss beider Eingänge wird mit korrigierbarer Fehlermeldung abgelehnt. Zwei weitere Garantien (Change geo-points-from-table): dieselbe Quelle darf beide geocreate-Ports füttern (Port-weise Signalbuchung), und ein re-importierter Entwurf mit leeren Auswählen errät NIE die erste Spalte als Koordinaten - es wartet mit 'Koordinatenspalten nicht konfiguriert' auf die explizite lat/lon-Konfiguration. Die Karte zentriert sich bei jeder NEUEN Sammlung neu (Quelle oder Feature-Anzahl geändert); reine Neu-Renderings (Konfiguration von Popup-/Farb-Spalten) erhalten die verschobene Ansicht."
     }
   ]
 }

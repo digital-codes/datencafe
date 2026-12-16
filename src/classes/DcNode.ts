@@ -201,8 +201,13 @@ export class DcNode {
     };
     this._signalHandlers.set(x, handler);
     this._messaging.on(x, handler);
+    // signals are booked PER PORT: the same source may feed two input ports
+    // of one node (e.g. geocreate with a single table on A properties and B
+    // coordinates) — one entry per signal name silently dropped the second
+    // port and left the node thinking an input was missing (live session
+    // 2026-12-16, tmp/flow-geo-fail.json)
     const sigs = this.signals;
-    if (sigs.find((s) => s.signal == x) === undefined) {
+    if (sigs.find((s) => s.signal == x && s.port == (y ?? "")) === undefined) {
       sigs.push({ signal: x, port: y ?? "" } as SigPort);
     }
     this.signals = sigs;
@@ -210,18 +215,37 @@ export class DcNode {
     DcNode.print("Signals now: " + JSON.stringify(this.signals));
   }
 
-  protected unlistenSignal(x: string): void {
+  protected unlistenSignal(x: string, y?: string): void {
+    // port-scoped detach: with y, only that port's entry goes — while OTHER
+    // ports of the same signal remain booked, the shared handler stays
+    // attached (edge removal of A must not silence B); without y the whole
+    // signal detaches (node removal path, backwards compatible)
+    const sigs = this.signals;
+    const remaining = y === undefined
+      ? 0
+      : sigs.filter((s) => s.signal == x && s.port != (y ?? "")).length;
+    if (y !== undefined && remaining > 0) {
+      const idx = sigs.findIndex((s) => s.signal == x && s.port == (y ?? ""));
+      if (idx != -1) {
+        sigs.splice(idx, 1);
+        this.signals = sigs;
+      }
+      DcNode.print("msg OFF for " + x + " port " + String(y) + " (others still listening)");
+      DcNode.print("Signals now: " + JSON.stringify(this.signals));
+      return;
+    }
     const handler = this._signalHandlers.get(x);
     if (handler) {
       this._messaging.off(x, handler);
       this._signalHandlers.delete(x);
     }
-    const sigs = this.signals;
-    const idx = sigs.findIndex((s) => s.signal == x);
-    if (idx != -1) {
+    // full detach: drop every port entry of this signal
+    let idx = sigs.findIndex((s) => s.signal == x);
+    while (idx != -1) {
       sigs.splice(idx, 1);
-      this.signals = sigs;
+      idx = sigs.findIndex((s) => s.signal == x);
     }
+    this.signals = sigs;
     DcNode.print("msg OFF for " + x + (handler ? "" : " (not listening)"));
     DcNode.print("Signals now: " + JSON.stringify(this.signals));
   }

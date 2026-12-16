@@ -48,3 +48,27 @@ describe("agentTasks in the data story", () => {
     expect(store.getAgentTasks()).toEqual(["q1"]);
   });
 });
+
+describe("agentReplies in the data story (full print text)", () => {
+  beforeEach(() => setActivePinia(createPinia()));
+
+  it("keeps long assistant replies intact up to 4000 chars (print contract)", () => {
+    const store = UserStore();
+    const weekly = "Fertig — die Karte ist gebaut! " + "x".repeat(2000);
+    store.addAgentReply(weekly);
+    const saved = store.getStory().agentReplies ?? [];
+    expect(saved.length).toBe(1);
+    expect(saved[0].length).toBeGreaterThanOrEqual(2000);
+    // beyond the bound stays bounded (no unbounded store growth)
+    store.addAgentReply("y".repeat(5000));
+    expect((store.getStory().agentReplies ?? [])[1].length).toBe(4000);
+  });
+
+  it("replies pair with tasks index-wise for the print protocol", () => {
+    const store = UserStore();
+    store.addAgentTask("create a map from n1");
+    store.addAgentReply("Ich baue den Plan jetzt.");
+    expect(store.getAgentTasks().length).toBe(1);
+    expect((store.getStory().agentReplies ?? []).length).toBe(1);
+  });
+});

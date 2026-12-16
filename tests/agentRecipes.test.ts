@@ -12,6 +12,7 @@ const { agentPrompts } = await import("@/services/agentPrompts");
 const ctx = { actor: "agent", writeAllowed: false } as Parameters<typeof executeTool>[2];
 
 describe("agent recipes (skills layer)", () => {
+  let enSteps = 0;
   it("registers list_recipes and get_recipe as read-only tools", () => {
     agentPrompts("en"); // initialises the registry
     const names = getTools().map((t) => t.name);
@@ -47,6 +48,7 @@ describe("agent recipes (skills layer)", () => {
     expect(list.map((r) => r.id)).toContain("show-geo-map");
     expect(list.map((r) => r.id)).toContain("drop-or-rename-columns");
     expect(list.map((r) => r.id)).toContain("multi-file-union-totals");
+    expect(list.map((r) => r.id)).toContain("points-from-table");
   });
 
   it("get_recipe returns the full ordered steps; unknown ids self-correct", async () => {
@@ -143,6 +145,33 @@ describe("agent recipes (skills layer)", () => {
     };
     expect(bad.ok).toBe(false);
     expect(bad.error).toContain("valid ids: filter-by-data-class");
+  });
+
+  it("points-from-table recipe carries the two-port contract in both locales", async () => {
+    for (const lang of ["en", "de"] as const) {
+      agentPrompts(lang);
+      const out = (await executeTool("get_recipe", { id: "points-from-table" }, ctx)) as {
+        ok: boolean;
+        result?: { steps: string[]; notes: string };
+      };
+      expect(out.ok).toBe(true);
+      const blob = out.result!.steps.join(" ");
+      // connect BOTH ports (same source twice for one-table, twice-loaded for two files)
+      expect(blob).toContain("geocreate");
+      expect(/(same source|derselben Quelle)/i.test(blob)).toBe(true);
+      expect(/(port B|Port B)/.test(blob)).toBe(true);
+      // configure AFTER both inputs feed (empty selects would reject)
+      expect(/(configureNode)/.test(blob)).toBe(true);
+      expect(/(pointmap)/.test(blob)).toBe(true);
+      // empty rows: the recipe ASKS and cleans only on explicit dropEmpty
+      expect(blob).toContain("dropEmpty");
+      expect(/(ask|ASK|frage)/.test(blob)).toBe(true);
+      expect(out.result!.notes).toMatch(/BOTH|BEIDE/);
+      // en/de deliver the same step count
+      const count = out.result!.steps.length;
+      if (lang === "en") enSteps = count;
+      else expect(count).toBe(enSteps);
+    }
   });
 
   it("german locale serves the german recipe text (merge override)", async () => {

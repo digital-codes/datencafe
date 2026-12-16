@@ -160,3 +160,44 @@ export function popupText(
   }
   return lines.join("<br>");
 }
+
+// ------------------------------------------------------------ view fitting
+// bounding box over the rendered features (owner request 2026-12-16, live
+// session: the map defaulted to Karlsruhe while POIs can be anywhere) —
+// pure so the node test can assert the box without a leaflet map
+export interface LatLonBox {
+  south: number;
+  west: number;
+  north: number;
+  east: number;
+}
+
+// deep-flatten GeoJSON geometry coordinates into [lon, lat] pairs (covers
+// Point, Multi*, LineString, Polygons and their rings)
+function* lonLatPairs(v: unknown): Generator<[number, number]> {
+  if (!Array.isArray(v)) return;
+  const [a, b] = v;
+  if (typeof a === "number" && typeof b === "number" && v.length >= 2) {
+    yield [a, b];
+    return;
+  }
+  for (const child of v) yield* lonLatPairs(child);
+}
+
+export function featureBounds(features: any[]): LatLonBox | null {
+  let box: LatLonBox | null = null;
+  for (const f of features ?? []) {
+    for (const [lon, lat] of lonLatPairs(f?.geometry?.coordinates)) {
+      if (!Number.isFinite(lon) || !Number.isFinite(lat)) continue;
+      if (box === null) {
+        box = { south: lat, west: lon, north: lat, east: lon };
+      } else {
+        if (lat < box.south) box.south = lat;
+        if (lat > box.north) box.north = lat;
+        if (lon < box.west) box.west = lon;
+        if (lon > box.east) box.east = lon;
+      }
+    }
+  }
+  return box;
+}

@@ -114,11 +114,14 @@ export const UserStore = defineStore({
     },
     addAgentReply(text = "") {
       // model OUTPUT for the story editor: plain text only — the chat loop
-      // passes already-extracted reply text (no cards/plan/trace payloads)
+      // passes already-extracted reply text (no cards/plan/trace payloads).
+      // 4000 chars: the print must show the FULL assistant text — the old
+      // 800-char bound clipped the weekly-report summaries mid-sentence
+      // (owner report 2026-12-16)
       const s = String(text ?? "").trim();
       if (s === "") return;
       if (!Array.isArray(this.agentReplies)) this.agentReplies = [];
-      this.agentReplies.push(s.slice(0, 800)); // reply bound: stories stay small
+      this.agentReplies.push(s.slice(0, 4000)); // reply bound: stories stay small
       if (this.agentReplies.length > 50) {
         this.agentReplies.splice(0, this.agentReplies.length - 50);
       }

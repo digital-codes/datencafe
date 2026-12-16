@@ -116,12 +116,67 @@ export function boundCatalogInfo(info: string, max = 240): string {
   return s.length > max ? s.slice(0, max - 1) + "…" : s;
 }
 
+// one catalog-anchor line per node class: ports render as "id:kind"
+// (A:dataframe, B:dataframe) and the output kind closes the line — the
+// pre-anchor used to join the raw input OBJECTS with "/" and showed
+// "[object Object]/[object Object]" (live session 2026-12-16: the model
+// could not read the required port formats). Exported for tests.
+export function catalogLine(entry: {
+  id: string;
+  group: string;
+  label: string;
+  info: string;
+  inputs: Array<{ id: string; kind?: string }>;
+  out?: string;
+}): string {
+  const inputs = entry.inputs.length
+    ? ` (inputs: ${entry.inputs
+        .map((p) => `${p.id}${p.kind ? `:${p.kind}` : ""}`)
+        .join(", ")})`
+    : "";
+  const out = entry.out ? ` -> out:${entry.out}` : "";
+  return `${entry.id} [${entry.group}] ${entry.label}: ${entry.info}${inputs}${out}`;
+}
+
+// printable agent-protocol HTML: full Du/Assistenz pairs — the PDF used to
+// list ONLY the user queries ("Agent tasks" <li> per task) and dropped the
+// assistant replies entirely, so the print showed two lines where the story
+// held the whole log (owner report 2026-12-16, change geo-points-from-table).
+// Multi-line replies are flattened to <br>; pure and exported for tests.
+export function agentProtocolHtml(
+  tasks: string[],
+  replies: string[],
+  labels: { heading?: string; you?: string; assistant?: string },
+  style: { h2?: string; ul?: string }
+): string {
+  const t = Array.isArray(tasks) ? tasks : [];
+  const r = Array.isArray(replies) ? replies : [];
+  if (t.length === 0 && r.length === 0) return "";
+  const h2 = style?.h2 ?? "";
+  const ul = style?.ul ?? "";
+  const you = labels?.you ?? "Du";
+  const assist = labels?.assistant ?? "Assistenz";
+  const br = (s: string) => String(s).replaceAll("\n", "<br>");
+  let htm = `<h2 style='${h2}'>${labels?.heading ?? "Assistenz-Protokoll"}</h2>\n`;
+  htm += `<ul style='${ul || "padding-left: 1rem; text-align:left;"}'>\n`;
+  const n = Math.max(t.length, r.length);
+  for (let i = 0; i < n; i++) {
+    if (t[i]) {
+      htm += `<li style='font-weight:600;padding-bottom:0.4rem;'><span style='font-size:0.7rem;letter-spacing:0.4px;'>${you}</span> ${br(t[i])}</li>\n`;
+    }
+    if (r[i]) {
+      htm += `<li style='color:#5b6472;padding-bottom:0.4rem;'><span style='font-size:0.7rem;letter-spacing:0.4px;'>${assist}</span> ${br(r[i])}</li>\n`;
+    }
+  }
+  htm += "</ul>\n";
+  return htm;
+}
+
 // hard id uniqueness (owner rule after live test: the agent minted 4
 // nodes with the same name — after a design import nextNode resets and
 // blind counters can collide): bumps a numeric suffix until the id is
 // free; exported for tests
-export function uniqueIdWithin(
-  existing: string[],
+export function uniqueIdWithin(  existing: string[],
   desired: string
 ): { id: string; changed: boolean } {
   const taken = new Set(existing.map(String));
@@ -210,15 +265,34 @@ export const useDesignOps = defineStore("designOps", {
             `cannot configure node "${id}" (unknown node id — check getState)`
           );
         }
-        if (node.options.length === 0) {
-          throw new Error(
-            `cannot configure node "${id}" — no options yet: connect its data input first, then getState`
-          );
-        }
-        const valid = node.options.map((o) => o.id).join(", ");
+      if (node.options.length === 0) {
         throw new Error(
-          `cannot configure node "${id}" — invalid option id(s): ${Object.keys(currents).join(", ")}; valid ids: ${valid}`
+          `cannot configure node "${id}" — no options yet: connect its data input first, then getState`
         );
+      }
+      const keys = Object.keys(currents);
+      // dynamic selects rebuilt from input data (e.g. geocreate lat/lon) start
+      // with an EMPTY value list: currents can be "correct" column names that
+      // simply cannot pass yet — name that state instead of a generic error
+      const unfed = keys.filter((k) => {
+        const o = (node.options as Array<{ id: string; value?: unknown }>).find(
+          (op) => op.id === k
+        );
+        return (
+          o !== undefined &&
+          Array.isArray(o.value) &&
+          (o.value as unknown[]).length === 0
+        );
+      });
+      if (unfed.length > 0 && unfed.length === keys.length) {
+        throw new Error(
+          `cannot configure node "${id}" — select option(s) ${unfed.join(", ")} have no choices yet: connect their data input first, then getState`
+        );
+      }
+      const valid = node.options.map((o) => o.id).join(", ");
+      throw new Error(
+        `cannot configure node "${id}" — invalid option id(s): ${keys.join(", ")}; valid ids: ${valid}`
+      );
       }
     },
     async connectNode(

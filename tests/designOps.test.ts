@@ -5,7 +5,7 @@
 // misleading "invalid option" message.
 import { describe, it, expect, beforeEach } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
-import { useDesignOps, boundCatalogInfo, uniqueIdWithin, type DesignOpsSink } from "@/services/designOps";
+import { useDesignOps, boundCatalogInfo, uniqueIdWithin, catalogLine, agentProtocolHtml, type DesignOpsSink } from "@/services/designOps";
 
 const baseSink = (over: Partial<DesignOpsSink> = {}): DesignOpsSink => ({
   addNode: async () => "N1",
@@ -51,6 +51,37 @@ describe("designOps configure error contract", () => {
     );
   });
 
+  it("unfed dynamic selects are named as the rejection cause", async () => {
+    // e.g. geocreate lat/lon before the coordinate input carries data:
+    // the option exists, but its value list is still empty
+    const ops = useDesignOps();
+    const geoState = () => ({
+      nodes: [
+        {
+          id: "G1",
+          classname: "geocreate",
+          type: "proc",
+          display: false,
+          options: [
+            { id: "lat", value: [] as string[] },
+            { id: "lon", value: [] as string[] },
+            { id: "crs", value: ["EPSG:4326", "EPSG:25832"] },
+          ],
+          sigs: [],
+          specs: [],
+        },
+      ],
+      edges: [],
+      journal: [],
+    });
+    ops.register(
+      baseSink({ configureNode: async () => false, getState: geoState })
+    );
+    await expect(ops.configureNode("G1", { lat: "X", lon: "Y" })).rejects.toThrow(
+      /select option\(s\) lat, lon have no choices yet: connect their data input first, then getState/
+    );
+  });
+
   it("unknown node id is reported as such", async () => {
     const ops = useDesignOps();
     ops.register(baseSink({ configureNode: async () => false }));
@@ -71,6 +102,31 @@ describe("designOps configure error contract", () => {
     await expect(ops.configureNode("N5", { run: 1 })).rejects.toThrow(
       "Invalid config at run"
     );
+  });
+});
+
+describe("catalogLine (anchor port formats)", () => {
+  it("renders port ids AND kinds instead of [object Object]", () => {
+    // regression 2026-12-16: the anchor joined the raw input objects
+    const line = catalogLine({
+      id: "geocreate",
+      group: "processing",
+      label: "Create point features",
+      info: "Point feature builder.",
+      inputs: [
+        { id: "A", kind: "dataframe" },
+        { id: "B", kind: "dataframe" },
+      ],
+      out: "featureset",
+    });
+    expect(line).toContain("(inputs: A:dataframe, B:dataframe)");
+    expect(line).toContain("-> out:featureset");
+    expect(line).not.toContain("[object Object]");
+  });
+
+  it("omits the kind when unknown and handles zero-input nodes", () => {
+    expect(catalogLine({ id: "randomgen", group: "gen", label: "Random", info: "i", inputs: [], out: "dataframe" }))
+      .toBe("randomgen [gen] Random: i -> out:dataframe");
   });
 });
 
@@ -95,5 +151,30 @@ describe("uniqueIdWithin (hard name uniqueness)", () => {
   });
   it("handles non-numeric desired names", () => {
     expect(uniqueIdWithin(["loadcsv"], "loadcsv")).toEqual({ id: "loadcsv1", changed: true });
+  });
+});
+
+describe("agentProtocolHtml (printable full protocol)", () => {
+  const labels = { heading: "Assistenz-Protokoll", you: "Du", assistant: "Assistenz" };
+
+  it("renders every task AND reply pair, multi-line flattened", () => {
+    const html = agentProtocolHtml(
+      ["create a map from n1", "Soll ich bauen? Ja, baue den Plan."],
+      ["Ich baue den Plan jetzt.", "Fertig — die Karte ist gebaut!\nWas jetzt in der Pipeline passiert:\n1. N1 (loadexcel)."],
+      labels,
+      { h2: "text-align:center" }
+    );
+    expect(html).toContain("Assistenz-Protokoll");
+    expect(html).toContain("create a map from n1");
+    // the reply that the tasks-only print dropped entirely
+    expect(html).toContain("Fertig — die Karte ist gebaut!");
+    expect(html).toContain("1. N1 (loadexcel).");
+    expect(html).not.toContain("\n1. N1"); // newline flattened to <br>
+    expect(html).toContain("Du");
+    expect(html).toContain("Assistenz");
+  });
+
+  it("no protocol content -> empty string (no empty section)", () => {
+    expect(agentProtocolHtml([], [], labels, {})).toBe("");
   });
 });

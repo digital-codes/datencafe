@@ -83,7 +83,7 @@ export class GpCopy extends DcNode {
   msgOn(x: string, y: string) {
     this.listenSignal(x, y);
   }
-  msgOff(x: string) {
-    this.unlistenSignal(x);
+  msgOff(x: string, y?: string) {
+    this.unlistenSignal(x, y);
   }
 }

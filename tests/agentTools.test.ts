@@ -159,6 +159,62 @@ describe("agent tools", () => {
     expect(validatePort(ports, { A: true, B: true }).ok).toBe(false);
   });
 
+  it("first geocreate connect carries the two-port tip, second does not", async () => {
+    agentPrompts("en");
+    const geoSink = {
+      called: [] as string[],
+      async addNode() { return "G1"; },
+      async configureNode() { return true; },
+      async connectNode() { return "e1"; },
+      async removeNode() { return true; },
+      async removeEdge() { return true; },
+      getState: () => ({
+        nodes: [
+          {
+            id: "G1",
+            classname: "geocreate",
+            type: "proc",
+            display: false,
+            options: [],
+            sigs: [],
+            specs: [],
+          },
+        ],
+        edges: [
+          { id: "e1", from: "N8", to: "G1", toPort: "A", label: "" },
+        ],
+        journal: [],
+      }),
+      getPreview: () => [],
+      getCatalog: () => ({ classnames: [] }),
+      getPorts: () => ["A", "B"],
+    };
+    useDesignOps().register(geoSink as any);
+    // one incoming edge: the coordinates input is still open -> tip
+    const first = await executeTool("connectNode", { from: "N8", to: "G1" }, ctxWrite);
+    expect(first.ok).toBe(true);
+    const tip = (first.result as any).tip;
+    expect(String(tip)).toContain("port B");
+    expect(String(tip)).toContain("SAME source");
+    // both inputs fed: no tip
+    const nodes = (geoSink.getState() as any).nodes;
+    (geoSink as any).getState = () => ({
+      nodes,
+      edges: [
+        { id: "e1", from: "N8", to: "G1", toPort: "A", label: "" },
+        { id: "e2", from: "N8", to: "G1", toPort: "B", label: "" },
+      ],
+      journal: [],
+    });
+    const second = await executeTool("connectNode", { from: "N9", to: "G1" }, ctxWrite);
+    expect(second.ok).toBe(true);
+    expect((second.result as any).tip).toBeUndefined();
+    // non-geocreate target: never a tip
+    const other = await executeTool("connectNode", { from: "N8", to: "j1" }, ctxWrite);
+    expect(other.ok).toBe(true);
+    expect((other.result as any).tip).toBeUndefined();
+  });
+
   it("checks required arguments from the manifest", async () => {
     const r = await executeTool("addNode", {}, ctxWrite);
     expect(r.ok).toBe(false);

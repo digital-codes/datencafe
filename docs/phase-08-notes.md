@@ -201,7 +201,12 @@ ranged over tags; lockfile pins the same commits):
 | dflib | 0.2.0 | v0.2.0 | ddb49400423cfc938925ee7e1e0d2ce |
 | datapipes | 0.2.1 | v0.2.1 | 2ba6336ad4ccc176507f087a46d |
 | dfconverters | 0.2.3 | v0.2.3 | 97dd08ed33352bd37cbfbaa67b4d5 |
-| xlsxreader | 0.1.0 | v0.1.0 | 8fae2a4fbdb4a26a45bfaf5201ca |
+| xlsxreader | 0.1.1 | v0.1.1 (originally v0.1.0, 8fae2a4fbdb4a26a45bfaf5201ca) | 3ef367337f0506c6c9a65411f56daf1d1f9a9ac3 |
+
+The xlsxreader bump to v0.1.1 (fix-xlsxreader-sheet-mapping, 2026-12-16) fixes
+worksheet-part resolution via workbook relationships (`r:id` -> `Target`);
+previously the part name was derived from `sheetId`, which broke or silently
+misread files where sheet ids and part ordinals disagree.
 
 - npm 12 policy notes: project `.npmrc` carries `allow-git=root`; the
   git dependencies' `prepare` builds are approved in `package.json`

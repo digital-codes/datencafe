@@ -81,13 +81,20 @@ export class GeoCreate extends DcNode {
   }
   // ---------------------------------------------------------
   async updated(msg: string, y?: any) {
-    const storedOptions = this.config
-      .options as Array<{ id: string; current?: unknown }>;
     // both ports need to be attached: A = properties frame, B = coordinates
     if (this.signals.length < 2) {
+      // signal the missing input loudly (same source on both ports is fine)
+      const haveB = this.signals.some((s) => s.port == "B");
+      const meta = await DcNode.providers.getMeta(this.id);
+      meta.warning = haveB
+        ? "geoCreate: properties input (port A) missing — no output"
+        : "geoCreate: coordinates input (port B) missing — connect a coordinate frame (connecting the same source to both ports is fine); no output";
+      await DcNode.providers.setMeta(this.id, meta);
       DcNode.print("Update. Too few sources for " + this.id);
       return;
     }
+    const storedOptions = this.config
+      .options as Array<{ id: string; current?: unknown }>;
     const sigA = this.signals.find((s) => s.port == "A")!;
     const sigB = this.signals.find((s) => s.port == "B")!;
     const srcA = sigA.signal.split("-")[1];
@@ -115,11 +122,12 @@ export class GeoCreate extends DcNode {
       const setOpt = (id: string, current?: string) => {
         const o = config.options.find((x: any) => x.id == id);
         o.value = colsCoords;
+        // restore a VALID stored choice only; an unknown/empty current stays
+        // empty (explicit configure required). Never guess colsCoords[0]:
+        // for a same-source frame that would map the first (often id-like)
+        // column as coordinates and publish a silent garbage map
         o.current =
-          current ??
-          (o.current && colsCoords.includes(o.current)
-            ? o.current
-            : colsCoords[0] ?? "");
+          current ?? (o.current && colsCoords.includes(o.current) ? o.current : "");
       };
       setOpt("lat", undefined);
       setOpt("lon", undefined);
@@ -150,6 +158,12 @@ export class GeoCreate extends DcNode {
     const latCol = String(latOpt.current);
     const lonCol = String(lonOpt.current);
     if (!colsCoords.includes(latCol) || !colsCoords.includes(lonCol)) {
+      // unconfigured (e.g. imported design with empty selections): publish
+      // nothing rather than a guessed garbage map
+      const meta = await DcNode.providers.getMeta(this.id);
+      meta.warning =
+        "geoCreate: coordinate columns not configured — configure lat and lon from the coordinate frame's columns";
+      await DcNode.providers.setMeta(this.id, meta);
       DcNode.print("Coordinate columns not configured for " + this.id);
       return;
     }
@@ -160,27 +174,38 @@ export class GeoCreate extends DcNode {
     const count = Math.min(rowsProps, rowsCoords);
     const meta = await DcNode.providers.getMeta(this.id);
     meta.date = new Date().toISOString();
+    const warnings: string[] = [];
     if (rowsProps !== rowsCoords) {
       // positional association: truncate to the shorter frame, notice loudly
-      meta.warning =
+      warnings.push(
         "geoCreate: row counts differ (" +
-        rowsProps +
-        " properties vs " +
-        rowsCoords +
-        " coordinates) — truncated to " +
-        count;
+          rowsProps +
+          " properties vs " +
+          rowsCoords +
+          " coordinates) — truncated to " +
+          count
+      );
     }
 
     const features: any[] = [];
+    const skipped: number[] = [];
+    // coordinate cell eligibility: null/empty cells (raw xlsx) are NOT
+    // coordinates — Number(null) === 0 would pin "empty" markers on (0,0),
+    // Null Island (live session 2026-12-16: 9351 of 9447 POI rows empty)
+    const isCoordinate = (v: unknown): boolean =>
+      v !== null &&
+      v !== undefined &&
+      String(v).trim() !== "" &&
+      Number.isFinite(Number(v));
     for (let i = 0; i < count; i++) {
-      const lat = Number(dfCoords.column(latCol).values[i]);
-      const lon = Number(dfCoords.column(lonCol).values[i]);
-      if (!isFinite(lat) || !isFinite(lon)) {
-        // honest failure: no half-geometries from NaN coordinates
-        meta.warning =
-          "geoCreate: non-numeric coordinates at row " + i + " — no output";
-        return;
+      const latRaw = dfCoords.column(latCol).values[i];
+      const lonRaw = dfCoords.column(lonCol).values[i];
+      if (!isCoordinate(latRaw) || !isCoordinate(lonRaw)) {
+        skipped.push(i);
+        continue;
       }
+      const lat = Number(latRaw);
+      const lon = Number(lonRaw);
       const [lng, latT] = toWGS84(lon, lat, crs);
       const properties: Record<string, unknown> = {};
       for (const c of colsProps) {
@@ -192,6 +217,25 @@ export class GeoCreate extends DcNode {
         properties,
       });
     }
+    // non-numeric rows are skipped, not fatal (e.g. units rows like
+    // "Breitengrad"): the valid rows publish, the warning names the skip
+    if (skipped.length > 0) {
+      const shown =
+        skipped
+          .slice(0, 5)
+          .map((i) => String(i))
+          .join(", ") + (skipped.length > 5 ? ", …" : "");
+      warnings.push(
+        "geoCreate: skipped " +
+          skipped.length +
+          " row(s) with non-numeric coordinates (rows: " +
+          shown +
+          ")" +
+          (features.length === 0 ? " — no numeric coordinates, empty output" : "")
+      );
+    }
+    if (warnings.length > 0) meta.warning = warnings.join("; ");
+    else delete meta.warning; // clear stale unfed-input/skip warnings on a clean pass
 
     this.configured = true; // a successful publish is a completed pass
     const fc = { type: "FeatureCollection", features };
@@ -207,7 +251,7 @@ export class GeoCreate extends DcNode {
   msgOn(x: string, y: string) {
     this.listenSignal(x, y);
   }
-  msgOff(x: string) {
-    this.unlistenSignal(x);
+  msgOff(x: string, y?: string) {
+    this.unlistenSignal(x, y);
   }
 }

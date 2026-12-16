@@ -49,8 +49,8 @@ describe("catalog pre-warm (wire)", () => {
       getPreview: () => [],
       getCatalog: () => ({
         classnames: [
-          { id: "loadcsv", group: "source", display: false, label: "CSV laden", info: "Laedt eine CSV.", inputs: [] },
-          { id: "selrows", group: "processing", display: false, label: "Zeilen filtern", info: "Filtert Zeilen.", inputs: ["A", "B"] },
+          { id: "loadcsv", group: "source", display: false, label: "CSV laden", info: "Laedt eine CSV.", inputs: [], out: "dataframe" },
+          { id: "selrows", group: "processing", display: false, label: "Zeilen filtern", info: "Filtert Zeilen.", inputs: [{ id: "A", kind: "dataframe" }, { id: "B", kind: "dataframe" }], out: "dataframe" },
         ],
       }),
       getPorts: () => [],
@@ -63,7 +63,10 @@ describe("catalog pre-warm (wire)", () => {
     const sys = String(wire[0].content);
     expect(sys).toContain("NODE CATALOG");
     expect(sys).toContain("loadcsv [source] CSV laden");
-    expect(sys).toContain("(inputs: A/B)");
+    // port ids AND kinds render (2026-12-16 fix: the anchor used to show
+    // "[object Object]/[object Object]" for object-shaped inputs)
+    expect(sys).toContain("(inputs: A:dataframe, B:dataframe)");
+    expect(sys).toContain("-> out:dataframe");
   });
 });
 
