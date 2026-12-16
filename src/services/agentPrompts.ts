@@ -39,6 +39,7 @@ export interface AgentPrompts {
     repairNote: string;
     modelNoise: string;
     stateAnchor: string;
+    filterAnchor: string;
     catalogAnchor: string;
     greeting: string;
     toolErrorStop: string;

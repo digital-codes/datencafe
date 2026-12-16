@@ -32,6 +32,27 @@ describe("agent prompts contract", () => {
     }
   });
 
+  it("search stage teaches facets, grouping, combinations and honest approximation", () => {
+    for (const locale of ["en", "de"] as const) {
+      const stage = agentPrompts(locale).stages.search;
+      // the log-derived rules land in BOTH locales (facet overview,
+      // grouped cards, related tool, approximation disclosure)
+      expect(stage).toContain("facets");
+      expect(stage).toContain("datasetId");
+      expect(stage).toContain("find_related_datasets");
+      expect(stage).toContain("equivalents");
+      expect(stage).toContain("6/9");
+      expect(stage).toContain("STOP"); // de: "STOPP", en: "STOP and wait"
+    }
+  });
+
+  it("texts carry the filterAnchor line in sync", () => {
+    const en = agentPrompts("en");
+    const de = agentPrompts("de");
+    expect(en.texts.filterAnchor).toContain("ACTIVE FILTERS");
+    expect(de.texts.filterAnchor).toContain("AKTIVE FILTER");
+  });
+
   it("german translations differ from english and carry stage scripts", () => {
     const en = agentPrompts("en");
     const de = agentPrompts("de");

@@ -40,6 +40,11 @@ export class SelRows extends DcNode {
     // With no source attached the staged choices are KEPT (defer, never
     // clear — phase-07 import contract) until the input attaches.
     DcNode.print("Signals attached:" + JSON.stringify(this.signals))
+    if (!Array.isArray(this.config.options)) {
+      // same fresh-node normalization as in updated(): configure() must
+      // never crash on an options-less storage shape
+      this.config = { ...this.config, options: [] }
+    }
     if (this.signals.length < 1) {
       return
     }
@@ -60,6 +65,15 @@ export class SelRows extends DcNode {
     // selected column of A — the column acts as its data class. Rebuild
     // that list whenever the selected column changes.
     DcNode.print("Update for " + msg + ", " + this.id + "," + JSON.stringify(this.signals))
+    // fresh proc nodes carry NO options array (config = the type info, the
+    // storage shape exports {}); the rebuild below reads config.options —
+    // normalize once here, otherwise the reveal dies on a silent async
+    // TypeError ("reading 'some'") and the node stays unconfigurable
+    // FOREVER (owner report 2026-12-16, flow-x: selrows after agent build)
+    if (!Array.isArray(this.config.options)) {
+      this.config = { ...this.config, options: [] }
+      DcNode.print("Normalized empty config for " + this.id)
+    }
     // check ports
     if (this.signals.length < 1) {
       DcNode.print("Update. Too few sources for " + this.id)

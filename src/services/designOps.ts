@@ -111,7 +111,7 @@ export function mapCurrents(
 // catalog must fit ONE tool result (the chat loop caps result strings;
 // a truncated catalog used to trigger identical getCatalog re-calls
 // until the step budget stopped the run — live test 2026-12-12)
-export function boundCatalogInfo(info: string, max = 100): string {
+export function boundCatalogInfo(info: string, max = 240): string {
   const s = info.replace(/\s+/g, " ").trim();
   return s.length > max ? s.slice(0, max - 1) + "…" : s;
 }
@@ -230,7 +230,7 @@ export const useDesignOps = defineStore("designOps", {
       const id = await this.require().connectNode(from, to, toPort, actor);
       if (id === null) {
         throw new Error(
-          `connection rejected (unknown node, occupied port, or missing port ${toPort ?? ""})`
+          "connection rejected (unknown node, occupied port, or a missing/mismatched target port, or a display/output source — those have no outgoing port)"
         );
       }
       return id;

@@ -47,6 +47,7 @@ export interface UserInfo {
   flowIds?: string[] // flow ids,
   appId?:string
   agentTasks?: string[] // the user's agent queries of THIS session/story
+  agentReplies?: string[] // the assistant's TEXTUAL model output (no cards/chips/plan envelobes)
 }
 
 const clr = {
@@ -71,6 +72,7 @@ const clr = {
   flowrdy: false,
   flowIds: [] as string[],
   agentTasks: [] as string[],
+  agentReplies: [] as string[],
 };
 
 export const UserStore = defineStore({
@@ -93,12 +95,14 @@ export const UserStore = defineStore({
       this.appId = self.crypto.randomUUID();
       this.storyLoading = clr1.storyLoading;
       this.agentTasks = []; // session-shaped: no agent tasks without a live session
+      this.agentReplies = [];
       this.clearStory()
       //self.crypto.randomUUID().then(value => this.appId = value);
 
     },
     // story (agent assistance): the user queries of the session go into the
-    // story as agentTasks (list); reset on app load / project erase / login
+    // story as agentTasks (list), the assistant's textual answers into
+    // agentReplies (same caps; reset on app load / project erase / login)
     addAgentTask(q = "") {
       const s = String(q ?? "").trim();
       if (s === "") return;
@@ -108,8 +112,20 @@ export const UserStore = defineStore({
         this.agentTasks.splice(0, this.agentTasks.length - 50);
       }
     },
+    addAgentReply(text = "") {
+      // model OUTPUT for the story editor: plain text only — the chat loop
+      // passes already-extracted reply text (no cards/plan/trace payloads)
+      const s = String(text ?? "").trim();
+      if (s === "") return;
+      if (!Array.isArray(this.agentReplies)) this.agentReplies = [];
+      this.agentReplies.push(s.slice(0, 800)); // reply bound: stories stay small
+      if (this.agentReplies.length > 50) {
+        this.agentReplies.splice(0, this.agentReplies.length - 50);
+      }
+    },
     resetAgentTasks() {
       this.agentTasks = [];
+      this.agentReplies = [];
     },
     clearStory() {
       console.log("clear story");
@@ -331,10 +347,14 @@ export const UserStore = defineStore({
         category: state.category,
         text: state.text,
         agentTasks: state.agentTasks ?? [],
+        agentReplies: state.agentReplies ?? [],
       };
     },
     getAgentTasks: (state) => () => {
       return state.agentTasks ?? [];
+    },
+    getAgentReplies: (state) => () => {
+      return state.agentReplies ?? [];
     },
     exists: (state) => () => {
       return state.token !== "";

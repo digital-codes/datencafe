@@ -82,6 +82,7 @@ import StoryPop from "@/components/popovers/StoryPopover.vue";
 import NodeSel from "@/components/popovers/NodeSel.vue";
 import nodeTypes from "@/assets/nodes/nodeTypes.json";
 import { createPipelineDag } from "@/services/pipelineDag";
+import { computeLayeredLayout, snapPoint, isDisplayType } from "@/services/flowLayout";
 type NodeTypeDef = { thumb: string; [key: string]: unknown };
 const nodeTypeDefs = nodeTypes as unknown as Record<string, NodeTypeDef>;
 import { nodeFactory } from "@/services/NodeFactory";
@@ -339,6 +340,7 @@ async function onNodeHold(id: string) {
   // their outputs still deserve the bounded table preview; empty ones show
   // the "no data" state)
   const options = ["config", "remove", "peek"];
+  const isDisplay = isDisplayType(instance.type as string);
   switch (instance.type) {
     case NodeSpec.CHART:
     case NodeSpec.TABLE:
@@ -348,10 +350,10 @@ async function onNodeHold(id: string) {
       break;
     case NodeSpec.INPUT:
       options.push("upload");
-      options.push("connect");
+      if (!isDisplay) options.push("connect");
       break;
     default:
-      options.push("connect");
+      if (!isDisplay) options.push("connect");
   }
   const nodeAction = await openCtxPopover(options.sort(), nodeHead(instance));
   if (nodeAction.role != "button") return;
@@ -428,6 +430,16 @@ async function wireEdge(
   if (targetIdx == -1) throw new Error("Invalid instance");
   const targetInstance = nodeList.value[targetIdx];
 
+  // display/output nodes have no outgoing port: refuse at the single wire
+  // choke point so EVERY creator (menu, drag, agent tool, journal undo)
+  // hits the same contract (owner report 2026-12-16: an agent wired FROM a
+  // barplot and it went through)
+  const srcIdx = nodeList.value.findIndex((item) => item.id == p.from);
+  if (srcIdx !== -1 && isDisplayType(nodeList.value[srcIdx].type as string)) {
+    console.log("Edge refused: display/output nodes carry no outgoing port (" + p.from + " -> " + p.to + ")");
+    return null;
+  }
+
   // DAG invariant (change pipeline-dag-tracking): a wire that closes a cycle
   // would make the network non-computable — refuse for every creator
   // (manual drag, agent tool, journal undo) at this single choke point
@@ -478,8 +490,12 @@ async function wireEdge(
   // dotted until valid data flows — see pipeline-dag)
   dag.edgesChanged();
   await applyEdgeStyles();
-  // kick data through if the source already has data (root)
-  if (providers.exists(p.from) && providers.isLoadedRoot(p.from)) {
+  // kick data through if the source already carries data — a loaded root
+  // (loadcsv configured before the wire) OR a published processing node:
+  // wiring N3 -> N4-B from an already-computed selvalues must NOT require
+  // an input reload to flow (owner report 2026-12-16, flow-x: "man muss
+  // den input neu laden, sonst werden die kanten nicht getriggert")
+  if (providers.exists(p.from) && providers.isLoaded(p.from)) {
     await eventBus.emit(signal);
   }
   if (actor !== null) {
@@ -549,6 +565,48 @@ function onEdgeCancel(from: string) {
 
 function onPointerUp(payload: { node: string; edge: string }) {
   console.log("Pointer up on", payload);
+  // drag snap (owner request: nodes land on a grid, never arbitrary): the
+  // canvas mutates positions internally on drag without a move callback —
+  // the "up" event after a node drag is the hook; a plain click is snapped
+  // in place (same position), so no drag-vs-click distinction is needed
+  if (payload.node) snapNodeToGrid(payload.node);
+}
+
+function snapNodeToGrid(id: string) {
+  const node = pipeline.value?.getNodes().find((n) => n.id === id);
+  if (!node) return;
+  const s = snapPoint({ x: node.x, y: node.y });
+  if (s.x === node.x && s.y === node.y) return;
+  node.x = s.x;
+  node.y = s.y;
+  pipeline.value?.modifyNodeStyle(id, {}); // Object.assign + re-render
+}
+
+// owner request (2026-12-16): ONE "arrange" button — layered placement
+// (inputs left, displays right, processing between) on the snap grid; user
+// arrangement stays free but snapped on drag release
+function arrangeFlow() {
+  const nodes = pipeline.value?.getNodes() ?? [];
+  if (nodes.length === 0) return;
+  const insts = new Map(nodeList.value.map((n: any) => [n.id, n]));
+  const layoutNodes = nodes.map((n) => ({
+    id: String(n.id),
+    classname: String(insts.get(String(n.id))?.classname ?? n.id),
+    type: String(insts.get(String(n.id))?.type ?? "proc"),
+  }));
+  const layoutEdges = (pipeline.value?.getEdges() ?? []).map((e) => ({
+    from: String(e.from),
+    to: String(e.to),
+  }));
+  const layout = computeLayeredLayout(layoutNodes, layoutEdges);
+  for (const [id, pos] of Object.entries(layout)) {
+    const node = nodes.find((n) => String(n.id) === id); // layout emits snapped values
+    if (!node) continue;
+    node.x = pos.x;
+    node.y = pos.y;
+    pipeline.value?.modifyNodeStyle(id, {});
+  }
+  pipeline.value?.fitToContent();
 }
 
 async function flowInit() {
@@ -1189,7 +1247,11 @@ function zoomOut() {
   return pipeline.value?.getView().scale;
 }
 function zoomFit() {
-  pipeline.value?.fitToContent();
+  // owner merge (2026-12-16): "zoom full" ARRANGES first — layered
+  // placement (inputs left, displays right, processing between) on the
+  // snap grid, then fits the view; the former separate arrange button is
+  // gone. arrangeFlow itself ends with fitToContent.
+  arrangeFlow();
   return pipeline.value?.getView().scale;
 }
 function extent() {
@@ -2570,6 +2632,8 @@ const openSettings = () => {
             class="toolbtn"
           />
         </va-button>
+      </div>
+      <div class="tb-actions end">
       </div>
       <div class="tb-actions end">
         <va-button id="newRef" preset="secondary" aria-label="new node" @click="newNode">

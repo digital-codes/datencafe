@@ -148,5 +148,29 @@
       "title": "Karte",
       "empty": "Keine GeoJSON-Daten vorhanden"
     }
+  },
+  "searchFilters": {
+    "portal": "Portal",
+    "location": "Ort",
+    "group": "Gruppe",
+    "reset": "Filter zurück",
+    "all": "Alle",
+    "copied": "Kopie(n) in anderen Portalen",
+    "variants": "Ressourcen",
+    "groups": {
+      "agri": "Landwirtschaft",
+      "econ": "Wirtschaft",
+      "educ": "Bildung",
+      "ener": "Energie",
+      "envi": "Umwelt",
+      "gove": "Verwaltung",
+      "heal": "Gesundheit",
+      "intr": "International",
+      "just": "Justiz",
+      "regi": "Region & Planung",
+      "soci": "Soziales",
+      "tech": "Technik",
+      "tran": "Verkehr"
+    }
   }
 }

@@ -7,9 +7,11 @@
 
 import { computed, ref, nextTick, watch, onMounted, onUnmounted } from "vue";
 import { useI18n } from "vue-i18n";
-import { useAgent, type ChatMessage } from "@/services/agent";
+import { useAgent, type ChatMessage, groupDatasetCards } from "@/services/agent";
 import { useJournal } from "@/services/journal";
 import { agentPrompts } from "@/services/agentPrompts";
+import { searchFilters, type ChipOption } from "@/services/searchFilters";
+import { fetchFacets } from "@/services/agentTools";
 import { UserStore } from "@/services/UserStore";
 import { useRouter } from "vue-router";
 
@@ -85,13 +87,14 @@ const traceRows = computed(() => {
 const traceRowFor = (id: string | number): TraceRow | undefined =>
   traceRows.value.get(String(id));
 
-// proactive reachability probe (stateless relay, no auto chatter)
-const onOpen = () => {
-  agent.probe();
-  scrollBottom();
-};
+// proactive reachability probe (stateless relay, no auto chatter) + the
+// chip-value bootstrap ride the open event
 watch(open, (isOpen) => {
-  if (isOpen) onOpen();
+  if (isOpen) {
+    agent.probe();
+    loadFacets(); // chip values bootstrap: one facets request per session
+    scrollBottom();
+  }
 });
 
 const scrollBottom = () => {
@@ -124,7 +127,63 @@ const send = () => {
   agent.send(text, locale.value);
 };
 
-// card interactions inject the canned answer as a normal user message
+// ------------------------------------------------ facet filter chips ----
+// dataset-search change: portal (single-select) + location + group chips
+// above the assistant input. Values + counts come from ONE facets request
+// per session (agentSearch facets mode; no ANN query, no embedding call).
+// Toggling a chip scopes the next search deterministically (agentTools
+// injects active filters; explicit tool arguments override chips).
+const filters = searchFilters();
+interface FacetBag {
+  portals: ChipOption[];
+  locations: ChipOption[];
+  groups: ChipOption[];
+}
+const facets = ref<FacetBag>({ portals: [], locations: [], groups: [] });
+const facetsState = ref<"idle" | "loading" | "ready" | "unavailable">("idle");
+let facetsRequested = false;
+
+const loadFacets = async () => {
+  if (!userStore.exists() || facetsRequested) return;
+  facetsRequested = true;
+  facetsState.value = "loading";
+  try {
+    const f = await fetchFacets();
+    const opt = (arr: any): ChipOption[] =>
+      (Array.isArray(arr) ? arr : [])
+        .filter((e) => e && typeof e.value === "string" && e.value !== "")
+        .slice(0, 12)
+        .map((e) => ({ value: String(e.value), count: Number(e.count) || 0 }));
+    facets.value = {
+      portals: opt(f.portals),
+      locations: opt(f.locations),
+      groups: opt(f.groups),
+    };
+    facetsState.value = "ready";
+  } catch {
+    // never fail the pane because of the chip row (spec: disabled/hint state)
+    facetsState.value = "unavailable";
+  }
+};
+
+const groupName = (slug: string): string =>
+  i18n.te(`searchFilters.groups.${slug}`)
+    ? i18n.t(`searchFilters.groups.${slug}`)
+    : slug;
+
+// grouped dataset cards: sibling resources of ONE dataset render as ONE
+// card (variants listed inside) — the model's datasetId field keys the merge
+const groupedCards = (m: ChatMessage) => groupDatasetCards(m.cards ?? []);
+const cardMeta = (c: ReturnType<typeof groupDatasetCards>[number]): string =>
+  [
+    c.license,
+    c.format,
+    c.portal,
+    c.location,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
 const chooseCard = (index: number) => {
   agent.send(locale.value === "de" ? `Ich nehme Nr. ${index}` : `I take #${index}`, locale.value);
 };
@@ -208,10 +267,11 @@ const undoStep = () => {
         </div>
         <div v-if="m.role !== 'tool'" class="msg" :class="m.role">
           <div class="body">{{ m.content }}</div>
-          <!-- dataset choice cards -->
+          <!-- dataset choice cards; sibling resources of ONE dataset are
+               merged into a single card (variants inside, spec grouping) -->
           <div v-if="m.cards?.length" class="cards">
             <button
-              v-for="(c, ci) in m.cards"
+              v-for="(c, ci) in groupedCards(m)"
               :key="ci"
               class="card"
               :class="{ recommended: c.recommended }"
@@ -219,7 +279,14 @@ const undoStep = () => {
             >
               <b>{{ c.recommended ? "★ " : "" }}{{ c.title }}</b>
               <span v-if="c.notes">{{ c.notes }}</span>
-              <span class="meta">{{ [c.license, c.format, c.portal].filter(Boolean).join(" · ") }}</span>
+              <span v-if="c.related" class="meta">↔ {{ c.related }} · {{ c.relatedScore?.toFixed?.(2) ?? c.relatedScore }}</span>
+              <span class="meta">{{ cardMeta(c) }}</span>
+              <span v-if="(c.variantCount ?? 0) > 1" class="meta">
+                {{ c.variantCount }} {{ i18n.t("searchFilters.variants") }}: {{ (c.variants ?? []).join(", ") }}
+              </span>
+              <span v-if="c.dupCount" class="meta">
+                {{ c.dupCount }} {{ i18n.t("searchFilters.copied") }}
+              </span>
             </button>
           </div>
           <!-- plan card with approval -->
@@ -234,6 +301,53 @@ const undoStep = () => {
         </div>
       </template>
       <p v-if="agent.budgetTruncated" class="budget">{{ texts.budgetStop }}</p>
+    </div>
+
+    <!-- facet filter chips: portal single-select + location/group toggles;
+         inactive when logged out or the facets request failed (spec:
+         disabled/hint state, never an error loop) -->
+    <div
+      v-if="open && facetsState === 'ready'"
+      class="agentFilters"
+      role="group"
+      :aria-label="i18n.t('searchFilters.portal') + ' / ' + i18n.t('searchFilters.location')"
+    >
+      <div class="fgroup">
+        <span class="flabel">{{ i18n.t("searchFilters.portal") }}</span>
+        <button
+          class="fchip"
+          :class="{ on: !filters.state.portal }"
+          @click="filters.setPortal(null)"
+        >{{ i18n.t("searchFilters.all") }}</button>
+        <button
+          v-for="p in facets.portals"
+          :key="'p' + p.value"
+          class="fchip"
+          :class="{ on: filters.state.portal === p.value }"
+          @click="filters.setPortal(filters.state.portal === p.value ? null : p.value)"
+        >{{ p.value }} <small>{{ p.count }}</small></button>
+      </div>
+      <div v-if="facets.locations.length" class="fgroup">
+        <span class="flabel">{{ i18n.t("searchFilters.location") }}</span>
+        <button
+          v-for="l in facets.locations"
+          :key="'l' + l.value"
+          class="fchip"
+          :class="{ on: filters.state.locations.includes(l.value) }"
+          @click="filters.toggleLocation(l.value)"
+        >{{ l.value }} <small>{{ l.count }}</small></button>
+      </div>
+      <div v-if="facets.groups.length" class="fgroup">
+        <span class="flabel">{{ i18n.t("searchFilters.group") }}</span>
+        <button
+          v-for="g in facets.groups"
+          :key="'g' + g.value"
+          class="fchip"
+          :class="{ on: filters.state.groups.includes(g.value) }"
+          @click="filters.toggleGroup(g.value)"
+        >{{ groupName(g.value) }} <small>{{ g.count }}</small></button>
+      </div>
+      <button class="fchip reset" @click="filters.clear()">✕ {{ i18n.t("searchFilters.reset") }}</button>
     </div>
 
     <div v-if="open" class="agentInput">
@@ -457,6 +571,53 @@ const undoStep = () => {
   gap: 0.4rem;
   padding: 0.4rem 0.6rem;
   border-top: 1px solid var(--dc-border);
+}
+/* facet filter chips (dataset-search change): ONE scrollable row family,
+   same chip idiom as the trace chips — no layout push, no new dependency */
+.agentFilters {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.9rem;
+  padding: 0.4rem 0.6rem;
+  border-top: 1px solid var(--dc-border);
+  background: var(--dc-surface-light, #fafbfd);
+  max-height: 5.6rem;
+  overflow-y: auto;
+}
+.fgroup {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  align-items: center;
+}
+.flabel {
+  font-size: 0.62rem;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  color: var(--dc-text-soft, #5b6472);
+  margin-right: 0.1rem;
+}
+.fchip {
+  font-size: 0.72rem;
+  border: 1px solid var(--dc-border);
+  border-radius: 999px;
+  padding: 0.05rem 0.55rem;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.fchip small {
+  opacity: 0.7;
+  font-size: 0.62rem;
+}
+.fchip.on {
+  background: var(--dc-accent, #2f6f4f);
+  border-color: var(--dc-accent, #2f6f4f);
+  color: #fff;
+}
+.fchip.reset {
+  opacity: 0.75;
 }
 .agentInput textarea {
   flex: 1;

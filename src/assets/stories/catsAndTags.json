@@ -1,17 +1,20 @@
 {
   "en": {
-    "fields":{
-      "heading":"Description",
-      "catLabel":"Category",
-      "tagLabel":"Tags",
-      "cats":"Select Category",
-      "tags":"Select Tag(s)",
-      "author":"Name",
-      "email":"Email",
-      "date":"Date",
-      "link":"Link",
-      "title":"Story Title",
-      "text":"Story text here..."
+    "fields": {
+      "heading": "Description",
+      "catLabel": "Category",
+      "tagLabel": "Tags",
+      "cats": "Select Category",
+      "tags": "Select Tag(s)",
+      "author": "Name",
+      "email": "Email",
+      "date": "Date",
+      "link": "Link",
+      "title": "Story Title",
+      "text": "Story text here...",
+      "agentSeq": "Assistance log",
+      "you": "You",
+      "assistant": "Assistant"
     },
     "categories": {
       "labels": [
@@ -59,18 +62,21 @@
     ]
   },
   "de": {
-    "fields":{
-      "heading":"Beschreibung",
-      "catLabel":"Kategorien",
-      "tagLabel":"Tags",
-      "cats":"Kategorie wählen",
-      "tags":"Tag(s) wählen",
-      "author":"Name",
-      "email":"Email",
-      "date":"Datum",
-      "link":"Link",
-      "title":"Titel der Geschichte",
-      "text":"Hier kommt die Datengeschichte ..."
+    "fields": {
+      "heading": "Beschreibung",
+      "catLabel": "Kategorien",
+      "tagLabel": "Tags",
+      "cats": "Kategorie wählen",
+      "tags": "Tag(s) wählen",
+      "author": "Name",
+      "email": "Email",
+      "date": "Datum",
+      "link": "Link",
+      "title": "Titel der Geschichte",
+      "text": "Hier kommt die Datengeschichte ...",
+      "agentSeq": "Assistenz-Protokoll",
+      "you": "Du",
+      "assistant": "Assistenz"
     },
     "categories": {
       "labels": [

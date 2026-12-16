@@ -89,6 +89,16 @@ dbpass = CHANGE-ME
 ; slightly favour the lexical/trigram signal on typo-prone queries:
 vectorWeight = 0.7
 trigramWeight = 0.8
+; facet filters + facets metadata + related modes (add-faceted-dataset-search):
+; request fields portals/locations/groups/packages (string arrays, <=12
+; values) and facets/facetPackage (facet mode; package typeahead capped at
+; 10, value facets at 20 entries). relatedMinSimilarity gates the
+; find_related_datasets "similar" mode (cosine distance over the HNSW
+; index); title twins in "equivalents" use a committed 0.55 word-similarity
+; threshold. relatedModes: siblings | similar | equivalents via
+; agentRelated.php — no embedding endpoint needed there (seed embedding
+; from the stored corpus).
+relatedMinSimilarity = 0.55
 ; The index is filled offline: php tools/pgImport.php --from-bin <store>
 ; (existing vectors.bin store) or --csv <harvest.csv> (re-embeds). The old
 ; python flat service and the [SEARCH] backend/dsn/flatUrl keys are gone.

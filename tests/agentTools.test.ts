@@ -456,3 +456,139 @@ describe("peek_dataset format detection + warning capture", () => {
     expect((out.result as any).columns).toEqual(["Stadtteil", "Jahr"]);
   });
 });
+
+// ------------------------------------------------------ facet filters + related tool
+describe("search_datasets facet filters + find_related_datasets", () => {
+  beforeEach(async () => {
+    setActivePinia(createPinia());
+    const { searchFilters } = (await import("@/services/searchFilters")) as any;
+    searchFilters().clear();
+    const userStore = (await import("@/services/UserStore")).UserStore();
+    userStore.$patch({ token: "test-token" } as any);
+    // overridable at instance level — the endpoint stubs never verify a JWT
+    (userStore as any).jwtVerify = async () => true;
+    (window as any).location = { hostname: "test host" } as any;
+  });
+
+  it("manifest carries the filter fields, facets flag and the related tool", async () => {
+    const { manifests, initTools } = await import("@/services/agentTools");
+    initTools();
+    const ms = manifests();
+    const sd = ms.find((m) => m.name === "search_datasets");
+    for (const field of ["portals", "locations", "groups", "packages", "facets", "facetPackage"]) {
+      expect((sd?.inputSchema.properties as any)[field]).toBeDefined();
+    }
+    const rel = ms.find((m) => m.name === "find_related_datasets");
+    expect((rel?.inputSchema.properties as any)?.mode?.enum).toEqual(["siblings", "similar", "equivalents"]);
+    expect(rel?.inputSchema.required).toEqual(["id", "mode"]);
+  });
+
+  it("injects chip filters for unset dimensions and stamps filterEcho", async () => {
+    const { searchFilters } = await import("@/services/searchFilters");
+    searchFilters().setPortal("bw");
+    searchFilters().toggleLocation("karlsruhe");
+    const calls: any[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init: any) => {
+        calls.push(JSON.parse(init.body));
+        return { ok: true, status: 200, json: async () => ({ status: "ok", results: [{ title: "t", portal: "bw" }] }) };
+      })
+    );
+    const { executeTool } = await import("@/services/agentTools");
+    const res = await executeTool("search_datasets", { query: "spiel" }, { actor: "agent", writeAllowed: false });
+    expect(res.ok).toBe(true);
+    expect(calls[0].portals).toEqual(["bw"]); // chip scoping rides the portals array
+    expect(calls[0].locations).toEqual(["karlsruhe"]);
+    expect((res.result as any)[0].filterEcho).toEqual({ portals: ["bw"], locations: ["karlsruhe"] });
+    expect((res.result as any)[0].search).toBe("db");
+  });
+
+  it("explicit tool arguments override chips", async () => {
+    const { searchFilters } = await import("@/services/searchFilters");
+    searchFilters().setPortal("bw");
+    const calls: any[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init: any) => {
+        calls.push(JSON.parse(init.body));
+        return { ok: true, status: 200, json: async () => ({ status: "ok", results: [] }) };
+      })
+    );
+    const { executeTool } = await import("@/services/agentTools");
+    await executeTool(
+      "search_datasets",
+      { query: "x", portal: "ka-tp", locations: ["rastatt"] },
+      { actor: "agent", writeAllowed: false }
+    );
+    expect(calls[0].portal).toBe("ka-tp");
+    expect(calls[0].locations).toEqual(["rastatt"]);
+    expect(calls[0].portals).toBeUndefined();
+  });
+
+  it("facets:true stays on the indexed corpus and returns the facet object; errors never fall back", async () => {
+    const calls: any[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init: any) => {
+        calls.push(JSON.parse(init.body));
+        return { ok: true, status: 200, json: async () => ({ status: "ok", results: [], facets: { portals: [{ value: "bw", count: 9982 }] } }) };
+      })
+    );
+    const { executeTool } = await import("@/services/agentTools");
+    const res = await executeTool(
+      "search_datasets",
+      { query: "x", facets: true, where: "portal" },
+      { actor: "agent", writeAllowed: false }
+    );
+    expect(res.ok).toBe(true);
+    expect(calls[0].facets).toBe(true);
+    expect((res.result as any).facets.portals[0]).toEqual({ value: "bw", count: 9982 });
+    // degradation: facets must NOT fall back to the live keyword search
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: false, status: 502, json: async () => ({}) }))
+    );
+    const fail = await executeTool(
+      "search_datasets",
+      { query: "x", facets: true },
+      { actor: "agent", writeAllowed: false }
+    );
+    expect(fail.ok).toBe(false);
+    expect(String(fail.error)).toContain("agentSearch 502");
+  });
+
+  it("find_related_datasets happy path maps mode + rows; errors name the contract", async () => {
+    const calls: any[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init: any) => {
+        calls.push(JSON.parse(init.body));
+        return { ok: true, status: 200, json: async () => ({ status: "ok", mode: "siblings", results: [{ id: "x" }] }) };
+      })
+    );
+    const { executeTool } = await import("@/services/agentTools");
+    const res = await executeTool(
+      "find_related_datasets",
+      { id: "ka-tp:x:abc", mode: "siblings", rows: 9 },
+      { actor: "agent", writeAllowed: false }
+    );
+    expect(res.ok).toBe(true);
+    expect(calls[0].rows).toBe(6); // clamped to the endpoint maximum
+    expect((res.result as any).mode).toBe("siblings");
+    const bad = await executeTool(
+      "find_related_datasets",
+      { id: "ka-tp:x:abc", mode: "compare" },
+      { actor: "agent", writeAllowed: false }
+    );
+    expect(bad.ok).toBe(false);
+    expect(String(bad.error)).toContain("valid modes");
+    const missing = await executeTool(
+      "find_related_datasets",
+      { mode: "similar" },
+      { actor: "agent", writeAllowed: false }
+    );
+    expect(missing.ok).toBe(false);
+    expect(String(missing.error)).toContain("required argument");
+  });
+});

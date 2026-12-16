@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup 03 — Abgeleitete Kennzahl: Spielplatzfläche pro Kind</title>
+<style>
+  :root{
+    --bg:#f5f6f8; --pane:#fff; --border:#d8dbe2; --ink:#1f2430; --soft:#5b6472;
+    --accent:#2f6f4f; --accent2:#154ec1; --chip:#eef1f6; --chipOn:#2f6f4f; --chipOnInk:#fff; --user:#e8f0fe;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,Segoe UI,Roboto,sans-serif}
+  header{padding:14px 20px;background:#fff;border-bottom:1px solid var(--border)}
+  header h1{margin:0;font-size:16px}
+  header p{margin:4px 0 0;color:var(--soft);font-size:12.5px}
+  .wrap{max-width:1040px;margin:18px auto;padding:0 16px 60px}
+  .pane{background:var(--pane);border:1px solid var(--border);border-radius:12px;overflow:hidden}
+  .paneHead{display:flex;align-items:center;gap:8px;padding:8px 14px;border-bottom:1px solid var(--border);font-size:13px;font-weight:600;flex-wrap:wrap}
+  .badge{font-size:11.5px;border:1px solid var(--border);border-radius:999px;padding:2px 10px;color:var(--soft)}
+  .spacer{flex:1}
+  .convo{padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+  .msg{display:flex;flex-direction:column}
+  .msg.user .body{align-self:flex-end;background:var(--user);border-radius:10px 10px 2px 10px;padding:8px 12px;max-width:80%}
+  .msg.assistant .body{align-self:flex-start;border-radius:10px 10px 10px 2px;padding:8px 6px;max-width:94%}
+  .view{border:1px solid var(--border);border-radius:10px;margin-top:8px;overflow:hidden}
+  .viewHead{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--border);background:#fafbfd;flex-wrap:wrap}
+  .viewHead b{font-size:13px}
+  .jgroup{display:flex;gap:5px;margin-left:auto}
+  .jchip{font-size:12px;border:1px solid var(--border);border-radius:999px;padding:3px 12px;background:var(--chip);cursor:pointer;user-select:none}
+  .jchip.on{background:var(--chipOn);border-color:var(--chipOn);color:var(--chipOnInk)}
+  .grid2{display:grid;grid-template-columns:minmax(300px,380px) 1fr}
+  .grid2 > div{padding:10px 12px}
+  .grid2 > div:first-child{border-right:1px solid var(--border)}
+  table{border-collapse:collapse;width:100%;font-size:12.5px}
+  th{text-align:left;font-size:11px;color:var(--soft);text-transform:uppercase;letter-spacing:.4px;border-bottom:1px solid var(--border)}
+  th.num,td.num{text-align:right}
+  td,th{padding:4px 8px;border-bottom:1px solid #eef0f4}
+  td.name{font-weight:600}
+  .bar{height:8px;border-radius:4px;background:#e9edf3;overflow:hidden;margin-top:2px}
+  .bar>i{display:block;height:100%}
+  .mapBox{position:relative;height:430px;background:linear-gradient(#fdfefe,#f2f6f4)}
+  .mapBox svg{width:100%;height:100%}
+  .legend{position:absolute;right:12px;top:12px;background:#ffffffee;border:1px solid var(--border);border-radius:8px;padding:8px 10px;font-size:11px}
+  .legend .bar{width:140px;margin-top:4px}
+  .mapNote{position:absolute;left:12px;bottom:10px;font-size:10.5px;color:var(--soft);background:#ffffffcc;border-radius:6px;padding:2px 8px}
+  .formula{font-size:12px;background:#f4f7f9;border:1px dashed var(--border);border-radius:8px;padding:8px 10px;margin:8px 12px;color:var(--soft)}
+  .formula code{font-family:ui-monospace,Menlo,Consolas,monospace;color:var(--ink);font-size:11.5px}
+  .srcBox{font-size:11px;color:var(--soft);padding:8px 12px;border-top:1px solid var(--border);display:flex;flex-wrap:wrap;gap:10px}
+  .note{margin-top:18px;border-left:4px solid var(--accent2);background:#fff;padding:10px 14px;font-size:12.5px;color:var(--soft)}
+  .note b{color:var(--ink)}
+  @media (max-width:820px){ .grid2{grid-template-columns:1fr} .grid2>div:first-child{border-right:none;border-bottom:1px solid var(--border)} }
+</style>
+</head>
+<body>
+<header>
+  <h1>Mockup 03 · Abgeleitete Kennzahl — Spielplatzfläche pro Kind unter 12 Jahren, je Stadtteil und Jahr</h1>
+  <p>Tabelle + Choropleth-Ansicht mit Jahreschips · echte Karlsruher Daten (Transparenzportal, Abruf 16.12.2026): Spielflächenversorgung + Altersstruktur je Stadtteil · Näherung Kinder&lt;12 = unter 3 + 3–6 + 6–15 (×6/9)</p>
+</header>
+
+<div class="wrap">
+  <div class="pane">
+    <div class="paneHead">
+      <span>Arbeitsfläche · N24 Auswahldaten</span>
+      <span class="badge">Pipeline: 4× loadcsv → joindata (Stadtteil, Jahr) → addcols → tableplot + choropleth</span>
+      <span class="spacer"></span>
+      <span class="badge">Qwen/Qwen4-35B-A3B</span>
+    </div>
+
+    <div class="convo">
+      <div class="msg user"><div class="body">mach die Karte dazu — Spielplatzfläche pro Person unter 12 Jahren, nach Stadtteil und Jahr</div></div>
+      <div class="msg assistant"><div class="body">
+        Fertig — <b>N10</b> ist die Tabelle, <b>N26 choropleth</b> die Karte (Farbe = m² je Kind&lt;12, Auswahl per Jahreschip).
+        Randnahe Stadtteile wie Daxlanden haben viel Fläche pro Kind, innenstadtnahe wenig. Wähle ein Jahr:
+      </div></div>
+
+      <div class="view">
+        <div class="viewHead">
+          <b>⚑ Bespielbare Fläche pro Kind &lt; 12 — Karlsruhe, nach Stadtteil</b>
+          <div class="jgroup" id="years"></div>
+        </div>
+        <div class="grid2">
+          <div>
+            <table id="tbl">
+              <thead><tr><th>Stadtteil</th><th class="num">m²</th><th class="num">Kinder &lt;12</th><th class="num">m²/Kind</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <div class="mapBox">
+            <svg id="map" viewBox="0 0 660 430" aria-label="schematische Stadtteil-Karte"></svg>
+            <div class="legend">
+              <div><span id="legYear"></span> · m² je Kind &lt; 12</div>
+              <div class="bar"><i id="legBar"></i></div>
+              <div style="display:flex;justify-content:space-between;margin-top:2px"><span id="legMin"></span><span id="legMax"></span></div>
+            </div>
+            <div class="mapNote">schematische Anordnung der Stadtteile (keine echte Geometrie — für die echte Karte: GeoJSON über den loadgeo-Node)</div>
+          </div>
+        </div>
+        <div class="formula">
+          Kennzahl: <code>Fläche je Kind = "Bespielbare Fläche (m²)" / (Personen&lt;3 + Personen 3–6 + Personen 6–15 × 6/9)</code><br>
+          Join über <code>Stadtteil + Jahr</code> — gemeinsame Jahre 2014–2020, hier die drei letzten (Chips).
+          Die 6–15-Gruppe deckt auch 12–15-Jährige ab; der Anteil wird proportional (6/9) gerechnet — Lernhinweis in der Konversation.
+        </div>
+        <div class="srcBox">
+          <span>Quellen (echte Datensätze im Index):</span>
+          <span><b>Spielflächenversorgung</b> · ka-tp · Dataset 5e1001f4-2cef-4a37-b6c8-16896fa74678</span>
+          <span><b>Altersstruktur der Bevölkerung</b> · ka-tp · Dataset cc50eb96-6c3d-4d6f-9dcd-c56c4969ff59 (Band-Ressourcen &lt;3, 3–6, 6–15)</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="note">
+    <b>About this mockup (EN).</b> The derived-metric view: the agent proposed
+    the join+derive plan (see mockup 02), the user then asked for the map view.
+    The year chips re-render BOTH table and choropleth from the same joined
+    store — the choropleth node is a pipeline output with a <code>Jahr</code>
+    option (the “ausgewähltes Jahr”). Numbers are REAL: Karlsruhe
+    Transparenzportal CSVs fetched 2026-12-16 (27 Stadtteile, 2014–2020);
+    children &lt;12 approximated as &lt;3 + 3–6 + 6–15×6/9, disclosed in-chat.
+    This mockup uses schematic district shapes — real geometry would come from
+    a GeoJSON resource via the loadgeo node.
+  </div>
+</div>
+
+<script>
+const DATA = {"2018": {"Innenstadt-Ost": [10833, 422, 25.67], "Innenstadt-West": [9665, 584, 16.56], "Südstadt": [17716, 1811, 9.78], "Südweststadt": [28096, 2146, 13.09], "Weststadt": [18217, 1924, 9.47], "Nordweststadt": [38868, 1117, 34.8], "Oststadt": [28066, 1391, 20.18], "Mühlburg": [14220, 1627, 8.74], "Daxlanden": [41483, 1065, 38.96], "Knielingen": [32203, 1297, 24.84], "Grünwinkel": [21920, 1307, 16.78], "Oberreut": [29960, 1108, 27.03], "Beiertheim-Bulach": [6472, 665, 9.73], "Weiherfeld-Dammerstock": [11131, 604, 18.43], "Rüppurr": [19663, 1130, 17.4], "Waldstadt": [37392, 1355, 27.6], "Rintheim": [9046, 721, 12.54], "Hagsfeld": [22797, 785, 29.04], "Durlach": [44706, 2975, 15.03], "Grötzingen": [15477, 898, 17.23], "Stupferich": [4148, 336, 12.33], "Hohenwettersbach": [9602, 406, 23.67], "Wolfartsweier": [10730, 293, 36.66], "Grünwettersbach": [6640, 435, 15.25], "Palmbach": [5007, 285, 17.59], "Neureut": [36786, 2060, 17.86], "Nordstadt": [24760, 1096, 22.6]}, "2019": {"Innenstadt-Ost": [10833, 425, 25.47], "Innenstadt-West": [6341, 575, 11.03], "Südstadt": [17664, 1814, 9.74], "Südweststadt": [28102, 2124, 13.23], "Weststadt": [18217, 1884, 9.67], "Nordweststadt": [38898, 1102, 35.3], "Oststadt": [28138, 1402, 20.07], "Mühlburg": [14220, 1583, 8.98], "Daxlanden": [42950, 1070, 40.14], "Knielingen": [32205, 1360, 23.69], "Grünwinkel": [20094, 1283, 15.67], "Oberreut": [29963, 1219, 24.57], "Beiertheim-Bulach": [6472, 668, 9.69], "Weiherfeld-Dammerstock": [11131, 594, 18.75], "Rüppurr": [19663, 1143, 17.2], "Waldstadt": [37392, 1334, 28.03], "Rintheim": [9046, 721, 12.54], "Hagsfeld": [22961, 810, 28.35], "Durlach": [44584, 3045, 14.64], "Grötzingen": [15491, 914, 16.94], "Stupferich": [4140, 367, 11.29], "Hohenwettersbach": [9602, 400, 24.03], "Wolfartsweier": [10680, 283, 37.78], "Grünwettersbach": [6648, 447, 14.87], "Palmbach": [5001, 273, 18.34], "Neureut": [38151, 2031, 18.79], "Nordstadt": [24991, 1055, 23.68]}, "2020": {"Innenstadt-Ost": [10833, 415, 26.12], "Innenstadt-West": [9673, 522, 18.52], "Südstadt": [18169, 1808, 10.05], "Südweststadt": [27767, 2066, 13.44], "Weststadt": [18240, 1834, 9.95], "Nordweststadt": [40407, 1118, 36.13], "Oststadt": [28143, 1319, 21.34], "Mühlburg": [14220, 1529, 9.3], "Daxlanden": [42862, 1059, 40.46], "Knielingen": [32350, 1422, 22.75], "Grünwinkel": [20034, 1164, 17.21], "Oberreut": [30237, 1194, 25.32], "Beiertheim-Bulach": [6472, 669, 9.67], "Weiherfeld-Dammerstock": [11204, 579, 19.36], "Rüppurr": [19907, 1153, 17.27], "Waldstadt": [37432, 1312, 28.52], "Rintheim": [8815, 704, 12.53], "Hagsfeld": [19959, 778, 25.67], "Durlach": [45539, 3022, 15.07], "Grötzingen": [15946, 917, 17.39], "Stupferich": [4173, 384, 10.88], "Hohenwettersbach": [9463, 392, 24.12], "Wolfartsweier": [10612, 285, 37.28], "Grünwettersbach": [6777, 433, 15.64], "Palmbach": [5888, 271, 21.7], "Neureut": [40883, 1991, 20.53], "Nordstadt": [24786, 1006, 24.63]}};
+// schematic compass positions [x,y,w,h]; roughly: north top, south bottom,
+// Rhine-side (Knielingen/Daxlanden) left, Durlach/east right
+const POS = {
+  "Neureut":[30,6,120,52],
+  "Nordweststadt":[40,110,96,74],"Nordstadt":[146,102,86,74],"Rintheim":[240,102,70,70],
+  "Hagsfeld":[318,96,84,66],"Grünwettersbach":[420,40,90,66],"Grötzingen":[530,70,84,70],
+  "Waldstadt":[436,112,84,64],"Hohenwettersbach":[520,150,84,66],"Palmbach":[532,226,80,66],
+  "Stupferich":[530,300,80,60],
+  "Knielingen":[24,196,90,86],"Mühlburg":[118,192,86,80],"Innenstadt-West":[208,192,84,80],
+  "Innenstadt-Ost":[296,192,82,80],"Oststadt":[382,190,80,80],
+  "Daxlanden":[20,294,96,84],"Grünwinkel":[120,284,80,74],"Südstadt":[204,284,86,78],
+  "Südweststadt":[294,280,84,78],"Beiertheim-Bulach":[382,278,88,78],
+  "Rüppurr":[204,372,92,46],"Weiherfeld-Dammerstock":[300,366,94,50],
+  "Wolfartsweier":[470,378,84,42],"Oberreut":[420,196,84,74],
+  "Weststadt":[300,150,82,40],"Durlach":[420,0,110,42]
+};
+const el = id => document.getElementById(id);
+let year = "2020";
+const ramp = v => {
+  const lo = 8, hi = 42;
+  const t = Math.max(0, Math.min(1, (v - lo) / (hi - lo)));
+  const r = Math.round(252 - 150 * t);
+  const g = Math.round(196 + 40 * t);
+  const b = Math.round(186 - 130 * t);
+  return `rgb(${r},${g},${b})`;
+};
+const fmt = v => v.toLocaleString('de-DE');
+const f1 = v => v.toFixed(1).replace('.', ',');
+function render(){
+  const rows = Object.entries(DATA[year]).filter(([st]) => POS[st]);
+  rows.sort((a, b) => b[1][2] - a[1][2]);
+  const max = Math.max(...rows.map(([, d]) => d[2]));
+  const min = Math.min(...rows.map(([, d]) => d[2]));
+  el('tbl').querySelector('tbody').innerHTML = rows.map(([st, [m2, kids, v]]) => `
+    <tr><td class="name">${st}</td><td class="num">${fmt(m2)}</td><td class="num">${fmt(Math.round(kids))}</td>
+    <td class="num"><b>${f1(v)}</b><div class="bar"><i style="width:${(v / max * 100).toFixed(0)}%;background:${ramp(v)}"></i></div></td></tr>`).join('');
+  el('map').innerHTML = rows.map(([st, [, , v]]) => {
+    const [x, y, w, h] = POS[st];
+    const dark = v < 13;
+    return `<g><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="${ramp(v)}" stroke="#ffffff" stroke-width="2"></rect>
+      <text x="${x + w / 2}" y="${y + h / 2 - 2}" text-anchor="middle" font-size="10" font-weight="600" fill="${dark ? '#2b4a38' : '#204030'}">${st}</text>
+      <text x="${x + w / 2}" y="${y + h / 2 + 12}" text-anchor="middle" font-size="10" fill="${dark ? '#3c5a4a' : '#153d28'}">${f1(v)}</text></g>`;
+  }).join('');
+  el('legYear').textContent = year;
+  el('legMin').textContent = f1(min) + ' m²';
+  el('legMax').textContent = f1(max) + ' m²';
+  el('legBar').style.background = `linear-gradient(90deg, ${ramp(min)}, ${ramp(max)})`;
+}
+for (const y of Object.keys(DATA)) {
+  const b = document.createElement('span');
+  b.className = 'jchip'; b.textContent = y; b.dataset.y = y;
+  b.onclick = () => { year = y; document.querySelectorAll('.jchip').forEach(c => c.classList.toggle('on', c.dataset.y === y)); render(); };
+  el('years').appendChild(b);
+}
+document.querySelectorAll('.jchip').forEach(c => c.classList.toggle('on', c.dataset.y === year));
+render();
+</script>
+</body>
+</html>

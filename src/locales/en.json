@@ -148,5 +148,29 @@
       "title": "Map",
       "empty": "No GeoJSON data available"
     }
+  },
+  "searchFilters": {
+    "portal": "Portal",
+    "location": "Location",
+    "group": "Group",
+    "reset": "Reset filters",
+    "all": "All",
+    "copied": "copies in other portals",
+    "variants": "resources",
+    "groups": {
+      "agri": "Agriculture",
+      "econ": "Economy",
+      "educ": "Education",
+      "ener": "Energy",
+      "envi": "Environment",
+      "gove": "Government",
+      "heal": "Health",
+      "intr": "International",
+      "just": "Justice",
+      "regi": "Region & Planning",
+      "soci": "Society",
+      "tech": "Technology",
+      "tran": "Transport"
+    }
   }
 }

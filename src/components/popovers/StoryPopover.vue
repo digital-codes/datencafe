@@ -22,6 +22,19 @@
         :placeholder="labels[locale].fields.text" :autosize="true" :maxlength="1000">
         </va-textarea>
       </div>
+      <div class="itemrow storyItem">
+        <span class="seq">{{ labels[locale].fields.agentSeq }}</span>
+        <ol class="seqList">
+          <template v-for="(task, i) in seqPairs" :key="i">
+            <li class="q">
+              <span class="who">{{ labels[locale].fields.you }}</span> {{ task }}
+            </li>
+            <li v-if="seqReplies[i]" class="a">
+              <span class="who">{{ labels[locale].fields.assistant }}</span> {{ seqReplies[i] }}
+            </li>
+          </template>
+        </ol>
+      </div>
       <va-button @click="close">{{$t("flow.cfg.close")}}</va-button>
     </div>
 </div>
@@ -54,6 +67,11 @@ const email = ref("")
 const date = ref("")
 const link = ref("")
 const story = ref("")
+const seqTasks = ref<string[]>([])
+const seqReplies = ref<string[]>([])
+
+// paired conversation diary: user queries with the matching textual reply
+const seqPairs = computed(() => seqTasks.value)
 const category = ref("")
 const tags = ref<string[]>([])
 
@@ -101,6 +119,12 @@ onMounted(async () => {
   story.value = oldStory.text
   category.value = oldStory.category
   tags.value = oldStory.tags
+  seqTasks.value = Array.isArray((oldStory as any).agentTasks)
+    ? ((oldStory as any).agentTasks as string[]).slice()
+    : [];
+  seqReplies.value = Array.isArray((oldStory as any).agentReplies)
+    ? ((oldStory as any).agentReplies as string[]).slice()
+    : [];
   //props.options.forEach(e => vals.value.push(e.value))
 })
 
@@ -167,8 +191,44 @@ const close = async () => {
 }
 
 .storyItem {
-  max-height: 100px;
+  max-height: 240px;
   overflow-y: auto;
+}
+
+.seq {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  opacity: 0.6;
+}
+.seqList {
+  margin: 0.4rem 0 0 1rem;
+  padding: 0;
+  font-size: 0.78rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+.seqList li {
+  list-style: none;
+  white-space: pre-wrap;
+}
+.seqList .who {
+  display: inline-block;
+  font-size: 0.62rem;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  border: 1px solid var(--dc-border, #d8dbe2);
+  border-radius: 999px;
+  padding: 0 0.4rem;
+  margin-right: 0.3rem;
+  opacity: 0.75;
+}
+.seqList .a {
+  color: var(--dc-text-soft, #5b6472);
+}
+.seqList .q {
+  font-weight: 600;
 }
 
 :deep(textarea) {

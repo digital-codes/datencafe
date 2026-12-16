@@ -22,6 +22,7 @@ import {
 import { agentPrompts, type AgentPrompts } from "@/services/agentPrompts";
 import { useJournal } from "@/services/journal";
 import { useDesignOps } from "@/services/designOps";
+import { searchFilters } from "@/services/searchFilters";
 import { DEVPROXY } from "@/services/GlobalDefs";
 
 // transient backend failures: the MODEL side timed out or returned empty
@@ -118,6 +119,48 @@ export interface DatasetCard {
   id?: string;
   recommended?: boolean;
   reason?: string;
+  // facet metadata (add-faceted-dataset-search): the model fills these from
+  // the search/related tool results (prompts.cards.datasetCard teaches the
+  // shape); all optional, absent on older envelopes
+  location?: string;
+  datasetId?: string;
+  dupCount?: number;
+  related?: string;
+  relatedScore?: number;
+  // client-side grouping output: sibling resources of ONE dataset merged
+  // into the primary card's variants (format list; see groupDatasetCards)
+  variants?: string[];
+  variantCount?: number;
+}
+
+// chat cards group per CKAN dataset (one card per package — agent.log
+// evidence 2026-12-15: "Points of Interest - Schulen" rendered three times):
+// consecutive cards sharing datasetId merge into the FIRST card's position;
+// their formats/ids surface in `variants`, recommendation of the batch wins.
+// Cards without datasetId pass through untouched (small models that skip the
+// field keep working).
+export function groupDatasetCards(cards: DatasetCard[]): DatasetCard[] {
+  const out: DatasetCard[] = [];
+  for (const c of cards) {
+    const last = out[out.length - 1];
+    if (
+      c.datasetId &&
+      last?.datasetId &&
+      last.datasetId === c.datasetId &&
+      last.related === c.related
+    ) {
+      last.variants = [
+        ...(last.variants ?? [last.format ?? last.id ?? ""]),
+        c.format ?? c.id ?? "",
+      ].filter(Boolean);
+      last.variantCount = (last.variantCount ?? 1) + 1;
+      // copy-hint and reason survive the merge; recommendation keeps the
+      // first card (the batch order is the tool's ranking)
+      continue;
+    }
+    out.push({ ...c });
+  }
+  return out;
 }
 
 export interface PlanStep {
@@ -373,9 +416,11 @@ export const useAgent = defineStore("agent", {
       const systemContent = extraSystem ? `${prompt.system}\n${extraSystem}` : prompt.system;
       const anchor = this.stateAnchor(prompt);
       const catalog = this.catalogAnchor(prompt);
+      const filterLine = this.filterAnchor(prompt);
       const system = [{
         role: "system",
-        content: `${systemContent}\n${[anchor, catalog].filter(Boolean).join("\n")}`.trimEnd(),
+        content:
+          `${systemContent}\n${[anchor, filterLine, catalog].filter(Boolean).join("\n")}`.trimEnd(),
       }];
       let hist = this.wireContents(this.trimmedHistory(prompt)).slice(1);
       hist = hist.map((m) =>
@@ -407,6 +452,25 @@ export const useAgent = defineStore("agent", {
         return `${prompt.texts.stateAnchor} ${nodes || "-"} | ${edges || "-"}`;
       } catch {
         return ""; // no sink (serverless): nothing to anchor
+      }
+    },
+
+    // ONE bounded line when facet chips are active (add-faceted-dataset-search):
+    // the model must acknowledge the scope in its answers — injected
+    // filters make the search deterministic regardless of model behavior,
+    // this line makes it VISIBLE to the model without an extra round-trip;
+    // wording rides prompts.texts.filterAnchor (locale files only)
+    filterAnchor(prompt: AgentPrompts): string {
+      try {
+        const f = searchFilters();
+        const parts: string[] = [];
+        if (f.state.portal) parts.push(`portal=${f.state.portal}`);
+        if (f.state.locations.length) parts.push(`locations=${f.state.locations.join("|")}`);
+        if (f.state.groups.length) parts.push(`groups=${f.state.groups.join("|")}`);
+        if (parts.length === 0) return "";
+        return `${prompt.texts.filterAnchor} ${parts.join(", ")}`;
+      } catch {
+        return "";
       }
     },
 
@@ -474,6 +538,21 @@ export const useAgent = defineStore("agent", {
     },
 
     // ---------------- the loop ----------------
+    // story capture of the assistant's TEXTUAL output (owner request
+    // 2026-12-16: the story editor records what the model SAID, not its
+    // chips/cards/plan cards — call only at model-text push sites, never
+    // for canned UI texts); failures must never break the loop
+    async recordReply(text: unknown): Promise<void> {
+      const s = String(text ?? "").trim();
+      if (s === "") return;
+      try {
+        const { UserStore } = await import("@/services/UserStore");
+        UserStore().addAgentReply(s);
+      } catch {
+        /* persistence out of scope */
+      }
+    },
+
     async send(userText: string, locale: "de" | "en" = "en"): Promise<void> {
       if (this.running) return;
       const prompt = agentPrompts(locale);
@@ -642,6 +721,7 @@ export const useAgent = defineStore("agent", {
               content: msg.content ?? "",
               trace: roundTrace,
             });
+            await this.recordReply(msg.content);
             // record the tool call shape for the next wire round-trip
             const lastAssistant: any = this.messages[this.messages.length - 1];
             lastAssistant.__wire = true;
@@ -765,6 +845,7 @@ export const useAgent = defineStore("agent", {
             // carries exactly the chips of ITS extracted calls
             const roundTrace: TraceEntry[] = [];
             this.push({ role: "assistant", content: extracted.stripped, trace: roundTrace });
+            await this.recordReply(extracted.stripped);
             const trailingErrors = await this.runExtractedCalls(
               extracted.calls,
               roundTrace,
@@ -827,13 +908,17 @@ export const useAgent = defineStore("agent", {
             this.pendingPlan = true; // presentation turn: writes gated off
           }
           const traceCopy = traceSlice();
+          const shown = parsed?.reply ?? msg.content ?? "";
           this.push({
             role: "assistant",
-            content: parsed?.reply ?? msg.content ?? "",
+            content: shown,
             cards: parsed?.cards,
             plan: parsed?.plan,
             trace: traceCopy,
           });
+          // textual part only: cards/plan ride the typed payloads (no chip
+          // dumps into the story) — hidden envelopes never capture
+          await this.recordReply(parsed?.reply ?? msg.content);
           trace.length = 0;
           traceShown = 0;
           break; // presentation turn ends the run
@@ -985,6 +1070,7 @@ export const useAgent = defineStore("agent", {
               plan: parsed?.plan,
               trace: traceSlice(),
             });
+            await this.recordReply(show);
             break;
           }
           const verdict = repeatGuard(

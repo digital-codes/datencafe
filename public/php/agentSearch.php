@@ -24,6 +24,25 @@ declare(strict_types=1);
 // harvest's `url` column holds a format/mimetype string and its `file`
 // column the real resource link — the table + response therefore expose
 // mimetype + url (no legacy `file` key).
+//
+// agentSearch.php (faceted-dataset-search change): ADDITIVE on the same
+// contract — (1) facet filters: request fields `portals`, `locations`,
+// `groups`, `packages` (arrays of non-empty strings, <=12 values, OR per
+// field, AND across fields) join the legacy `portal` string (which
+// AND-joins `portals`); every filter is a hard WHERE condition inside the
+// ANN pool subquery AND the outer rerank query; malformed input answers
+// 400 before any DB/embedding work. (2) facet metadata: request
+// `facets: true` adds a top-level `facets` object {portals, locations,
+// groups, packages} where portal/location/group carry {value, count}
+// arrays (cap 20, count-ordered, name-tiebreak) — counts honor all OTHER
+// active filter fields but exclude the facet's own dimension, and are
+// independent of the query text; `packages` is a bounded typeahead
+// (word/prefix match string in the request's `facetPackage`, cap 10,
+// each entry with a sample title; empty match -> []). `rows: 0` with
+// facets:true is a facets-only request (no ANN query, empty results) —
+// the pane bootstraps chip values that way. Legacy requests (three
+// fields, no facets) behave byte-identically. Row shapes share the ONE
+// column list from searchRowLib.php (required below).
 
 header("Access-Control-Allow-Headers: *");
 header('Access-Control-Allow-Origin: *');
@@ -44,6 +63,11 @@ use Lcobucci\JWT\Signer\Rsa\Sha256;
 use Lcobucci\JWT\Validation\Constraint\SignedWith;
 
 require 'vendor/autoload.php';
+
+// shared search-row column list (faceted-dataset-search): ONE definition
+// with public/php/agentRelated.php so both endpoints render identical
+// result-row shapes
+require_once __DIR__ . '/searchRowLib.php';
 
 // deployment configuration via accessLib: basedir-first (basedir.txt),
 // ./-dev copies for local access only; fail safe: "no config path" 500
@@ -135,14 +159,31 @@ if ($claims['user'] === '') {
 }
 require_once __DIR__ . '/accessLib.php';
 
+// ---- request parsing (faceted-dataset-search): facet filters validated
+// BEFORE any embedding/DB work; malformed input answers 400 naming the
+// field — never silently ignored (validation primitives live in
+// searchRowLib.php, shared with agentRelated.php)
 $data = json_decode(file_get_contents('php://input'), true);
+if (!is_array($data)) $data = [];
 $query = (string) ($data['query'] ?? '');
-$rows = max(1, min((int) ($data['rows'] ?? 6), 25));
-if ($query === '') {
+$wantFacets = ($data['facets'] ?? null) === true;
+$facetPackage = trim((string) ($data['facetPackage'] ?? ''));
+try {
+    $F = searchFilters($data);
+} catch (UnexpectedValueException $e) {
+    http_response_code(400);
+    exit(json_encode(['status' => 'error', 'error' => 'invalid filter field: ' . $e->getMessage() . ' (array of non-empty strings, max 12)'], JSON_UNESCAPED_UNICODE));
+}
+// rows 0 + facets:true = facets-only request (pane bootstrap): no ANN
+// query, no embedding call, empty results — every other value clamps as before
+$facetsOnly = $wantFacets && ((int) ($data['rows'] ?? 6)) <= 0;
+$rows = $facetsOnly ? 0 : max(1, min((int) ($data['rows'] ?? 6), 25));
+if ($query === '' && !$facetsOnly) {
     http_response_code(400);
     exit(json_encode(['status' => 'error', 'error' => 'missing query']));
 }
-debugLog("search user=" . (isset($data['portal']) ? $data['portal'] : '') . " query=" . $query);
+debugLog("search user=" . (isset($data['portal']) ? $data['portal'] : '') . " query=" . $query
+    . " filters=" . json_encode($F) . ($wantFacets ? " facets=1" : ""));
 
 // ---- 1. embed the query (BGE-M3)
 function embedQuery(string $url, string $model, string $key, string $query, int $timeout): array
@@ -193,13 +234,19 @@ function embedTier(array $claims): ?array
     return is_array($INI[$section] ?? null) ? $INI[$section] : null;
 }
 $timeoutSec = (int) ($EMBED['embtimeout'] ?? 120);
-try {
-    $vec = embedQuery((string) $EMBED['emburl'], (string) ($EMBED['embmdl'] ?? 'BAAI/bge-m3'), (string) ($EMBED['embkey'] ?? ''), $query, $timeoutSec);
-} catch (RuntimeException $e) {
-    http_response_code(502);
-    exit(json_encode(['status' => 'error', 'error' => $e->getMessage()]));
+// facets-only bootstraps skip the embedding endpoint entirely (cheap facet
+// fetch — the pane requests them per session)
+if ($facetsOnly) {
+    $vecLit = null;
+} else {
+    try {
+        $vec = embedQuery((string) $EMBED['emburl'], (string) ($EMBED['embmdl'] ?? 'BAAI/bge-m3'), (string) ($EMBED['embkey'] ?? ''), $query, $timeoutSec);
+    } catch (RuntimeException $e) {
+        http_response_code(502);
+        exit(json_encode(['status' => 'error', 'error' => $e->getMessage()]));
+    }
+    $vecLit = '[' . implode(',', array_map(fn($v) => sprintf('%.9f', $v), $vec)) . ']';
 }
-$vecLit = '[' . implode(',', array_map(fn($v) => sprintf('%.9f', $v), $vec)) . ']';
 
 // ---- 2. hybrid pgvector + pg_trgm search (the only semantic backend:
 //         the former python flat service is never consulted)
@@ -270,51 +317,147 @@ function filterQueryWords(string $query, array $blacklist): string
     return implode(' ', $out);
 }
 
-$portal = (string) ($data['portal'] ?? '');
-$triWords = filterQueryWords($query, loadSearchBlacklist(__DIR__ . '/blacklist.json', $portal));
-try {
-    // trigram signal: per query word, the best fuzzy word-similarity against
-    // title/notes (words split client-safe, punctuation dropped, portal
-    // blacklist words removed above). Word-level
-    // max beats whole-string similarity() on this corpus — a generic word
-    // like "Karlsruhe" no longer outranks the topical word (owner review
-    // 2026-12-15: "Schulen Karlsruhe" must surface school datasets).
-    $triExpr = '(SELECT COALESCE(max(greatest(word_similarity(w, title), word_similarity(w, notes_description))), 0)'
-        . ' FROM unnest(string_to_array(:QWORD, \' \')) AS w)';
-    // ANN prefilter (design D1 escape hatch, live since govdata 2026-12-15):
-    // on ~500k rows the trigram expression cannot full-scan anywhere near
-    // interactive latency — the HNSW index picks a candidate pool (top ~10x
-    // rows by cosine), the combined scoring reranks only that pool.
-    // 2026-12-16: trigram signal over the renamed notes_description column
-    // (notes + description combined); LEFT JOIN licenses exposes the
-    // normalized license uri/label + provenance columns per result.
-    $pool = max(200, $rows * 10);
-    $sql = 'SELECT datasets.id, portal, package, title, notes_description, group_name, mimetype, url,'
-        . ' location, geo, crawled_at, "date", "latest", dataset_id, licenses.uri AS license, licenses.label AS license_label,'
-        . ' (CASE WHEN datasets.dup_group_id IS NULL THEN NULL ELSE (SELECT count(*) FROM datasets d2'
-        . ' WHERE d2.dup_group_id = datasets.dup_group_id AND d2.id <> datasets.id) END) AS dup_count,'
-        . ' (' . $wvS . ' * (1 - (embedding <=> :vec1::vector))'
-        . ' + ' . $wtS . ' * ' . str_replace(':QWORD', ':q1', $triExpr) . ')'
-        . ' / (' . $wvS . ' + ' . $wtS . ') AS similarity,'
-        . ' 1 - (embedding <=> :vec2::vector) AS vector_score,'
-        . str_replace(':QWORD', ':q2', $triExpr) . ' AS trigram_score'
-        . ' FROM datasets LEFT JOIN licenses ON licenses.id = datasets.license_id'
-        . ' WHERE datasets.id IN (SELECT datasets.id FROM datasets'
-        . ($portal !== '' ? ' WHERE portal = :portal' : '')
-        . ' ORDER BY embedding <=> :vec3::vector LIMIT ' . (int) $pool . ')'
-        . ' ORDER BY similarity DESC LIMIT :rows';
+// ---- 2.5 facet filter application (faceted-dataset-search): every filter
+//         is a hard WHERE condition, applied to the ANN pool subquery AND
+//         the outer rerank query; portal (string) AND-joins portals.
+//         The fragment builder (unique placeholders per occurrence) lives
+//         in searchRowLib.php — shared with agentRelated.php.
+
+// facet GROUP BY query for one dimension: counts honor every OTHER filter
+// field (own dimension excluded), values non-empty, capped, count-ordered
+// with a name-tiebreak — plain aggregations over the (indexed) partition,
+// independent of the query text (design D2)
+function facetCounts(PDO $pdo, string $dimExpr, array $F, array $skipFields): array
+{
+    $sub = $F;
+    // skipped fields UNSET (not zeroed): `portal` is a scalar field — an
+    // empty array would be truthy-matched by searchFilterFrag and leak an
+    // equality condition into every facet count
+    foreach ($skipFields as $sf) unset($sub[$sf]);
+    $bind = [];
+    $frag = searchFilterFrag($sub, 'fc', $bind);
+    $sql = 'SELECT ' . $dimExpr . ' AS value, count(*) AS count FROM datasets d'
+        . ' WHERE d.portal IS NOT NULL AND d.portal <> \'\''
+        . ($frag !== '' ? ' AND ' . $frag : '')
+        . ($dimExpr !== 'd.portal' ? ' AND ' . $dimExpr . ' IS NOT NULL AND ' . $dimExpr . ' <> \'\'' : '')
+        . ' GROUP BY ' . $dimExpr . ' ORDER BY count(*) DESC, value ASC LIMIT 20';
     $stmt = $pdo->prepare($sql);
-    $stmt->bindValue(':vec1', $vecLit);
-    $stmt->bindValue(':vec2', $vecLit);
-    $stmt->bindValue(':vec3', $vecLit);
-    foreach ([':q1', ':q2'] as $p) $stmt->bindValue($p, $triWords, PDO::PARAM_STR);
-    if ($portal !== '') $stmt->bindValue(':portal', $portal, PDO::PARAM_STR);
-    $stmt->bindValue(':rows', $rows, PDO::PARAM_INT);
+    foreach ($bind as $ph => $v) $stmt->bindValue($ph, $v, PDO::PARAM_STR);
     $stmt->execute();
-    $results = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    return array_map(fn($r) => ['value' => (string) $r['value'], 'count' => (int) $r['count']], $stmt->fetchAll(PDO::FETCH_ASSOC));
+}
+
+// package typeahead facet: word/prefix match under the remaining filters,
+// capped at 10 with one representative title — packages are never listed
+// unbounded (2,361 distinct values)
+function facetPackages(PDO $pdo, array $F, string $match): array
+{
+    if ($match === '') return [];
+    $sub = $F;
+    $sub['packages'] = []; // own dimension excluded (spec)
+    $bind = [':pkgw' => $match, ':pkgpfx' => $match . '%'];
+    $frag = searchFilterFrag($sub, 'fp', $bind);
+    $sql = 'SELECT d.package AS value, count(*) AS count, min(d.title) AS sample'
+        . ' FROM datasets d'
+        . ' WHERE d.package IS NOT NULL AND d.package <> \'\''
+        . ($frag !== '' ? ' AND ' . $frag : '')
+        . ' AND (d.package ILIKE :pkgpfx OR word_similarity(:pkgw, d.package) >= 0.35)'
+        . ' GROUP BY d.package ORDER BY word_similarity(:pkgw, d.package) DESC, count(*) DESC, value ASC LIMIT 10';
+    $stmt = $pdo->prepare($sql);
+    foreach ($bind as $ph => $v) $stmt->bindValue($ph, $v, PDO::PARAM_STR);
+    $stmt->execute();
+    return array_map(fn($r) => [
+        'value' => (string) $r['value'], 'count' => (int) $r['count'],
+        'sample' => (string) ($r['sample'] ?? ''),
+    ], $stmt->fetchAll(PDO::FETCH_ASSOC));
+}
+
+$F['portal'] = $F['portal'] ?? '';
+// per-portal word blacklist union over the REQUESTED portal scope; the
+// legacy unscoped behavior (union of ALL configured lists) is preserved
+// when no portal filter is active
+if ($F['portal'] === '' && $F['portals'] === []) {
+    $blacklist = loadSearchBlacklist(__DIR__ . '/blacklist.json', '');
+} else {
+    $blacklist = [];
+    foreach (array_unique(array_merge($F['portal'] !== '' ? [$F['portal']] : [], $F['portals'])) as $bp) {
+        foreach (loadSearchBlacklist(__DIR__ . '/blacklist.json', $bp) as $w) $blacklist[] = $w;
+    }
+    $blacklist = array_values(array_unique($blacklist));
+}
+$triWords = filterQueryWords($query, $blacklist);
+
+// ranking + facets: facets-only bootstraps run the facet queries alone
+$results = [];
+$facetsOut = $wantFacets ? ['portals' => [], 'locations' => [], 'groups' => [], 'packages' => []] : null;
+try {
+    if ($facetsOnly) {
+        $facetsOut['portals'] = facetCounts($pdo, 'd.portal', $F, ['portal', 'portals']);
+        $facetsOut['locations'] = facetCounts($pdo, 'd.location', $F, ['locations']);
+        $facetsOut['groups'] = facetCounts($pdo, 'd.group_name', $F, ['groups']);
+        $facetsOut['packages'] = facetPackages($pdo, $F, $facetPackage);
+    } else {
+        try {
+            // trigram signal: per query word, the best fuzzy word-similarity against
+            // title/notes (words split client-safe, punctuation dropped, portal
+            // blacklist words removed above). Word-level
+            // max beats whole-string similarity() on this corpus — a generic word
+            // like "Karlsruhe" no longer outranks the topical word (owner review
+            // 2026-12-15: "Schulen Karlsruhe" must surface school datasets).
+            $triExpr = '(SELECT COALESCE(max(greatest(word_similarity(w, d.title), word_similarity(w, d.notes_description))), 0)'
+                . ' FROM unnest(string_to_array(:QWORD, \' \')) AS w)';
+            // ANN prefilter (design D1 escape hatch, live since govdata 2026-12-15):
+            // on ~500k rows the trigram expression cannot full-scan anywhere near
+            // interactive latency — the HNSW index picks a candidate pool (top ~10x
+            // rows by cosine), the combined scoring reranks only that pool.
+            // 2026-12-16: trigram signal over the renamed notes_description column
+            // (notes + description combined); LEFT JOIN licenses exposes the
+            // normalized license uri/label + provenance columns per result.
+            // faceted-dataset-search D6: with area filters active the pool
+            // widens x10 (a selective filter can make the HNSW scan walk past
+            // ef_search candidates before filling the pool)
+            $poolBind = [];
+            $poolFrag = searchFilterFrag($F, 'p', $poolBind);
+            $outBind = [];
+            $outFrag = searchFilterFrag($F, 'o', $outBind);
+            $filtersActive = $poolFrag !== '';
+            $pool = max(200, $rows * 10) * ($filtersActive ? 10 : 1);
+            $sql = 'SELECT ' . SEARCH_ROW_COLUMNS . ', ' . searchDupCountExpr() . ' AS dup_count,'
+                . ' (' . $wvS . ' * (1 - (d.embedding <=> :vec1::vector))'
+                . ' + ' . $wtS . ' * ' . str_replace(':QWORD', ':q1', $triExpr) . ')'
+                . ' / (' . $wvS . ' + ' . $wtS . ') AS similarity,'
+                . ' 1 - (d.embedding <=> :vec2::vector) AS vector_score,'
+                . str_replace(':QWORD', ':q2', $triExpr) . ' AS trigram_score'
+                . ' FROM datasets d LEFT JOIN licenses l ON l.id = d.license_id'
+                . ' WHERE d.id IN (SELECT dp.id FROM datasets dp'
+                . ($poolFrag !== '' ? ' WHERE ' . str_replace('d.', 'dp.', $poolFrag) : '')
+                . ' ORDER BY dp.embedding <=> :vec3::vector LIMIT ' . (int) $pool . ')'
+                . ($outFrag !== '' ? ' AND ' . $outFrag : '')
+                . ' ORDER BY similarity DESC LIMIT :rows';
+            $stmt = $pdo->prepare($sql);
+            $stmt->bindValue(':vec1', $vecLit);
+            $stmt->bindValue(':vec2', $vecLit);
+            $stmt->bindValue(':vec3', $vecLit);
+            foreach ([':q1', ':q2'] as $p) $stmt->bindValue($p, $triWords, PDO::PARAM_STR);
+            foreach ($poolBind as $ph => $v) $stmt->bindValue($ph, $v, PDO::PARAM_STR);
+            foreach ($outBind as $ph => $v) $stmt->bindValue($ph, $v, PDO::PARAM_STR);
+            $stmt->bindValue(':rows', $rows, PDO::PARAM_INT);
+            $stmt->execute();
+            $results = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        } catch (PDOException $e) {
+            http_response_code(502);
+            exit(json_encode(['status' => 'error', 'error' => 'search query failed']));
+        }
+        if ($wantFacets) {
+            $facetsOut['portals'] = facetCounts($pdo, 'd.portal', $F, ['portal', 'portals']);
+            $facetsOut['locations'] = facetCounts($pdo, 'd.location', $F, ['locations']);
+            $facetsOut['groups'] = facetCounts($pdo, 'd.group_name', $F, ['groups']);
+            $facetsOut['packages'] = facetPackages($pdo, $F, $facetPackage);
+        }
+    }
 } catch (PDOException $e) {
     http_response_code(502);
-    exit(json_encode(['status' => 'error', 'error' => 'search query failed']));
+    exit(json_encode(['status' => 'error', 'error' => 'facet query failed']));
 }
 $results = array_map(function ($r) {
     $r['similarity'] = (float) $r['similarity'];
@@ -343,4 +486,7 @@ foreach ($results as &$r) {
 }
 unset($r);
 
-echo json_encode(['status' => 'ok', 'backend' => $backend, 'results' => $results], JSON_UNESCAPED_UNICODE);
+$answer = ['status' => 'ok', 'backend' => $backend, 'results' => $results];
+// facets key ONLY when requested (legacy responses stay byte-identical)
+if ($facetsOut !== null) $answer['facets'] = $facetsOut;
+echo json_encode($answer, JSON_UNESCAPED_UNICODE);

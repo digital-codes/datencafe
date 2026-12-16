@@ -11,6 +11,7 @@ import { useDesignOps } from "@/services/designOps";
 import { useJournal } from "@/services/journal";
 import testFetch from "@/services/TestFetch";
 import { sniffDelimiter, parseCsv } from "@/services/csvParse";
+import { searchFilters } from "@/services/searchFilters";
 import datasetTemplate from "@/assets/datasets.template.json";
 
 export interface ToolManifest {
@@ -91,12 +92,94 @@ async function callAgentSearch(payload: Record<string, unknown>): Promise<any> {
   return await r.json();
 }
 
+// related-dataset endpoint (add-faceted-dataset-search): siblings /
+// similar / equivalents by seed document id; same JWT gate as the search
+async function callAgentRelated(payload: Record<string, unknown>): Promise<any> {
+  const { UserStore } = await import("@/services/UserStore");
+  const userStore = UserStore();
+  if (!userStore.exists()) throw new Error("not logged in");
+  const token = await userStore.getToken();
+  const base = window.location.hostname.includes("localhost")
+    ? (await import("@/services/GlobalDefs")).DEVPROXY
+    : "";
+  const r = await fetch(`${base}/php/agentRelated.php`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(payload),
+  });
+  if (!r.ok) {
+    let msg = `agentRelated ${r.status}`;
+    try {
+      const j = await r.json();
+      if (j?.error) msg = String(j.error);
+    } catch { /* status-only */ }
+    throw new Error(msg);
+  }
+  return await r.json();
+}
+
+// thin facets read for the pane (chip bootstrap): facets-only request,
+// no binding on the model — exported for AgentPane
+export async function fetchFacets(match = ""): Promise<Record<string, any>> {
+  const r = await callAgentSearch({ query: "", rows: 0, facets: true, facetPackage: match });
+  return r?.facets ?? {};
+}
+
 const truncate = (s: unknown, n: number) =>
   String(s ?? "").length > n ? String(s).slice(0, n) + "…" : String(s ?? "");
 
 // --------------------------------------------------------- CKAN backends
 
-async function ckanSearch(query: string, opts: { rows?: number; tags?: string[]; portal?: string; where?: "db" | "portal" }) {
+// chip filters: chips win only where the model set NO explicit argument
+// (spec precedence: explicit tool arguments override chips); the merged
+// scope rides the payload and is stamped onto the rows as filterEcho so
+// the model can confirm the actual search scope honestly
+function mergeChipFilters(args: {
+  portal?: string;
+  portals?: string[];
+  locations?: string[];
+  groups?: string[];
+  packages?: string[];
+}): Record<string, unknown> {
+  const chips = searchFilters().active();
+  const merged: Record<string, unknown> = {};
+  const echo: Record<string, unknown> = {};
+  const take = (key: "portal" | "portals" | "locations" | "groups" | "packages", val: unknown) => {
+    merged[key] = val;
+    if (key === "packages") return; // echo only the chip-visible dimensions
+    echo[key] = val;
+  };
+  // explicit arguments always win over chips
+  if (args.portal) take("portal", args.portal);
+  else if (chips.portal) take("portals", [chips.portal]);
+  if (args.portals?.length) take("portals", args.portals);
+  if (args.locations) take("locations", args.locations);
+  else if (chips.locations?.length) take("locations", chips.locations);
+  if (args.groups) take("groups", args.groups);
+  else if (chips.groups?.length) take("groups", chips.groups);
+  if (args.packages?.length) take("packages", args.packages);
+  if (Object.keys(echo).length > 0) merged.filterEcho = echo;
+  return merged;
+}
+
+async function ckanSearch(
+  query: string,
+  opts: {
+    rows?: number;
+    tags?: string[];
+    portal?: string;
+    where?: "db" | "portal";
+    portals?: string[];
+    locations?: string[];
+    groups?: string[];
+    packages?: string[];
+    facets?: boolean;
+    facetPackage?: string;
+  }
+) {
   const tpl = loadDatasetTemplate();
   const portal =
     tpl.portals.find((p) => p.id === (opts.portal ?? "")) ?? tpl.portals[0];
@@ -104,19 +187,35 @@ async function ckanSearch(query: string, opts: { rows?: number; tags?: string[];
   // DB-first (owner decision 2026-12-15): the default mode queries the
   // indexed Postgres corpus (hybrid vector/trigram); the live portal
   // keyword search runs only on the explicit where="portal" or as the
-  // graceful fallback below
-  if (opts.where !== "portal") {
+  // graceful fallback below. Facet requests (facets: true) stay on the
+  // indexed corpus — facet counts cannot come from a live portal.
+  if (opts.where !== "portal" || opts.facets) {
     try {
       // server-side hybrid search (pgvector + pg_trgm), bounded like Solr
+      const chips = mergeChipFilters(opts);
       const r = await callAgentSearch({
         query,
         ...(opts.portal ? { portal: opts.portal } : {}),
         rows: opts.rows ?? 6,
         tags: opts.tags ?? [],
+        ...(opts.facets ? { facets: true, facetPackage: opts.facetPackage ?? "" } : {}),
+        ...chips,
       });
       const results: Array<Record<string, unknown>> = (r as any).results ?? [];
-      return results.map((row: Record<string, unknown>) => ({ ...row, search: "db" }));
+      const echo = chips.filterEcho as Record<string, unknown> | undefined;
+      const mapped = results.map((row: Record<string, unknown>) => ({
+        ...row,
+        search: "db",
+        ...(echo ? { filterEcho: echo } : {}),
+      }));
+      if (opts.facets) {
+        return { results: mapped, facets: (r as any).facets ?? null };
+      }
+      return mapped;
     } catch (e) {
+      // facets never fall back to a live keyword search (no facet counts
+      // without the index) — surface the degradation honestly instead
+      if (opts.facets) throw e;
       // degrade to keyword search with a note (spec: graceful)
       const results = await ckanKeywordSearch(portal, query, opts);
       return results.map((row: Record<string, unknown>) => ({
@@ -254,11 +353,37 @@ export function buildTools(): Tool[] {
           rows: { type: "number" },
           tags: { type: "array", items: { type: "string" } },
           portal: { type: "string", description: "portal id from datasets template" },
+          portals: {
+            type: "array",
+            items: { type: "string" },
+            description: "portal ids to scope to (OR list)",
+          },
+          locations: {
+            type: "array",
+            items: { type: "string" },
+            description: "location values (cities, e.g. karlsruhe) to scope to",
+          },
+          groups: {
+            type: "array",
+            items: { type: "string" },
+            description: "CKAN group slugs (regi, envi, tran, educ, ...) to scope to",
+          },
+          packages: {
+            type: "array",
+            items: { type: "string" },
+            description: "exact package names to scope to",
+          },
+          facets: {
+            type: "boolean",
+            description:
+              "also return facet counts (portal/location/group) under the active filters; facetPackage + match string returns <=10 package typeahead values",
+          },
+          facetPackage: { type: "string", description: "match string for the package typeahead facet" },
           where: {
             type: "string",
             enum: ["db", "portal"],
             description:
-              'db (default) = search the indexed search database; portal = live keyword search in the open-data portal (only when the user explicitly asks for portal contents)',
+              'db (default) = search the indexed search database; portal = live keyword search in the open-data portal (only when the user explicitly asks for portal contents; never with facets)',
           },
         },
         required: ["query"],
@@ -269,7 +394,60 @@ export function buildTools(): Tool[] {
           tags: Array.isArray(args.tags) ? (args.tags as string[]) : undefined,
           portal: args.portal ? String(args.portal) : undefined,
           where: args.where === "portal" ? "portal" : "db",
+          portals: Array.isArray(args.portals) ? (args.portals as string[]) : undefined,
+          locations: Array.isArray(args.locations) ? (args.locations as string[]) : undefined,
+          groups: Array.isArray(args.groups) ? (args.groups as string[]) : undefined,
+          packages: Array.isArray(args.packages) ? (args.packages as string[]) : undefined,
+          facets: args.facets === true,
+          facetPackage: args.facetPackage ? String(args.facetPackage) : undefined,
         }),
+    },
+    {
+      // related datasets (add-faceted-dataset-search): combinations for the
+      // chat assistant — sibling resources of one dataset, similar
+      // alternates (min similarity from [SEARCH]), equivalents incl. copies
+      // in other portals and same-topic rows in other locations
+      name: "find_related_datasets",
+      description: "",
+      write: false,
+      inputSchema: {
+        type: "object",
+        properties: {
+          id: {
+            type: "string",
+            description: "document id ('portal:package:key') from a previous search_datasets result",
+          },
+          mode: {
+            type: "string",
+            enum: ["siblings", "similar", "equivalents"],
+            description:
+              "siblings = other resources of the SAME dataset (complementary formats); similar = topical alternates (never copies); equivalents = exact copies in other portals + same-topic rows in other locations (comparison use case)",
+          },
+          rows: { type: "number", description: "1..6 (default 6)" },
+          locations: { type: "array", items: { type: "string" } },
+          portals: { type: "array", items: { type: "string" } },
+          groups: { type: "array", items: { type: "string" } },
+          packages: { type: "array", items: { type: "string" } },
+        },
+        required: ["id", "mode"],
+      },
+      execute: async (args) => {
+        const mode = String(args.mode ?? "");
+        if (!["siblings", "similar", "equivalents"].includes(mode)) {
+          throw new Error('invalid mode "' + mode + '" — valid modes: siblings, similar, equivalents');
+        }
+        if (!args.id) throw new Error("missing id (document id of a previous search result)");
+        const r = await callAgentRelated({
+          id: String(args.id),
+          mode,
+          ...(args.rows ? { rows: Math.max(1, Math.min(Number(args.rows), 6)) } : {}),
+          ...(Array.isArray(args.portals) ? { portals: args.portals } : {}),
+          ...(Array.isArray(args.locations) ? { locations: args.locations } : {}),
+          ...(Array.isArray(args.groups) ? { groups: args.groups } : {}),
+          ...(Array.isArray(args.packages) ? { packages: args.packages } : {}),
+        });
+        return { mode, results: r?.results ?? [] };
+      },
     },
     {
       name: "get_dataset",

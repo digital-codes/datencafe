@@ -7,11 +7,11 @@
     "consent": false,
     "en": {
       "label": "Load CSV file",
-      "info": "Loads a CSV from a URL. Configure the url option before running — this node should be the pipeline start."
+      "info": "Loads a CSV by URL. Options (url, license, attribution). Output: the parsed table with ALL columns."
     },
     "de": {
       "label": "CSV Datei laden",
-      "info": "Lädt eine CSV von einer URL. Vor dem Start die Option url setzen — Startknoten der Pipeline."
+      "info": "Lädt eine CSV per URL. Optionen (url, license, attribution). Ausgabe: die geparste Tabelle mit ALLEN Spalten."
     },
     "expert": false,
     "exturl": true,
@@ -25,11 +25,11 @@
     "consent": false,
     "en": {
       "label": "Load JSON file",
-      "info": "Loads JSON data from a URL (object or array shape)."
+      "info": "Loads a JSON array of row objects as a table; REFUSES GeoJSON FeatureCollections (use loadgeo)."
     },
     "de": {
       "label": "JSON Datei laden",
-      "info": "Lädt JSON-Daten von einer URL (Objekt- oder Array-Form)."
+      "info": "Lädt ein JSON-Array aus Zeilenobjekten als Tabelle; lehnt GeoJSON-FeatureCollections AB (dafür loadgeo)."
     },
     "expert": false,
     "exturl": true,
@@ -48,11 +48,11 @@
     },
     "en": {
       "label": "Create point features",
-      "info": "Builds a point FeatureCollection from a properties frame (A) and a coordinate frame (B); CRS configurable."
+      "info": "Builds point geometries from table columns (lat/lon options) plus GeoJSON input."
     },
     "de": {
       "label": "Punkt-Features erzeugen",
-      "info": "Erzeugt eine Punkt-FeatureCollection aus Properties (A) und Koordinaten (B); CRS konfigurierbar."
+      "info": "Baut Punkt-Geometrien aus Tabellenspalten (lat/lon-Optionen) plus GeoJSON-Eingabe."
     },
     "expert": true,
     "exturl": false,
@@ -70,11 +70,11 @@
     },
     "en": {
       "label": "Copy geo properties",
-      "info": "Extracts the feature properties as a dataframe, plus a feature index column."
+      "info": "Geo pass-through publisher: copies the input geometry set to the store (no options)."
     },
     "de": {
       "label": "Geo-Properties kopieren",
-      "info": "Extrahiert die Feature-Properties als Dataframe, plus Feature-Index-Spalte."
+      "info": "Geo-Durchreich-Publisher: kopiert den Eingabe-Geometriesatz in den Store (keine Optionen)."
     },
     "expert": true,
     "exturl": false,
@@ -93,11 +93,11 @@
     },
     "en": {
       "label": "Merge geo properties",
-      "info": "Combines a FeatureCollection (A) with a properties dataframe (B): merge adds columns, overwrite replaces the properties."
+      "info": "Merges two GeoJSON inputs (A + B features) into one collection; publishes without options."
     },
     "de": {
       "label": "Geo-Properties mergen",
-      "info": "Verbindet eine FeatureCollection (A) mit einem Properties-Dataframe (B): merge ergänzt Spalten, overwrite ersetzt die Properties."
+      "info": "Vereint zwei GeoJSON-Eingaben (A + B Features) in einer Collection; publishes ohne Optionen."
     },
     "expert": true,
     "exturl": false,
@@ -112,11 +112,11 @@
     "out": "featureset",
     "en": {
       "label": "Load GeoJSON file",
-      "info": "Loads GeoJSON from a URL for map nodes."
+      "info": "Loads a GeoJSON FeatureCollection (geometry + attribute columns); feeds pointmap/choropleth."
     },
     "de": {
       "label": "GeoJSON Datei laden",
-      "info": "Lädt GeoJSON von einer URL für Karten-Knoten."
+      "info": "Lädt eine GeoJSON-FeatureCollection (Geometrie + Attributspalten); füttert pointmap/choropleth."
     },
     "expert": false,
     "exturl": true,
@@ -130,11 +130,11 @@
     "consent": false,
     "en": {
       "label": "Load Excel file",
-      "info": "Loads an Excel (.xlsx) from a URL."
+      "info": "Loads an .xlsx file (sheet option) as a table via the in-house xlsxReader."
     },
     "de": {
       "label": "Excel Datei laden",
-      "info": "Lädt eine Excel-Datei (.xlsx) von einer URL."
+      "info": "Lädt eine .xlsx-Datei (Sheet-Option) als Tabelle mit dem hauseigenen xlsxReader."
     },
     "expert": false,
     "exturl": true,
@@ -148,11 +148,11 @@
     "consent": false,
     "en": {
       "label": "Date description",
-      "info": "Pass-through: emits the describe-statistics of numeric columns (count, mean, std, min, quartiles, max) — needs a downstream table (e.g. tableplot) to show them."
+      "info": "Pass-through: builds a describe-statistics view (count, mean, std, min, quartiles, max per numeric column). Data itself unchanged."
     },
     "de": {
       "label": "Datenbeschreibung",
-      "info": "Durchreich-Knoten: gibt die Beschreibungs-Statistik der numerischen Spalten aus (Anzahl, Mittelwert, Std, Min, Quartile, Max) — braucht eine nachgeschaltete Tabelle (z. B. tableplot), um sie anzuzeigen."
+      "info": "Durchreich-Knoten: ergänzt eine Beschreibungs-Statistik (count, mean, std, min, Quartile, max je numerischer Spalte). Die Daten selbst bleiben unverändert."
     },
     "expert": false,
     "exturl": false,
@@ -166,11 +166,11 @@
     "consent": false,
     "en": {
       "label": "Tabular view",
-      "info": "Renders the incoming table as-is. NOT configurable — no options."
+      "info": "Table view of the incoming data as-is. NOT configurable. No outgoing port."
     },
     "de": {
       "label": "Tabellenansicht",
-      "info": "Zeigt die eingehende Tabelle unverändert. NICHT konfigurierbar — es gibt keine Optionen."
+      "info": "Tabellenanzeige der eingehenden Daten unverändert. NICHT konfigurierbar. Kein ausgehender Port."
     },
     "expert": false,
     "exturl": false,
@@ -184,11 +184,11 @@
     "consent": false,
     "en": {
       "label": "Line Chart",
-      "info": "Line chart. Axis options (e.g. xaxis) appear ONLY after data is connected — read getState first."
+      "info": "Lines per non-xaxis column (same column-becomes-series rule as barplot; set xaxis first). No outgoing port."
     },
     "de": {
       "label": "Liniendiagramm",
-      "info": "Liniendiagramm. Achsen-Optionen (z. B. xaxis) erscheinen ERST nach Datenanschluss — erst getState lesen."
+      "info": "Linien je Nicht-xaxis-Spalte (gleiche Spalten-werden-Serien-Regel wie barplot; erst xaxis setzen). Kein ausgehender Port."
     },
     "expert": false,
     "exturl": false,
@@ -202,11 +202,11 @@
     "consent": false,
     "en": {
       "label": "Bar Chart",
-      "info": "Bar chart. Axis options appear ONLY after data is connected — read getState first."
+      "info": "Bars: one group per distinct value of option xaxis; EVERY other column becomes a SERIES - a constant text column (e.g. the just-filtered Stadtteil) only duplicates bars, so drop it upstream (renamecols, empty target). stacked: 0 = grouped, 1 = stacked. No outgoing port."
     },
     "de": {
       "label": "Balkendiagramm",
-      "info": "Balkendiagramm. Achsen-Optionen erscheinen ERST nach Datenanschluss — erst getState lesen."
+      "info": "Balken: je DISTINCT-Wert der Option xaxis eine Gruppe; JEDE andere Spalte wird zur SERIE - eine konstante Textspalte (z. B. die gefilterte Stadtteil-Spalte) dupliziert nur Balken, also vorher upstream entfernen (renamecols, leeres Ziel). stacked: 0 = gruppiert, 1 = gestapelt. Kein ausgehender Port."
     },
     "expert": false,
     "exturl": false,
@@ -238,11 +238,11 @@
     "consent": false,
     "en": {
       "label": "Histogram",
-      "info": "Histogram. Options (column, bins) appear ONLY after data is connected."
+      "info": "Histogram of ONE numeric column (column option), binned by the bins option. No outgoing port."
     },
     "de": {
       "label": "Histogramm",
-      "info": "Histogramm. Optionen (Spalte, Klassen) erscheinen ERST nach Datenanschluss."
+      "info": "Histogramm über EINE numerische Spalte (Option column), Bins über die Option bins. Kein ausgehender Port."
     },
     "expert": true,
     "exturl": false,
@@ -256,11 +256,11 @@
     "consent": false,
     "en": {
       "label": "Trendline",
-      "info": "Linear regression with plot. Options appear after data is connected."
+      "info": "Linear regression fit over the connected table (x/y column options). No outgoing port."
     },
     "de": {
       "label": "Trendlinie",
-      "info": "Lineare Regression mit Diagramm. Optionen erscheinen nach Datenanschluss."
+      "info": "Lineare Regression über die angeschlossene Tabelle (x/y-Spaltenoptionen). Kein ausgehender Port."
     },
     "expert": true,
     "exturl": false,
@@ -274,11 +274,11 @@
     "consent": false,
     "en": {
       "label": "Clustering (K-Means)",
-      "info": "K-means clustering. Options (columns, k) appear after data is connected."
+      "info": "k-means clustering on numeric columns (k + column options); adds a cluster label column. No outgoing port."
     },
     "de": {
       "label": "Klassifzierung (K-Means)",
-      "info": "K-Means-Clustering. Optionen (Spalten, k) erscheinen nach Datenanschluss."
+      "info": "k-Means-Clustering über numerische Spalten (k- und Spaltenoptionen); ergänzt eine Cluster-Label-Spalte. Kein ausgehender Port."
     },
     "expert": true,
     "exturl": false,
@@ -295,11 +295,11 @@
     },
     "en": {
       "label": "Geo Map",
-      "info": "Map with the GeoJSON features of its input rendered automatically — NO options, no configuration needed. Popups show feature property 'name' (polygons) / 'NAME' (points)."
+      "info": "Map view of point data (lat/lon options over a table, or GeoJSON input). No outgoing port."
     },
     "de": {
       "label": "Karte",
-      "info": "Karte mit den GeoJSON-Features des Eingangs, automatisch gerendert — KEINE Optionen, keine Konfiguration nötig. Popups zeigen die Objekt-Eigenschaft 'name' (Polygone) bzw. 'NAME' (Punkte)."
+      "info": "Kartenansicht von Punktdaten (lat/lon-Optionen über eine Tabelle oder GeoJSON-Eingabe). Kein ausgehender Port."
     },
     "expert": false,
     "exturl": false,
@@ -385,11 +385,11 @@
     "consent": false,
     "en": {
       "label": "Add Rows",
-      "info": "Stacks the rows of two inputs (B below A). NOT configurable — no options."
+      "info": "SQL: SELECT * FROM A UNION ALL SELECT * FROM B (B rows below A). NOT configurable. For schema-identical files (totals recipe)."
     },
     "de": {
       "label": "Zeilen hinzufügen",
-      "info": "Stapelt die Zeilen zweier Eingaben (B unter A). NICHT konfigurierbar — keine Optionen."
+      "info": "SQL: SELECT * FROM A UNION ALL SELECT * FROM B (B-Zeilen unter A). NICHT konfigurierbar. Für schema-identische Dateien (Summen-Rezept)."
     },
     "expert": false,
     "exturl": false,
@@ -403,11 +403,11 @@
     "consent": false,
     "en": {
       "label": "Add columns",
-      "info": "Row-aligned two-input column combiner: per column one op (Ignore, Only-A, Only-B, Append; numeric columns additionally Add/Sub/Mul/Div), computed element-wise row i of A with row i of B. Both inputs required, row counts must match EXACTLY, no join key. Cannot create constant or literal columns — values only come from the two inputs."
+      "info": "Row-wise combiner over row index i (NO join key). Options per column: Ignore | Only-A | Only-B | Append; numeric pairs also Add | Sub | Mul | Div (element-wise, row i of A with row i of B). Row counts must match exactly; cannot create constants."
     },
     "de": {
       "label": "Spalten hinzufügen",
-      "info": "Zeilen-ausgerichteter Zwei-Eingaben-Spalten-Kombinierer: je Spalte eine Operation (Ignore, Only-A, Only-B, Append; numerische Spalten zusätzlich Add/Sub/Mul/Div), elementweise Zeile i aus A mit Zeile i aus B. Beide Eingaben nötig, Zeilenzahlen müssen EXAKT gleich sein, kein Join-Schlüssel. Kann keine Konstanten-/Literal-Spalten erzeugen — Werte kommen nur aus den beiden Eingaben."
+      "info": "Zeilenweiser Kombinierer über den Zeilenindex i (KEIN Join-Schlüssel). Optionen je Spalte: Ignore | Only-A | Only-B | Append; numerische Paare zusätzlich Add | Sub | Mul | Div (elementweise, Zeile i aus A mit Zeile i aus B). Zeilenzahlen müssen exakt passen; erzeugt keine Konstanten."
     },
     "expert": false,
     "exturl": false,
@@ -421,11 +421,11 @@
     "consent": false,
     "en": {
       "label": "Rename/drop columns",
-      "info": "Renames and/or DROPS columns: every input column is one option (name -> new name); an EMPTY target drops the column. Options appear after data is connected."
+      "info": "SQL: ALTER TABLE per column. Options: one free text per input column - rename = new name, EMPTY = DROP the column. Typical partner of selrows: drop the just-filtered column before a chart."
     },
     "de": {
       "label": "Spalten umbenennen/löschen",
-      "info": "Benennt Spalten um und/oder ENTFERNT sie: jede Eingabespalte ist eine Option (Name -> neuer Name); ein LEERES Ziel lässt die Spalte fallen. Optionen erscheinen nach Datenanschluss."
+      "info": "SQL: ALTER TABLE je Spalte. Optionen: ein Textfeld pro Eingabespalte - Umbenennen = neuer Name, LEER = Spalte ENTFERNEN. Klassischer Partner von selrows: die gefilterte Spalte vor dem Diagramm entfernen."
     },
     "expert": false,
     "exturl": false,
@@ -439,11 +439,11 @@
     "consent": false,
     "en": {
       "label": "Join Data",
-      "info": "Joins two tables on key columns (A and B). Options appear after both are connected."
+      "info": "SQL: A JOIN B ON keyA = keyB. mode: inner | left | outer. Options appear after BOTH inputs: mode + one role per column (Ignore | First | Second) - First/Second mark the JOIN keys."
     },
     "de": {
       "label": "Daten zusammenführen",
-      "info": "Verknüpft zwei Tabellen über Schlüsselspalten (A und B). Optionen erscheinen nach Anschluss beider Tabellen."
+      "info": "SQL: A JOIN B ON keyA = keyB. mode: inner | left | outer. Optionen nach BEIDEN Eingaben: mode + je Spalte eine Rolle (Ignore | First | Second) - First/Second markiert die JOIN-Schlüssel."
     },
     "expert": true,
     "exturl": false,
@@ -457,11 +457,11 @@
     "consent": false,
     "en": {
       "label": "Get group item values",
-      "info": "Emits the DISTINCT values of one column as a single-column list — data classes for SelectRows port B. NOT an aggregation: it never sums or averages (use aggvalues for GROUP BY totals)."
+      "info": "SQL: SELECT DISTINCT group FROM A - the option group's distinct values as ONE column. NOT an aggregation (totals: aggvalues). Feeds selrows port B."
     },
     "de": {
       "label": "Gruppenwerte holen",
-      "info": "Gibt die DISTINCT-Werte einer Spalte als einspaltige Liste aus — Datenklassen für SelectRows Port B. KEINE Aggregation: es wird nichts summiert oder gemittelt (dafür aggvalues)."
+      "info": "SQL: SELECT DISTINCT group FROM A - die DISTINCT-Werte der Gruppen-Option als EINE Spalte. KEINE Aggregation (Summen: aggvalues). Speist selrows Port B."
     },
     "expert": true,
     "exturl": false,
@@ -475,11 +475,11 @@
     "consent": false,
     "en": {
       "label": "Aggregate values (GROUP BY)",
-      "info": "SQL GROUP BY: mark the key columns as Group (several allowed), then Sum/Count/Min/Max/Mean/Median per numeric value column; every other column is either a key or dropped (Ignore). Missing values in aggregate columns get the node fillna strategy (0/Backfill/Forwardfill). Options appear after data is connected."
+      "info": "SQL: SELECT <Group keys>, AGG(values) FROM A GROUP BY keys. Options per column: Group | Ignore | Sum | Count | Min | Max | Mean | Median (aggregates on numerics only), plus fillna = 0 | Backfill | Forwardfill. Output: one row per distinct key combination."
     },
     "de": {
       "label": "Werte aggregieren (GROUP BY)",
-      "info": "SQL GROUP BY: Schlüsselspalten auf Group setzen (mehrere erlaubt), dann Sum/Count/Min/Max/Mean/Median je numerischer Wertspalte; jede andere Spalte ist entweder Schlüssel oder wird entfernt (Ignore). Fehlende Werte in Aggregatspalten werden nach der fillna-Strategie des Knotens gefüllt (0/Backfill/Forwardfill). Optionen erscheinen nach Datenanschluss."
+      "info": "SQL: SELECT <Group keys>, AGG(values) FROM A GROUP BY keys. Optionen je Spalte: Group | Ignore | Sum | Count | Min | Max | Mean | Median (Aggregate nur Numerics), dazu fillna = 0 | Backfill | Forwardfill. Ausgabe: eine Zeile je Schlüsselkombination."
     },
     "expert": true,
     "exturl": false,
@@ -529,11 +529,11 @@
     "consent": false,
     "en": {
       "label": "Select rows",
-      "info": "Filters rows of A by a class value: mode/columns/filter. Port B (optional) carries the value list — e.g. from selvalues."
+      "info": "SQL: SELECT * FROM A WHERE columns <mode> filter. mode: equal | not equal | less | less or equal | greater | greater or equal. Keeps ALL columns - the filter column STAYS (one distinct value). Remove it downstream (renamecols with empty target) when a chart must not slice by it. Port B (optional) takes a 1-column value list, e.g. selvalues output."
     },
     "de": {
       "label": "Zeilen auswählen",
-      "info": "Filtert Zeilen von A nach einem Klassenwert: mode/columns/filter. Port B (optional) trägt die Werteliste — z. B. von selvalues."
+      "info": "SQL: SELECT * FROM A WHERE columns <mode> filter. mode: equal | not equal | less | less or equal | greater | greater or equal. Behält ALLE Spalten - die Filterspalte BLEIBT (ein einziger Wert). Dahinter ENTFERNEN (renamecols mit leerem Ziel), wenn ein Diagramm nicht danach slizen soll. Port B (optional): einspaltige Werteliste, z. B. der Ausgang von selvalues."
     },
     "expert": true,
     "exturl": false,
@@ -547,11 +547,11 @@
     "consent": false,
     "en": {
       "label": "Select group values",
-      "info": "Emits the DISTINCT values of one column as a single-column list — data classes for SelectRows port B."
+      "info": "SQL: SELECT DISTINCT columns FROM A - one column of data classes for selrows port B. Reveal happens on first data; the list PUBLISHES after the node is configured (next update)."
     },
     "de": {
       "label": "Gruppenwerte auswählen",
-      "info": "Gibt die EINDEUTIGEN Werte einer Spalte als einspaltige Liste aus — Datenklassen für Zeilen auswählen (Port B)."
+      "info": "SQL: SELECT DISTINCT columns FROM A - eine Spalte mit Datenklassen für selrows Port B. Reveal beim ersten Datenanschluss; die Liste VERÖFFENTLICHT erst nach dem Konfigurieren (nächstes Update)."
     },
     "expert": true,
     "exturl": false,
@@ -727,11 +727,11 @@
     "consent": false,
     "en": {
       "label": "Random Data Generator",
-      "info": "Generates random numbers (demo data). Static options: cols (outputs), text, rows, period, run=1 to start."
+      "info": "Random data generator (seed option) - small synthetic tables for demos. No incoming port."
     },
     "de": {
       "label": "Zufallsdaten Generator",
-      "info": "Erzeugt Zufallszahlen (Demodaten). Statische Optionen: cols (Ausgänge), text, rows, period, run=1 zum Start."
+      "info": "Zufalls-Datengenerator (Seed-Option) - kleine synthetische Tabellen für Demos. Kein eingehender Port."
     },
     "expert": false,
     "exturl": false,
@@ -745,11 +745,11 @@
     "consent": false,
     "en": {
       "label": "IoT Realtime",
-      "info": "Receives realtime WebSocket data topic-wise. Static options: endpoint, device, pwd, run."
+      "info": "Streaming source (push interval). Output grows; inputs have no incoming port."
     },
     "de": {
       "label": "IoT Echtzeit",
-      "info": "Empfängt Realtime-Daten per WebSocket. Statische Optionen: endpoint, device, pwd, run."
+      "info": "Streaming-Quelle (Push-Intervall). Ausgabe wächst; Eingaben haben keinen eingehenden Port."
     },
     "expert": true,
     "exturl": false,

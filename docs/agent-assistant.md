@@ -431,6 +431,96 @@ php tools/ckanCrawl.php --portal readi --limit 5
   #             corpus: crawled_at stamped, license/location/geo NULL)
   ```
 
+### 3a. Facet filters, facets metadata and related modes
+(add-faceted-dataset-search change, dcaf corpus 2026-12-16)
+
+The index is structured: 11,310 documents over bw (9,982) / ka-tp (788) /
+readi (540), 13 CKAN groups, 8 mapped locations (karlsruhe 788, ettlingen
+237, bretten 126, rastatt 65, baden-baden 37, bruchsal 18, rheinstetten
+15, stutensee 14), 2,361 packages, 571 duplicate groups. The search
+endpoint addresses that structure additively — legacy three-field requests
+behave unchanged (verified side-by-side against the HEAD endpoint).
+
+**Facet filters** (`agentSearch.php` request): `portals`, `locations`,
+`groups`, `packages` (string arrays, ≤12 values; OR within a field, AND
+across fields; legacy `portal` string AND-joins `portals`). Filters are
+hard conditions inside the ANN pool AND the rerank query; malformed input
+answers 400 naming the field.
+
+**Facet metadata**: `facets: true` adds a top-level `facets` object;
+`rows: 0` + `facets: true` is a facets-only bootstrap (no ANN query, no
+embedding call — the pane requests chip values this way, once per
+session). Portal/location/group facets carry `{value, count}` (cap 20,
+count-ordered, name tie-break), each honoring every OTHER filter field
+(own dimension excluded, like CKAN `facet.field`); `facetPackage` +
+match string returns a bounded package typeahead (≤10 entries with a
+sample title; empty match → `[]`).
+
+```bash
+TOKEN=$(php ... )   # as above
+curl -X POST http://127.0.0.1:80/php/agentSearch.php \
+     -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+     -d '{"query":"Kindergarten","rows":2,"locations":["karlsruhe"]}'
+# -> results restricted to location karlsruhe across portals
+curl -X POST http://127.0.0.1:80/php/agentSearch.php \
+     -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+     -d '{"query":"","rows":0,"facets":true}'
+# -> {"status":"ok","results":[],"facets":{"portals":[{bw 9982},{ka-tp 788},
+#     {readi 540}],"locations":[8 cities with counts],"groups":[13 slugs],
+#     "packages":[]}}
+curl ... -d '{"query":"","rows":0,"facets":true,"facetPackage":"spielplatz"}'
+# -> packages facet: <=10 values (spielflachenversorgung 6, spielplatze 1,
+#    ...) under the other active filters
+```
+
+**Related modes** (`agentRelated.php`, JWT-gated, no embedding endpoint —
+uses the seed row's stored embedding): body `{id, mode, rows? ≤6,
+portals?/locations?/groups?/packages?}` — `id` is a document id from a
+previous search result.
+
+- `siblings`: other resources of the SAME CKAN dataset (same `dataset_id`,
+  fallback same portal+package), ranked by cosine distance to the seed —
+  complementary formats of one dataset.
+- `similar`: nearest neighbors with cosine ≥ `[SEARCH] relatedMinSimilarity`
+  (default 0.55), excluding the seed's own dataset and duplicate group —
+  topical alternates, never copies.
+- `equivalents`: exact copies via `dup_groups` FIRST, then title twins
+  (title word-similarity ≥ 0.55, blended 0.5·trigram + 0.5·vector) in a
+  different portal or location, best match per portal+location — the
+  "gleiche Kennzahl für Stadt A vs. Stadt B" teaching move. Area filters
+  that would exclude the seed answer 400; unknown seed ids answer 404.
+
+```bash
+curl -X POST http://127.0.0.1:80/php/agentRelated.php \
+     -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+     -d '{"id":"ka-tp:freies-parken:bdc0b0d0f8b5","mode":"equivalents","rows":3}'
+# -> bw copies first (dup_count 3), then title twins with related_score
+```
+
+**Filter chips in the pane** (`AgentPane.vue`): portal single-select +
+location/group toggle chips with corpus counts, one "reset" chip; values
+bootstrap once per session from the facets mode. Toggling a chip scopes
+the next `search_datasets` call deterministically (client injection,
+`searchFilters.ts` store; explicit tool arguments override chips; the
+active scope appears as one bounded `ACTIVE FILTERS` line in the system
+context). Search results group per dataset in the chat (one card per
+package; sibling formats ride inside the card as `variants`), and cards
+carry `location` / `dupCount` / `related` + `relatedScore` metadata.
+
+**Credits**: the facet/related mechanics follow published patterns —
+ParadeDB `pg_search` (in-Postgres faceting), Supabase's hybrid-search
+guidance (filter-partitioned vector+lexical fusion), CKAN
+`package_search` facet semantics (count-under-filters,
+own-dimension-exclusion), pgvector's HNSW/index-filter behavior, and the
+community facet-widget conventions (Solr/Meilisearch/Typesense).
+Concepts only, no copied code — see the README "Credits & Prior Art"
+section for links and licenses.
+
+**Out-of-scope notes for the next agentChat change** (from the
+2026-12-15/16 interaction log): deduplicate the model fallback chain (an
+unknown model name was retried as its own fallback before moving on) and
+give the pane a distinct "model not found" message.
+
 ### 4. CKAN keyword search (no index needed)
 
 `package_search`/`package_show` ride the phase-05 transport: direct fetch

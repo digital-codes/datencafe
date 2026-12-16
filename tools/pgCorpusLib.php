@@ -8,6 +8,13 @@ declare(strict_types=1);
 // crawls) so both CLIs map columns byte-identically; extraction moved the
 // helpers verbatim (no behavior change; steps Documented in the archived
 // change add-ckan-crawler-dup-groups).
+//
+// (faceted-dataset-search change): also requires the shared search-row
+// column list (public/php/searchRowLib.php — one definition used by the
+// CLI tooling here AND the two search endpoints) and extends applySchema
+// with the facet-count b-tree indexes (location, group_name).
+
+require_once __DIR__ . '/../public/php/searchRowLib.php';
 
 function out(string $m): void { echo $m . "\n"; }
 function fail(string $m, int $code = 1): never { fwrite(STDERR, "error: $m\n"); exit($code); }
@@ -358,6 +365,11 @@ function applySchema(?PDO $pdo, int $dim, bool $dryRun): void
     $idx = [
         "CREATE INDEX IF NOT EXISTS datasets_title_trgm ON datasets USING gin (title gin_trgm_ops)",
         "CREATE INDEX IF NOT EXISTS datasets_notes_trgm ON datasets USING gin (notes_description gin_trgm_ops)",
+        // facet-count b-trees (faceted-dataset-search change D6): the
+        // GROUP BY facet queries scan the filtered partition via these
+        // instead of sequencing every dimension
+        "CREATE INDEX IF NOT EXISTS datasets_location_btree ON datasets (location)",
+        "CREATE INDEX IF NOT EXISTS datasets_group_btree ON datasets (group_name)",
     ];
     if ($dryRun) {
         out("DDL: CREATE TABLE IF NOT EXISTS licenses (id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY, uri text NOT NULL UNIQUE, label text)");

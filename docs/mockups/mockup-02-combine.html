@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup 02 — Daten kombinieren</title>
+<style>
+  :root{
+    --bg:#f5f6f8; --pane:#ffffff; --border:#d8dbe2; --ink:#1f2430; --soft:#5b6472;
+    --accent:#2f6f4f; --accent2:#154ec1; --chip:#eef1f6; --chipOn:#2f6f4f; --chipOnInk:#fff;
+    --user:#e8f0fe; --warnbg:#fff7e8; --warn:#8a5a00;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,Segoe UI,Roboto,sans-serif}
+  header{padding:14px 20px;background:#fff;border-bottom:1px solid var(--border)}
+  header h1{margin:0;font-size:16px}
+  header p{margin:4px 0 0;color:var(--soft);font-size:12.5px}
+  .wrap{max-width:880px;margin:18px auto;padding:0 16px 60px}
+  .pane{background:var(--pane);border:1px solid var(--border);border-radius:12px;overflow:hidden}
+  .paneHead{display:flex;align-items:center;gap:8px;padding:8px 14px;border-bottom:1px solid var(--border);font-size:13px;font-weight:600}
+  .badge,.chipBase{font-size:11.5px;border:1px solid var(--border);border-radius:999px;padding:2px 10px;color:var(--soft)}
+  .spacer{flex:1}
+  .list{padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+  .msg.user .body{align-self:flex-end;background:var(--user);border-radius:10px 10px 2px 10px;padding:8px 12px;max-width:80%}
+  .msg.assistant .body{align-self:flex-start;border-radius:10px 10px 10px 2px;padding:8px 6px;max-width:94%}
+  .msg{display:flex;flex-direction:column}
+  .trace{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0}
+  .tchip{font-size:11px;border-radius:999px;border:1px solid var(--border);padding:1px 9px;opacity:.9}
+  .tchip.ok{border-color:var(--accent);color:var(--accent)}
+  .card{border:1px solid var(--border);border-radius:8px;padding:8px 12px;margin-top:6px;max-width:96%;display:flex;flex-direction:column;gap:3px}
+  .card.rec{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+  .card b{font-size:13.5px}
+  .card .meta{font-size:11px;color:var(--soft)}
+  .card .kind{font-size:10.5px;text-transform:uppercase;letter-spacing:.4px;color:var(--accent2);font-weight:600}
+  .card.warn{background:var(--warnbg);border-color:var(--warn)}
+  .plan{border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin-top:6px;max-width:96%}
+  .plan ol{margin:6px 0 10px 18px;padding:0;font-size:13px}
+  .plan li{margin:3px 0}
+  .plan .mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;background:#f2f4f8;padding:1px 5px;border-radius:4px}
+  .approve{align-self:flex-start;border:1px solid var(--accent);color:var(--accent);background:#fff;border-radius:8px;padding:6px 14px;font-weight:600;cursor:pointer}
+  .connect{font-size:11.5px;color:var(--soft);display:flex;gap:10px;flex-wrap:wrap;margin-top:8px;border-top:1px dashed var(--border);padding-top:7px}
+  .flow{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11.5px;margin-top:6px}
+  .flow > span{border:1px solid var(--border);border-radius:6px;padding:2px 8px;background:#fbfcfe}
+  .flow > i{color:var(--soft);font-style:normal}
+  .note{margin-top:18px;border-left:4px solid var(--accent2);background:#fff;padding:10px 14px;font-size:12.5px;color:var(--soft)}
+  .note b{color:var(--ink)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Mockup 02 · Kombinieren von Daten — verwandte Datensätze, Ersatzkandidaten, Kombipläne</h1>
+  <p>Fortsetzung von Mockup 01 · die Werkzeuge <code>find_related_datasets</code> (siblings / similar / equivalents) und der Bauplan-Chip · echte Datensätze aus dem Korpus</p>
+</header>
+
+<div class="wrap">
+  <div class="pane">
+    <div class="paneHead">
+      <span>datencafe-Assistenz</span>
+      <span class="badge">Qwen/Qwen4-35B-A3B · remote</span>
+      <span class="spacer"></span>
+      <span class="chipBase">Ort: karlsruhe ✓</span>
+      <span class="chipBase">Filter zurücksetzen</span>
+    </div>
+
+    <div class="list">
+      <div class="msg user"><div class="body">Nimm die Spielflächenversorgung.</div></div>
+
+      <div class="trace">
+        <span class="tchip">Ressource geprüft</span>
+        <span class="tchip ok">Verwandte gesucht · siblings</span>
+        <span class="tchip ok">Verwandte gesucht · equivalents</span>
+      </div>
+
+      <div class="msg assistant"><div class="body">
+        <b>Spielflächenversorgung</b> (ka-tp, karlsruhe) enthält die bespielbare Fläche je Stadtteil und Jahr
+        (Spalten: <code>Stadtteil</code>, <code>Jahr</code>, <code>Bespielbare Fläche (m²)</code>, Jahre 2014–2020).
+        Verwandtes im Korpus — jede Karte nennt, warum sie passt:
+        <div class="card rec">
+          <span class="kind">siblings · gleicher Datensatz</span>
+          <b>3 CSV-Ressourcen desselben Datensatzes</b>
+          <span class="meta">alle csv · ka-tp + bw</span>
+          <span>Gleiches Schema, weitere Ressourcen des Datensatzes — hier genügt die Haupt-CSV.</span>
+        </div>
+        <div class="card">
+          <span class="kind">equivalents · Gegenstück in anderem Portal/Stadt</span>
+          <b>Freies Parken · Spielplätze nach Anzahl Kinder (Einzugsbereich 200m/400m)</b>
+          <span class="meta">csv · bw</span>
+          <span>Gleiche Thematik im Landesportal — als Gegenprobe brauchbar.</span>
+        </div>
+        <div class="card">
+          <span class="kind">similar · thematisch nah (Kosinus ≥ 0,55)</span>
+          <b>Altersstruktur der Bevölkerung</b>
+          <span class="meta">csv · ka-tp · karlsruhe</span>
+          <span>Bevölkerungs-Größen je Stadtteil und Jahr (Altersgruppen) — der Nenner für eine Pro-Kopf-Kennzahl.</span>
+        </div>
+        <span>Kombivorschlag: <b>Spielplatzfläche pro Kind unter 12 Jahren je Stadtteil und Jahr</b>, danach Tabelle + Choropleth-Karte (siehe Mockup 03).</span>
+      </div></div>
+
+      <div class="msg user"><div class="body">Ja, genau. Pro Kind unter 12.</div></div>
+
+      <div class="card warn">
+        <span class="kind">Datenhinweis</span>
+        <b>„unter 12 Jahren“ gibt es nicht als eigene Altersgruppe</b>
+        <span style="font-size:12.5px">Der Datensatz <i>Altersstruktur der Bevölkerung</i> trennt nach unter 3 / 3–6 / 6–15 Jahren.
+        Ich schlage eine Näherung vor: unter 3 + 3–6 + 6–15 <b>anteilig 6/9</b> für den 6–15-Anteil unter 12.
+        Alternative: nur die 6–15-Gruppe verwenden (unterschätzt <12) oder auf <i>unter 15</i> ausweichen (exakt, aber andere Frage).
+        Sag mir, welche Variante — als Lernmoment lohnt der Blick auf die unterschiedliche Definition!</span>
+      </div>
+
+      <div class="msg user"><div class="body">Nimm die Näherung.</div></div>
+
+      <div class="msg assistant"><div class="body">
+        Plan (5 Schritte):
+        <div class="plan">
+          <ol>
+            <li><span class="mono">addNode loadcsv</span> — Spielflächenversorgung (ka-tp-CSV, Stadtteil · Jahr · m²)</li>
+            <li><span class="mono">addNode loadcsv ×3</span> — Altersstruktur: unter 3, 3–6, 6–15 (ka-tp-CSVs, Stadtteil · Jahr · Personen)</li>
+            <li><span class="mono">addcols</span> — pro Alters-CSV: <code>Kindergruppe</code> anlegen (Nenner), 6–15 mit Faktor 6/9 multipliziert</li>
+            <li><span class="mono">joindata</span> — Spielflächen ⋈ Altersstruktur über <code>Stadtteil + Jahr</code></li>
+            <li><span class="mono">tableplot</span> — Kennzahl <code>Fläche je Kind</code> = m² / Kinder<sub>&lt;12</sub>, geordnet nach Stadtteil</li>
+          </ol>
+          <div class="flow">
+            <span>N5 loadcsv · Spielflächen</span><i>→</i>
+            <span>N9 joindata</span><i>→</i>
+            <span>N10 tableplot</span>
+          </div>
+          <div class="connect">N6/N7/N8 loadcsv · Altersstruktur → N9 · Join-Schlüssel: <code>Stadtteil</code>, <code>Jahr</code> (inner, beide Jahre 2014–2020)</div>
+          <button class="approve">Plan freigeben</button>
+        </div>
+      </div></div>
+
+      <div class="msg user"><div class="body" style="font-size:11.5px;opacity:.75;">[klickt „Plan freigeben“]</div></div>
+
+      <div class="trace">
+        <span class="tchip ok">Knoten hinzugefügt ×5</span>
+        <span class="tchip ok">Knoten konfiguriert ×5</span>
+        <span class="tchip ok">Knoten verbunden ×5</span>
+        <span class="tchip">Ressource geprüft ×2</span>
+      </div>
+
+      <div class="msg assistant"><div class="body">
+        Fertig. <b>N10 (tableplot)</b> zeigt m² je Kind für alle 27 Karlsruher Stadtteile (Jahre 2014–2020).
+        Nächste Schritte, wenn du magst: Choropleth-Ansicht mit Jahreschip (Mockup 03), oder die
+        <b>equivalents</b>-Kopie in <i>bw</i> als Gegenprobe laden und die Werte vergleichen.
+      </div></div>
+    </div>
+
+    <div class="filters" style="display:flex;flex-wrap:wrap;gap:6px;padding:10px 14px;border-top:1px solid var(--border);background:#fafbfd">
+      <div class="fgroup"><span class="flabel">Verwandt</span>
+        <span class="fchip"> Gleicher Datensatz</span><span class="fchip">Ähnliche Datensätze</span><span class="fchip">Anderer Ort / Portal</span>
+      </div>
+    </div>
+
+    <div class="input">
+      <textarea rows="2" placeholder="Frag die Assistenz …"></textarea>
+      <button style="border:none;background:var(--accent);color:#fff;border-radius:8px;padding:0 16px;cursor:pointer">➤</button>
+    </div>
+  </div>
+
+  <div class="note">
+    <b>About this mockup (EN).</b> Combination assistance rides the new
+    <code>find_related_datasets</code> tool: <i>siblings</i> (resources of the
+    SAME dataset, complementary formats), <i>similar</i> (topical alternates
+    via embedding ≥ relatedMinSimilarity) and <i>equivalents</i> (dup-group
+    copies + title twins in another portal/location — the teaching framing
+    “die gleiche Kennzahl für eine andere Stadt”. The “unter 12 isn’t an age
+    band” disclosure is deliberate prompt behavior: the assistant names the
+    approximation honestly and lets the learner pick (log evidence: the
+    assistant formerly joined silently and dead-branched, agent.log
+    17:04–17:08, N9/N15/N20 dead nodes removed afterwards). The related-mode
+    chips mirror the three tool modes.
+  </div>
+</div>
+</body>
+</html>

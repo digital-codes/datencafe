@@ -21,6 +21,10 @@ Daten.Cafe aims to provide basic knowledge in data literacy in a simple way. Fre
 
 Visit the prototye to get more information on idea and current implementation status.
 
+## License
+
+Distributed under the **Permissive Software License with AI Notice (PSL-1.3)** — see [LICENSE](LICENSE); the same license as the [riski](https://github.com/digital-codes/riski) project. Copyright (c) 2026 Andreas Kugel, to the extent copyright exists.
+
 
 ## Framework and Libraries
 
@@ -145,13 +149,44 @@ choice-preservation contract on import are documented in
 ## Agent assistant
 
 A chat assistant in the workbench reads the pipeline, searches open-data
-portals (CKAN keyword + hybrid Postgres vector/trigram search) and edits
+portals (CKAN keyword + hybrid Postgres vector/trigram search with facet
+filters and related-dataset modes) and edits
 the design through
 the app's validated node paths — with plans the learner approves, trace
 entries for every call and undoable steps. Setup (config.ini tiers, index
 build, prompts) lives in [docs/agent-assistant.md](docs/agent-assistant.md)
 (modernization phase 08); curated procedures/skills (recipes + the roadmap
 to real MCP skills) in [docs/agent-skills.md](docs/agent-skills.md).
+
+### Credits & Prior Art
+
+The dataset-search improvement (facet filters, facet counts, related
+dataset modes) follows published patterns; concepts only — no code was
+copied. Thank you to:
+
+- **[ParadeDB `pg_search`](https://github.com/paradedb/paradedb)**
+  (Apache-2.0) — in-Postgres faceting/aggregates shaped the "one system"
+  approach of the facet endpoint.
+- **[Supabase hybrid search](https://supabase.com/docs/guides/ai)**
+  (Apache-2.0) — vector + lexical fusion with one SQL function and filter
+  plumbing; the filter-partitioned ANN pool refinement follows their
+  documented guidance.
+- **[CKAN](https://docs.ckan.org)** (`package_search` facet semantics,
+  AGPLv3; concept reference only) — count-under-filters and
+  own-dimension-exclusion facet behavior; the related modes generalize
+  CKAN's dataset/resource relations.
+- **[pgvector](https://github.com/pgvector/pgvector)** (PostgreSQL
+  License, Andrew Kane) — HNSW similarity search, `<=>` operators and the
+  index-filtering behavior this endpoint leans on.
+- **Faceted-navigation UI conventions** — the chip/count idiom common to
+  Solr, [Meilisearch](https://www.meilisearch.com) (MIT) and
+  [Typesense](https://typesense.org) (GPL-3.0) facet widgets.
+- **Reciprocal Rank Fusion** (Cormack et al., SIGIR 2009) — considered
+  and rejected for ranking (the weighted vector/trigram blend stays);
+  credited as prior art.
+
+The project is distributed under [PSL-1.3](LICENSE), the same permissive
+license-with-AI-notice as [riski](https://github.com/digital-codes/riski).
 
 
 ## Development
