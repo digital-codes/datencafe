@@ -95,7 +95,7 @@ since the last chat request; in-web-root log paths are refused.
 - `[DB]` — Postgres connection of the search backend: `dbname`, `dbuser`,
   `dbpass` (+ optional `dbhost`/`dbport`, default `127.0.0.1:5432`). The
   database needs the `pgvector` and `pg_trgm` extensions (created once by
-  the operator); the `agent_docs` schema + indexes are created
+  the operator); the `datasets` schema + indexes are created
   idempotently by `tools/pgImport.php`.
 - `[SEARCH]` — hybrid relevance weights: `vectorWeight` and
   `trigramWeight` (default 1, ≥ 0, not both 0). One query ranks by
@@ -108,7 +108,7 @@ since the last chat request; in-web-root log paths are refused.
   live CKAN keyword search.
 - Word blacklist (owner decision 2026-12-15) — `public/php/blacklist.json`
   (committed; `{portals: [{name, url, words}]}`, `name` = portal id of
-  `agent_docs`/datasets template, `url` = base URL for documentation):
+  `datasets`/datasets template, `url` = base URL for documentation):
   blacklisted query words (case-insensitive, exact word match) never
   contribute to the trigram signal for that portal; with no portal scope
   the union of all lists applies; a missing/invalid file disables
@@ -227,9 +227,12 @@ smaller (fast) test index. Where the files land:
 | source | location | contents |
 |---|---|---|
 | flat store (`agentIndex.py`) | `--out-dir` (e.g. `/tmp/opencode/agentStore`, default `/var/lib/datencafe/agent`) | `vectors.bin` (fp32 row-major), `meta.jsonl` (one JSON doc per row: portal/package/title/notes/url/file/group), `dim.json` |
-| Postgres (`tools/pgImport.php`) | the `[DB]` database | `licenses` table (id, uri UNIQUE, label) + `agent_docs` table (`... license_id -> licenses.id, crawled_at/date/latest timestamptz, location text, geo jsonb, embedding vector(dim)`, HNSW cosine index, trigram GIN on title/notes_description) |
+| Postgres (`tools/pgImport.php`, `tools/ckanCrawl.php`) | the `[DB]` database | `licenses` table (id, uri UNIQUE, label) + `datasets` table (`... license_id -> licenses.id, crawled_at/date/latest timestamptz, location text, geo jsonb, name/rid/dataset_id, dup_group_id -> dup_groups.id, embedding vector(dim)`, HNSW cosine index, trigram GIN on title/notes_description) |
 
-### 2. Import into Postgres (`tools/pgImport.php`)
+### 2. Fill the corpus: offline harvest (`tools/pgImport.php`) and live crawls (`tools/ckanCrawl.php`)
+
+`php tools/pgCorpusLib.php` is only a library — the two CLIs share it so
+harvest-file imports and live crawls map columns byte-identically.
 
 `php tools/pgImport.php` creates and migrates the schema idempotently —
 including the normalized `licenses` table, the guarded
@@ -327,6 +330,73 @@ re-embed — mimetype is not embedded text); earlier "intentional oddity"
 wording about `de/graphiql` rows described this bug, not a feature. Resource
 `format` values from CKAN would be the precise signal — hand-over: export
 them in the harvest scripts.
+
+**Duplicate-group association (2026-12-16)**: resources with identical
+(name, url) — the same distribution linked from several portals, e.g.
+`mobil.trk.de` geoserver services in ka-tp AND bw — are LINKED, never
+skipped: each such identity forms one `dup_groups` row and its members
+reference it (`datasets.dup_group_id`), >2 copies supported. Membership
+is recomputed idempotently after every crawl/sync/import; search results
+carry `dup_count` (number of OTHER copies, null outside groups) so the
+agent can say "2 more copies exist (bw, readi)".
+
+### 2b. Crawl live CKAN portals (`tools/ckanCrawl.php`)
+
+Fills the index directly from the portal APIs — metadata only, **no
+downloads** (the mirroring side of the Python reference scripts stays
+out; the ka-tp compatible fixes are metadata-level: package
+`3d-gebaudemodell-der-stadt-karlsruhe` skipped, ArcGIS/geoportal query
+URLs stored verbatim). Retrieval rides paged `package_search` (one
+request per ~1,000 datasets, not one per dataset) and every crawl flows
+through the sync engine: members-only metadata refresh for unchanged
+rows, re-embed only for changed/new; duplicates get linked (above).
+Collective portals (readi = the Technologieregion data space) map their
+member cities into `location` from the dataset's organization (Stadt X →
+x; cross-city buckets stay NULL). Portals + skip list live in the
+deployment `config.ini` `[CRAWL]` section (committed example).
+
+```bash
+# first fill of a portal (embeds each resource once):
+php tools/ckanCrawl.php --portal readi
+php tools/ckanCrawl.php --portal ka-tp --location karlsruhe   # live diff; batch location default for org-less rows
+# preview without writes/embeds:
+php tools/ckanCrawl.php --portal bw --dry-run
+# restrict to a few datasets while testing:
+php tools/ckanCrawl.php --portal readi --limit 5
+
+# NOTE (portal regression, 2026-12-16): daten-bw.de no longer answers the
+# CKAN Action API from the root path (Next.js front, HTTP 404/403) — the bw
+# corpus stays on the owner's March harvest until the portal or its API
+# location changes; update portals[bw] in config.ini when it returns.
+# Hunted 2026-12-16 (closure): www.daten-bw.de AND www-test.daten-bw.de
+# answer 404 on every conventional CKAN path (/api/3/action/*, /api/rest,
+# .json variants) and DCAT endpoints (/catalog.[xml|rdf], /data.json,
+# /dcat.json, /dataset/*.rdf); the SPA search routes (/suche,
+# /erweitertesuche) WAF-block non-browser clients (403). The test front's
+# FAQ (www-test.daten-bw.de/informationen/faq) PROMISES a login-free CKAN
+# API ("Metadaten werden bei daten.bw in CKAN verwaltet..."), but neither
+# host exposes it yet and the test front carries a placeholder page — the
+# API is mid-migration. The crawler is ready: once the endpoint appears,
+# set portals[bw] in config.ini and run as usual.
+
+# daily maintenance (crontab, e.g. /etc/cron.d/datencafe-crawl — crawl by
+# root url from config.ini [CRAWL]; no --prune: deletions stay a review
+# decision; BW blocks nothing else, hence chained with ';' not '&&'):
+#   17 5 * * * cd <repo> && { php tools/ckanCrawl.php --portal readi; \
+#     php tools/ckanCrawl.php --portal ka-tp --location karlsruhe; \
+#     php tools/ckanCrawl.php --portal bw; true; } >> /var/log/datencafe/crawl.log 2>&1
+
+# WARNING (ka-tp, learned 2026-12-16): NEVER refresh ka-tp from the March
+# harvest file with pgImport --sync — items1-normal-karlsruhe.json is a
+# frozen snapshot and re-writing it over a live-crawled corpus reverts the
+# live metadata (it happened once and needed a re-crawl repair). ka-tp
+# refreshes go through tools/ckanCrawl.php only; file syncs remain for bw
+# (until its API returns) and new cold-import portals.
+
+# INDEX TABLE: agent_docs was renamed to datasets (2026-12-16); indexes
+# follow (datasets_pkey / datasets_title_trgm / datasets_notes_trgm /
+# datasets_embedding_hnsw).
+```
 
 ### 3. Use in the app and in tests
 

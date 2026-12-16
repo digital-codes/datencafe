@@ -1,5 +1,5 @@
 {
-  "_doc": "Per-portal word blacklist for public/php/agentSearch.php (search pg-migration). A query word listed here (case-insensitive, exact word match after punctuation stripping) NEVER contributes to the trigram signal for that portal, so generic words like 'Karlsruhe' cannot rank rows on a portal that carries them everywhere. 'name' must match the portal id stamped in agent_docs (and the datasets template id); 'url' is the portal base URL for documentation only. When the request scopes NO portal, the UNION of all lists applies. Safe to commit — no secrets. If this file is missing or unreadable, every word is allowed (search keeps working).",
+  "_doc": "Per-portal word blacklist for public/php/agentSearch.php (search pg-migration). A query word listed here (case-insensitive, exact word match after punctuation stripping) NEVER contributes to the trigram signal for that portal, so generic words like 'Karlsruhe' cannot rank rows on a portal that carries them everywhere. 'name' must match the portal id stamped in datasets (and the datasets template id); 'url' is the portal base URL for documentation only. When the request scopes NO portal, the UNION of all lists applies. Safe to commit — no secrets. If this file is missing or unreadable, every word is allowed (search keeps working).",
   "portals": [
     {
       "name": "ka-tp",

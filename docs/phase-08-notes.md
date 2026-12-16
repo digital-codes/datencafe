@@ -30,7 +30,7 @@ flow and journal-backed undo.
 - **Corpus reset + search metadata (2026-12-16, OpenSpec change
   `add-license-and-crawl-metadata`)**: after the govdata import (~500k rows)
   proved too large for the teaching tool (DB dumped by the owner 2026-12-16
-  first), the corpus was reset and enriched. `agent_docs` gained a
+  first), the corpus was reset and enriched. `datasets` gained a
   normalized `licenses` table (unique harvest `license_id` uris,
   human-readable labels, NULL for unknown/empty), provenance columns
   `crawled_at` (per-batch portal-crawl wall time, `--crawled`,
@@ -55,7 +55,7 @@ flow and journal-backed undo.
   `add-incremental-dataset-sync`)**: document ids are content-derived
   (`<portal>:<package>:<key12>` from resource name+url; ties via the
   notes/created bundle; `<portal>:<rid>` once harvests export the CKAN
-  resource uuid) and `agent_docs` gained `name`/`rid`/`dataset_id`
+  resource uuid) and `datasets` gained `name`/`rid`/`dataset_id`
   (the dataset uuid rides the search response for by-id `package_show`
   update checks). `--sync` classifies a fresh harvest against the corpus —
   unchanged rows skip the embedding endpoint (metadata refresh only),
@@ -66,6 +66,29 @@ flow and journal-backed undo.
   was removed by the owner; the fresh harvest should come from the new
   `tmp/getCkanBw.py` — hand-over: export the CKAN resource uuid as `rid`
   there so ids bypass the tie logic).
+- **Live CKAN crawler + duplicate links (2026-12-16, OpenSpec change
+  `add-ckan-crawler-dup-groups`)**: `tools/pgCorpusLib.php` now carries the
+  shared corpus machinery (mapping/identity/sync engine) used verbatim by
+  BOTH `tools/pgImport.php` (offline harvest files) and the new
+  `tools/ckanCrawl.php` (live CKAN portals via paged `package_search`, no
+  downloads, one request per ~1,000 datasets). readi (the Technologieregion
+  collective portal, 201 datasets / 540 resources member cities
+  Baden-Baden/Bretten/Bruchsal/Ettlingen/Rastatt/Rheinstetten/Stutensee)
+  crawled with location mapped per member city; ka-tp live diff re-embedded
+  764 rows (the live portal has drifted far from the March normalized
+  harvest) with 24 new/22 gone kept un-pruned. Duplicates are LINKED, never
+  skipped: `dup_groups` + `datasets.dup_group_id` (group key
+  sha1(name|url), >2 copies supported, recomputed idempotently); search
+  results expose `dup_count`. Portal hand-OVER: daten-bw.de stopped
+  answering the CKAN API at the root path (Next.js front, 404/403) — bw
+  stays on the owner's harvest until the API location changes (hunt closed
+  2026-12-16: production + www-test both 404 on every CKAN/DCAT path, SPA
+  search routes WAF-block non-browser clients, the test-front FAQ promises
+  a login-free CKAN API — mid-migration; crawler + `portals[bw]` are ready
+  for when it returns); ka-tp readi URLs and the dataset uuid
+  (`dataset_id`, enables by-id `package_show` update checks) verified live.
+  Schema: +`dup_groups`, `datasets.dup_group_id`; no new dependencies
+  (curl + pdo_pgsql).
 
 ### Rollout handover for the remote host (PG15, operator actions)
 
@@ -97,7 +120,7 @@ the remote:
    `curl -X POST http://127.0.0.1/php/agentSearch.php -H "Authorization:
    Bearer $TOKEN" -d '{"query":"...","rows":3}' -H 'Content-Type:
    application/json'` → expect `"backend":"pg"` with `vector_score` +
-   `trigram_score` per result; `\di agent_docs*` in psql shows the HNSW
+   `trigram_score` per result; `\di datasets*` in psql shows the HNSW
    + trigram indexes. Down/failure states: DB down → HTTP 502, `[DB]`
    incomplete → HTTP 500 (client keyword fallback takes over).
 - **Local model testing (2026-12-11)**: Ollama `nemotron-3-nano:4b` as the

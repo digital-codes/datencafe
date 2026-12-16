@@ -239,7 +239,7 @@ try {
 function loadSearchBlacklist(string $file, string $portal): array
 {
     // blacklist.json: {portals: [{name, url, words:[...]}]} — names match the
-    // portal id stamped into agent_docs. Missing/invalid file -> no blacklist
+    // portal id stamped into datasets. Missing/invalid file -> no blacklist
     // (search keeps working, never fails because of it).
     if (!is_file($file)) return [];
     $j = json_decode((string) @file_get_contents($file), true);
@@ -289,15 +289,17 @@ try {
     // (notes + description combined); LEFT JOIN licenses exposes the
     // normalized license uri/label + provenance columns per result.
     $pool = max(200, $rows * 10);
-    $sql = 'SELECT agent_docs.id, portal, package, title, notes_description, group_name, mimetype, url,'
+    $sql = 'SELECT datasets.id, portal, package, title, notes_description, group_name, mimetype, url,'
         . ' location, geo, crawled_at, "date", "latest", dataset_id, licenses.uri AS license, licenses.label AS license_label,'
+        . ' (CASE WHEN datasets.dup_group_id IS NULL THEN NULL ELSE (SELECT count(*) FROM datasets d2'
+        . ' WHERE d2.dup_group_id = datasets.dup_group_id AND d2.id <> datasets.id) END) AS dup_count,'
         . ' (' . $wvS . ' * (1 - (embedding <=> :vec1::vector))'
         . ' + ' . $wtS . ' * ' . str_replace(':QWORD', ':q1', $triExpr) . ')'
         . ' / (' . $wvS . ' + ' . $wtS . ') AS similarity,'
         . ' 1 - (embedding <=> :vec2::vector) AS vector_score,'
         . str_replace(':QWORD', ':q2', $triExpr) . ' AS trigram_score'
-        . ' FROM agent_docs LEFT JOIN licenses ON licenses.id = agent_docs.license_id'
-        . ' WHERE agent_docs.id IN (SELECT agent_docs.id FROM agent_docs'
+        . ' FROM datasets LEFT JOIN licenses ON licenses.id = datasets.license_id'
+        . ' WHERE datasets.id IN (SELECT datasets.id FROM datasets'
         . ($portal !== '' ? ' WHERE portal = :portal' : '')
         . ' ORDER BY embedding <=> :vec3::vector LIMIT ' . (int) $pool . ')'
         . ' ORDER BY similarity DESC LIMIT :rows';
@@ -327,6 +329,7 @@ $results = array_map(function ($r) {
     foreach (['license', 'license_label', 'location', 'crawled_at', 'date', 'latest', 'dataset_id'] as $k) {
         $r[$k] = isset($r[$k]) && $r[$k] !== null && (string) $r[$k] !== '' ? (string) $r[$k] : null;
     }
+    $r['dup_count'] = isset($r['dup_count']) && $r['dup_count'] !== null ? (int) $r['dup_count'] : null;
     $r['geo'] = isset($r['geo']) && is_string($r['geo']) && $r['geo'] !== '' ? (json_decode($r['geo'], true) ?? null) : null;
     return $r;
 }, $results);

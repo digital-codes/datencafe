@@ -72,7 +72,7 @@ maxTools = 16
 [DB]
 ; Postgres connection for the semantic dataset search (agentSearch.php).
 ; The database needs the pgvector and pg_trgm extensions (created once by
-; the operator); the schema (agent_docs + indexes) is created idempotently
+; the operator); the schema (datasets + indexes) is created idempotently
 ; by php tools/pgImport.php. Host/port are optional: default 127.0.0.1:5432.
 dbname = datencafe
 dbuser = datencafe
@@ -101,3 +101,12 @@ trigramWeight = 0.8
 ; in-web-root paths are refused; default is <basedir>/agent.log.
 debug = false
 ; logfile = /var/log/datencafe/agent.log
+
+[CRAWL]
+; live CKAN portals for tools/ckanCrawl.php (metadata crawls, no downloads).
+; portal id -> CKAN base url; skip = comma list of package names to ignore
+; (ka-tp-specific owner review, 2026-12-16).
+portals[readi] = https://opendata.readi.de
+portals[ka-tp] = https://transparenz.karlsruhe.de
+portals[bw] = https://www.daten-bw.de
+skip[ka-tp] = 3d-gebaudemodell-der-stadt-karlsruhe
