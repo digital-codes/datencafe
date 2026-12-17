@@ -3,6 +3,7 @@
 import { defineStore } from "pinia";
 import * as jose from 'jose'
 import { PreFixes } from "@/services/GlobalDefs";
+import { storyScalar, storyScalarList } from "@/services/StringUtils";
 
 // -------- language
 export enum Langs {
@@ -171,11 +172,15 @@ export const UserStore = defineStore({
     setDark(dark = clr.dark) {
       this.dark = dark;
     },
+    // category/tags arrive as scalars from the story editor; legacy persisted
+    // state and legacy design JSONs may still carry VaSelect option objects
+    // ({text, value}) — normalise at the boundary so export/print never see
+    // "[object Object]" (owner PDF 2026-12-17)
     setCategory(cat = "") {
-      this.category = cat;
+      this.category = storyScalar(cat);
     },
     setTags(tags: string[] = []) {
-      this.tags = tags;
+      this.tags = storyScalarList(tags);
     },
     setText(text = "") {
       this.text = text;

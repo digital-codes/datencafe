@@ -8,13 +8,13 @@
       <div class="itemrow">
         <div class="field list">
           <span>{{ labels[locale].fields.catLabel }}</span>
-          <va-select :options="catOptions" v-model="category" :placeholder="labels[locale].fields.cats" />
+          <va-select :options="catOptions" text-by="text" value-by="value" v-model="category" :placeholder="labels[locale].fields.cats" />
         </div>
       </div>
       <div class="itemrow">
         <div class="field list">
           <span>{{ labels[locale].fields.tagLabel }}</span>
-          <va-select :multiple="true" :options="tagOptions" v-model="tags" :placeholder="labels[locale].fields.tags" />
+          <va-select :multiple="true" :options="tagOptions" text-by="text" value-by="value" v-model="tags" :placeholder="labels[locale].fields.tags" />
         </div>
       </div>
       <div class="itemrow storyItem">
@@ -51,6 +51,8 @@ const userStore = UserStore();
 
 import { useI18n } from 'vue-i18n'
 const { t, locale } = useI18n({ useScope: 'global' })
+
+import { storyScalar, storyScalarList } from '@/services/StringUtils'
 
 import labelsJson from "@/assets/stories/catsAndTags.json" 
 
@@ -131,14 +133,20 @@ onMounted(async () => {
 const close = async () => {
   //console.log('close')
   const dt = await new Date()
+  // scalars, never VaSelect option objects: the objects used to reach the
+  // exported design JSON and print as "[object Object]" (owner PDF report
+  // 2026-12-17). The setters normalise too — this keeps the local data
+  // shape clean for any caller of the payload.
+  const cat = storyScalar(category.value)
+  const tagList = storyScalarList(tags.value)
   const data = {
     "title":title.value,
     "author":author.value,
     "email":email.value,
     "date":dt.toISOString(),
     "link":link.value,
-    "tags":tags.value,
-    "category":category.value,
+    "tags":tagList,
+    "category":cat,
     "story":story.value
   }
   console.log("Update with:",data)
@@ -147,8 +155,8 @@ const close = async () => {
   await userStore.setDate(data.date)
   await userStore.setEmail(email.value)
   await userStore.setLink(link.value)
-  await userStore.setCategory(category.value)
-  await userStore.setTags(tags.value)
+  await userStore.setCategory(cat)
+  await userStore.setTags(tagList)
   await userStore.setText(story.value)
   await eventBus.emit(props.signal!, {"id":"close"});
   emit("dismiss", {"id":"close"});

@@ -5,7 +5,9 @@
 // happens at the WorkFlow chokepoints, exactly like manual operations.
 
 import { defineStore } from "pinia";
+import { marked } from "marked";
 import type { JournalActor } from "@/services/journal";
+import { storyScalar } from "@/services/StringUtils";
 
 // one serialised node for getState(): id, class, display, live options,
 // listening signals and per-port data schemas (specs, phase 07)
@@ -138,11 +140,34 @@ export function catalogLine(entry: {
   return `${entry.id} [${entry.group}] ${entry.label}: ${entry.info}${inputs}${out}`;
 }
 
+// escape + <br>: story metadata / story text are plain text and must reach
+// the print page (v-html) escaped, with newlines as line breaks; exported
+// for tests.
+export function escBr(s: unknown): string {
+  return String(s ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll("\n", "<br>");
+}
+
+// story metadata for print: flatten unknown values (legacy VaSelect option
+// objects leaked into story.category/tags, printed as "[object Object]" —
+// owner PDF 2026-12-17) to a readable scalar; empty prints as a dash,
+// never "undefined"/"[object Object]". Exported for tests.
+export function printMeta(v: unknown): string {
+  const s = storyScalar(v);
+  return s === "" ? "-" : s;
+}
+
 // printable agent-protocol HTML: full Du/Assistenz pairs — the PDF used to
 // list ONLY the user queries ("Agent tasks" <li> per task) and dropped the
 // assistant replies entirely, so the print showed two lines where the story
 // held the whole log (owner report 2026-12-16, change geo-points-from-table).
-// Multi-line replies are flattened to <br>; pure and exported for tests.
+// Tasks print as ESCAPED plain text; assistant replies are markdown (bold,
+// lists — the model's natural phrasing, seen raw as "**…" in the owner PDF
+// 2026-12-17) and render through the pinned marked parser. Pure + exported
+// for tests.
 export function agentProtocolHtml(
   tasks: string[],
   replies: string[],
@@ -156,8 +181,10 @@ export function agentProtocolHtml(
   const ul = style?.ul ?? "";
   const you = labels?.you ?? "Du";
   const assist = labels?.assistant ?? "Assistenz";
-  const br = (s: string) => String(s).replaceAll("\n", "<br>");
-  let htm = `<h2 style='${h2}'>${labels?.heading ?? "Assistenz-Protokoll"}</h2>\n`;
+  const esc = (s: string) =>
+    String(s).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+  const br = (s: string) => esc(s).replaceAll("\n", "<br>");
+  const md = (s: string) => String(marked.parse(String(s ?? ""), { async: false })); let htm = `<h2 style='${h2}'>${labels?.heading ?? "Assistenz-Protokoll"}</h2>\n`;
   htm += `<ul style='${ul || "padding-left: 1rem; text-align:left;"}'>\n`;
   const n = Math.max(t.length, r.length);
   for (let i = 0; i < n; i++) {
@@ -165,7 +192,7 @@ export function agentProtocolHtml(
       htm += `<li style='font-weight:600;padding-bottom:0.4rem;'><span style='font-size:0.7rem;letter-spacing:0.4px;'>${you}</span> ${br(t[i])}</li>\n`;
     }
     if (r[i]) {
-      htm += `<li style='color:#5b6472;padding-bottom:0.4rem;'><span style='font-size:0.7rem;letter-spacing:0.4px;'>${assist}</span> ${br(r[i])}</li>\n`;
+      htm += `<li style='color:#5b6472;padding-bottom:0.4rem;'><span style='font-size:0.7rem;letter-spacing:0.4px;'>${assist}</span> ${md(r[i])}</li>\n`;
     }
   }
   htm += "</ul>\n";

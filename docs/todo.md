@@ -103,8 +103,56 @@
   (dfConverters/tf.js browser build) or the tfjs-node dependency chain
   gets audited.
 
+## 9. dataPipes upstream: proper theme API (follow-up of
+   fix-pdf-pagination-and-dark-mode)
+
+- **What**: dark-mode flow-canvas theming currently buys into the pinned
+  dataPipes@0.2.2 internals: `src/services/flowTheme.ts` writes the
+  instance's runtime colour fields (`textColor`, `selectColor` — created
+  with `defineProperty(..., writable: true)` in the dist) behind a shape
+  guard that degrades to the light look if the internals change. A proper
+  upstream API would replace the guarded writes.
+- **How to resume**: in the dataPipes repo add a public
+  `setTheme(palette)` / constructor options (at least
+  `textColor`/`selectColor`, ideally `bgColor`/`borderColor` too), publish
+  a patch/minor release, bump the datencafe pin
+  (`semver:~0.2.2`), then simplify `flowTheme.ts` + the
+  `PipelineCanvas.applyTheme` passthrough to the plain call (keep the
+  light-export toggle in `WorkFlow.exportPngLight`).
+- **Acceptance**: canvas dark mode + light exports behave as before;
+  `flowTheme.test.ts` guard tests become the upstream API tests or are
+  dropped with the shim.
+
+## 10. Mobile toolbar spot-check at 320/360 px (light + dark, residual)
+
+- **What**: the only unverified manual check of the archived change
+  `fix-pdf-pagination-and-dark-mode` (tasks 4.3): on a ~320–360 px viewport
+  all canvas-toolbar icons must be visible and tappable in light AND dark
+  mode (`.toolbar-sm` shrink CSS, new token styling). 1.2/6.2/6.3 were
+  owner-verified 2026-12-17 (dark mode iterated over three review rounds:
+  canvas pane, filter-chip tokens, dark border tier; print pass confirmed).
+- **How to resume**: open the workspace on a narrow viewport (devtools
+  320 px), toggle the theme, glance at the toolbar icons; headless smoke of
+  the print mechanism lives in `/tmp/opencode/print-replica/`.
+- **Acceptance**: icons unclipped, targets usable; fix under
+  `.toolbar-sm` in `WorkFlow.vue` if not.
+
 ## DONE records
 
+- **2026-12-17 — story-PDF pagination + dark mode**: shipped as OpenSpec
+  change `fix-pdf-pagination-and-dark-mode` (archived
+  `2026-12-17-fix-pdf-pagination-and-dark-mode`). Print resets the
+  shell-chain for multi-page A4 output, scalar story metadata (VaSelect
+  option-object leak fixed), markdown protocol via `marked` (d.ts shim),
+  light-palette exports; dark mode: tokenised workspace surfaces, flow
+  canvas paletted via `flowTheme` (guarded dataPipes fields + CSS pane
+  override — dataPipes repaints its wrapper inline per render), mobile
+  toolbar fit, agent-pane chip strips via new `--dc-surface-light`
+  /`--dc-accent` tokens, dark `--dc-border` lifted to `#44474d`. Tests:
+  new flowTheme/storyPrint suites + updated designOps protocol test;
+  suite 389 passed / 6 skipped, vue-tsc clean, headless chromium
+  pagination smoke in `/tmp/opencode/print-replica/`. Owner verified dark
+  mode (3 rounds) + print pass; residual: item 10.
 - **2026-12-17 — lint tooling decision**: stay without eslint. The dead
   Vue-CLI-era `.eslintrc.js` is deleted (nothing referenced it);
   `noUnusedLocals/noUnusedParameters` triage found 175 errors → see

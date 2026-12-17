@@ -79,6 +79,11 @@ const getItem = (idx: number, id: string): string => {
 
 }
 
+body.dark .image {
+  background-color: var(--dc-bg-alt);
+  opacity: 1;
+}
+
 .dc-card {
   margin-left: auto;
   margin-right: auto;

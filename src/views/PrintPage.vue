@@ -95,6 +95,26 @@ h2 {
     position: static !important;
   }
 
+  /* shell ancestor chain: the app shell keeps .main-pane at height:100vh
+     with .page-host as a scroll container — in print media that clips the
+     flowing document to the first viewport page, so the PDF ended after
+     page one (owner report 2026-12-17). Reset the whole chain so the
+     browser paginates the full document. */
+  #app,
+  .shell,
+  .shell > * {
+    height: auto !important;
+    min-height: 0 !important;
+  }
+
+  #app,
+  .shell,
+  .main-pane,
+  .page-host {
+    overflow: visible !important;
+    position: static !important;
+  }
+
   body.dark {
     color:#000;
     background:#fff;

@@ -469,7 +469,7 @@ const undoStep = () => {
 .agentOffline {
   padding: 0.4rem 0.8rem;
   font-size: 0.8rem;
-  color: #a33;
+  color: var(--dc-danger, #a33);
 }
 .agentList {
   flex: 1 1 auto;
@@ -503,8 +503,8 @@ const undoStep = () => {
   opacity: 0.85;
 }
 .trace-chip.fail {
-  color: #a33;
-  border-color: #a33;
+  color: var(--dc-danger, #a33);
+  border-color: var(--dc-danger, #a33);
 }
 .trace-count {
   font-size: 0.68rem;

@@ -5,6 +5,7 @@
 import { onMounted, onBeforeUnmount, ref } from "vue";
 import DataPipes from "datapipes";
 import type { EdgeConfig, NodeConfig, GraphJSON, NodeShape } from "datapipes";
+import { setFlowTheme } from "@/services/flowTheme";
 
 interface EdgeTargetPayload {
   from: string;
@@ -229,6 +230,13 @@ function png(options: { bg?: string; maxWidth?: number } = {}): string {
   return pipe.value?.png(options) ?? "";
 }
 
+// dark-mode theming of the canvas drawing colours (flowTheme service —
+// guarded writes to the instance's runtime colour fields + re-render).
+// Returns false when the pinned dataPipes shape changed (light fallback).
+function applyTheme(dark: boolean): boolean {
+  return setFlowTheme(pipe.value, dark);
+}
+
 defineExpose({
   addNode,
   removeNode,
@@ -256,6 +264,7 @@ defineExpose({
   beginPulse,
   setEdgeStyle,
   png,
+  applyTheme,
 });
 </script>
 

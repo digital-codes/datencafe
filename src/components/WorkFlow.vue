@@ -51,7 +51,17 @@ const userStore = UserStore();
 // change journal (phase 08): all design modifications — agent and manual —
 // traced here at the chokepoints and undoable from the agent pane
 import { useJournal, type JournalActor, type NodeSnapshot } from "@/services/journal";
-import { useDesignOps, mapCurrents, validatePort, boundCatalogInfo, uniqueIdWithin, clipTableRows, agentProtocolHtml } from "@/services/designOps"; const designOps = useDesignOps();
+import {
+  useDesignOps,
+  mapCurrents,
+  validatePort,
+  boundCatalogInfo,
+  uniqueIdWithin,
+  clipTableRows,
+  agentProtocolHtml,
+  escBr,
+  printMeta,
+} from "@/services/designOps"; const designOps = useDesignOps();
 
 // story labels (agent protocol headings) for the printable story
 import labelsJson from "@/assets/stories/catsAndTags.json";
@@ -102,6 +112,7 @@ const printStore = PrintStore();
 
 // activation
 import { onActivated, onDeactivated, onUpdated } from "vue";
+import { isDarkActive } from "@/services/theme";
 
 // print test
 import html from "@/assets/print/html.json";
@@ -117,7 +128,12 @@ onActivated(() => {
   // called on initial mount
   // and every time it is re-inserted from the cache
   // keep-alive round-trip (print page): re-fit the canvas to its container
-  nextTick(() => pipeline.value?.fitToContent());
+  // and re-apply the live canvas palette (owner request: dark canvas, no
+  // white large panes; export paths temporarily flip it to light)
+  nextTick(() => {
+    pipeline.value?.fitToContent();
+    applyCanvasTheme();
+  });
 });
 
 onDeactivated(() => {
@@ -616,8 +632,35 @@ function arrangeFlow() {
 
 async function flowInit() {
   pipeline.value?.zoomLimits(FlowSpec.MINZOOM, FlowSpec.MAXZOOM);
+  // canvas palette: match the app theme (dark canvas, no white large panes);
+  // runs on every (re-)init — story load and import restore included
+  pipeline.value?.applyTheme(isDarkActive());
   // finally set init
   userStore.setFlowrdy(true);
+}
+
+// theme reaction: TitleBar2 flips the mode through the store — the canvas
+// palette follows (the ECharts adapter rethemes itself via body class)
+watch(
+  () => userStore.getDark(),
+  () => applyCanvasTheme()
+);
+
+function applyCanvasTheme() {
+  pipeline.value?.applyTheme(isDarkActive());
+}
+
+// export paths (print PDF / screenshot) always render the LIGHT palette:
+// dark label text on the white export background — a dark canvas exported
+// as-is would print invisible labels (owner rule: printed documents stay
+// light). The live theme is restored right after the export.
+function exportPngLight(options: { bg?: string; maxWidth?: number }): string {
+  pipeline.value?.applyTheme(false);
+  try {
+    return pipeline.value?.png(options) ?? "";
+  } finally {
+    pipeline.value?.applyTheme(isDarkActive());
+  }
 }
 
 const fakePrint = false;
@@ -642,23 +685,21 @@ const htmlDocs = async () => {
       "<img  style='" +
       html.style.logoimg +
       "' src='/img/logo/datencafe.png'/>\n\n";
-
     htm += "<article style='" + html.style.article + "'> \n";
     htm += "<h2 style='" + html.style.h2 + "'>Story</h2>\n";
-    htm += "<h3 style='" + html.style.h3 + "'>" + story.title + "</h3>\n";
+    // metadata prints flattened and escaped: legacy stories may still carry
+    // VaSelect option objects under category/tags — printMeta/escBr keep any
+    // object/undefined out of the document (owner PDF 2026-12-17)
+    const metaLine = (label: string, value: unknown) =>
+      "<li style='" + html.style.li + "'>" + escBr(label + ": " + printMeta(value)) + "</li>\n";
+    htm += "<h3 style='" + html.style.h3 + "'>" + escBr(story.title) + "</h3>\n";
     htm += "<ul style='" + html.style.ul + "'>\n";
-    htm +=
-      "<li style='" + html.style.li + "'>Author: " + story.author + "</li>\n";
-    htm += "<li style='" + html.style.li + "'>Date: " + story.date + "</li>\n";
-    htm +=
-      "<li style='" +
-      html.style.li +
-      "'>Category: " +
-      story.category +
-      "</li>\n";
+    htm += metaLine("Author", story.author);
+    htm += metaLine("Date", story.date);
+    htm += metaLine("Category", story.category);
+    htm += metaLine("Tags", (story.tags ?? []).join(", "));
     htm += "</ul>\n";
-    htm += "</p style='" + html.style.p + "'>" + story.text + "</>\n";
-
+    htm += "<p style='" + html.style.p + "'>" + escBr(story.text) + "</p>\n";
     // story (agent assistance): the FULL Du/Assistenz protocol in print —
     // the tasks-only list dropped every assistant reply, so the PDF showed
     // two lines where the story held the whole log (owner report 2026-12-16)
@@ -684,14 +725,7 @@ const htmlDocs = async () => {
         const meta = providers.getMeta(node.id);
         for (const item of ["url", "date", "license", "attribution"]) {
           if (meta[item] !== undefined) {
-            htm +=
-              "<li style='" +
-              html.style.li +
-              "'>" +
-              item +
-              ": " +
-              meta[item] +
-              "</li>\n";
+            htm += metaLine(item, meta[item]);
           }
         }
       }
@@ -702,12 +736,13 @@ const htmlDocs = async () => {
     htm += "<article style='" + html.style.article + "'>\n";
 
     htm += "<h2 style='" + html.style.h2 + "'>Workflow</h2>\n";
-    // get flow image (fit to content first, as the former cy.fit + cy.png)
+    // get flow image (fit to content first, as the former cy.fit + cy.png);
+    // exported in the LIGHT palette — printed documents stay light
     pipeline.value?.fitToContent();
-    const wf = pipeline.value?.png({
+    const wf = exportPngLight({
       bg: "#ffffff",
       maxWidth: 1280,
-    }) ?? "";
+    });
 
     htm +=
       "<img  style='" +
@@ -1765,10 +1800,11 @@ async function clearFlow(resetJournal: boolean = true) {
 async function screenShot() {
   console.log("Screenshot");
   pipeline.value?.fitToContent();
-  scrotData.value = pipeline.value?.png({
+  // screenshot renders in the LIGHT palette (downloaded artifact, white bg)
+  scrotData.value = exportPngLight({
     bg: "#ffffff",
     maxWidth: 1920,
-  }) ?? "";
+  });
   await DelayTimer(100);
   await scrotDown.value.click();
 }
@@ -2642,8 +2678,6 @@ const openSettings = () => {
         </va-button>
       </div>
       <div class="tb-actions end">
-      </div>
-      <div class="tb-actions end">
         <va-button id="newRef" preset="secondary" aria-label="new node" @click="newNode">
           <font-awesome-icon
             :icon="['fas', 'wand-magic-sparkles']"
@@ -2880,18 +2914,40 @@ const openSettings = () => {
 }
 
 .toolbar-sm {
-  background: #fff;
-  color: #000;
+  background: var(--dc-surface, #fff);
+  color: var(--dc-text, #000);
   position: absolute;
   top: 0;
   left: 0;
   z-index: var(--z-canvas-overlay);
-  border: 3px solid #000;
+  border: 3px solid var(--dc-border, #000);
   display: flex;
   align-items: center;
 }
 .toolbar-sm > div {
-  background: #fff;
+  background: var(--dc-surface, #fff);
+  color: inherit;
+}
+
+/* mobile fit (owner report 2026-12-17: icons clipped on narrow devices):
+   one tuning point for the small-screen toolbar — smaller icons, tighter
+   button padding and gaps so all icon groups fit ~320px viewports */
+.toolbar-sm .tb-actions {
+  gap: 0.1rem;
+}
+
+.toolbar-sm .question_sm {
+  margin-right: 0;
+}
+
+.toolbar-sm .toolbtn {
+  font-size: 0.75rem;
+  width: 1em;
+  height: 1em;
+}
+
+.toolbar-sm :deep(.va-button) {
+  padding: 0.15rem;
 }
 
 .tb-actions {
@@ -2926,7 +2982,9 @@ const openSettings = () => {
 }
 
 .flow {
-  background: #fff;
+  /* canvas pane behind the dataPipes canvas: follows the theme (the canvas
+     itself is re-themed at runtime by flowTheme, node cards keep white) */
+  background: var(--dc-bg-alt, #fff);
   width: 100%;
   min-width: 300px;
   height: 100%;
@@ -2956,6 +3014,18 @@ const openSettings = () => {
 .flow canvas {
   left: 0;
 }
+
+/* canvas pane background (owner check 2026-12-17: the theme flipped label
+   and edge colour but the pane stayed white — dataPipes render() repaints
+   its wrapper div with the instance bgColor, an inline style, on EVERY
+   render; stylesheet !important beats inline). The instance bgColor itself
+   must stay "white": it doubles as the default node-card fill, and dark
+   cards would swallow the dark #333 node icons. Cards stay white on the
+   themed pane; label/edge colours are themed by flowTheme. */
+.flow > div {
+  background: var(--dc-bg-alt, #fff) !important;
+}
+
 
 .ctx-menu {
   background-color: #422;

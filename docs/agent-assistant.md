@@ -657,7 +657,15 @@ explicitly. Single-edge removal detaches only the removed port
 The printable story (PDF round trip) carries the full Assistenz-Protokoll
 as Du/Assistenz pairs — the tasks-only print dropped all replies (owner
 report 2026-12-16) — and reply records hold up to 4000 characters so real
-summaries print unclipped.
+summaries print unclipped. The print paginates the full document (print
+media resets the fixed-height shell panes; story + protocol, resource
+information, Workflow image and every Display node), assistant replies
+render as markdown via the pinned `marked` parser (task lines stay escaped
+plain text), and story metadata prints flattened: VaSelect option objects
+in legacy documents are normalised to scalar strings at the store boundary
+and in `UserStore.setCategory/setTags`, empty values print as a dash — no
+`[object Object]` leakage (owner PDF report 2026-12-17). Export artifacts
+(PDF workflow image, screenshot PNG) always render in the light palette.
 
 Empty rows and columns of real sheets (the POI export carries 9,351 of
 9,447) never reach the loader: xlsxreader 0.2.0 strips fully-empty

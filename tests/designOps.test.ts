@@ -157,7 +157,7 @@ describe("uniqueIdWithin (hard name uniqueness)", () => {
 describe("agentProtocolHtml (printable full protocol)", () => {
   const labels = { heading: "Assistenz-Protokoll", you: "Du", assistant: "Assistenz" };
 
-  it("renders every task AND reply pair, multi-line flattened", () => {
+  it("renders every task AND reply pair, replies as markdown", () => {
     const html = agentProtocolHtml(
       ["create a map from n1", "Soll ich bauen? Ja, baue den Plan."],
       ["Ich baue den Plan jetzt.", "Fertig — die Karte ist gebaut!\nWas jetzt in der Pipeline passiert:\n1. N1 (loadexcel)."],
@@ -165,11 +165,13 @@ describe("agentProtocolHtml (printable full protocol)", () => {
       { h2: "text-align:center" }
     );
     expect(html).toContain("Assistenz-Protokoll");
-    expect(html).toContain("create a map from n1");
+    // task lines: escaped plain text, newline flattened to <br>
+    expect(html).toContain("Soll ich bauen? Ja, baue den Plan.");
+    expect(html).not.toContain("\n1. N1"); // no raw newlines in the document
     // the reply that the tasks-only print dropped entirely
     expect(html).toContain("Fertig — die Karte ist gebaut!");
-    expect(html).toContain("1. N1 (loadexcel).");
-    expect(html).not.toContain("\n1. N1"); // newline flattened to <br>
+    // numbered reply lines render as a markdown list (no raw "1." markdown)
+    expect(html).toContain("<li>N1 (loadexcel).</li>");
     expect(html).toContain("Du");
     expect(html).toContain("Assistenz");
   });

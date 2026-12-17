@@ -7,6 +7,11 @@
   --dc-bg: #ffffff;
   --dc-bg-alt: #f4f5f8;
   --dc-surface: #ffffff;
+  /* raised surface (agent pane chip strip, user bubbles) */
+  --dc-surface-light: #fafbfd;
+  /* semantic green accent (active filter chips, recommended card border) —
+     white chip text keeps AA on both values */
+  --dc-accent: #2f6f4f;
   --dc-text: #222428;
   --dc-text-soft: #92949c;
   --dc-border: #d7d8da;
@@ -57,9 +62,15 @@ body.dark {
   --dc-bg: #121212;
   --dc-bg-alt: #1e2023;
   --dc-surface: #1e1e1e;
+  /* raised surface above --dc-surface (agent pane chip strip, bubbles) */
+  --dc-surface-light: #26262a;
+  /* green accent as chip FILL on the dark pane; white text ≈5.3:1 */
+  --dc-accent: #1f7a4d;
   --dc-text: #f4f5f8;
   --dc-text-soft: #989aa2;
-  --dc-border: #2a2a2c;
+  /* one tier darker than the light border for dark UIs; still visible as a
+     hairline on --dc-bg-alt/raised surfaces (chips, panes, table borders) */
+  --dc-border: #44474d;
 }
 
 html,

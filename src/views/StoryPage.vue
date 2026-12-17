@@ -143,6 +143,11 @@ const startStory = async (idx: number) => {
 
 }
 
+body.dark .image {
+  background-color: var(--dc-bg-alt);
+  opacity: 1;
+}
+
 .image img {
   height: 150px;
   width: 100%;

@@ -229,12 +229,13 @@ hand-over now live here on `main`.
      (183 suite).
 15. STORY (agentTasks): every user query lands in the data story as
     agentTasks (session list, 50-entry cap, 500 chars/query) — printed in
-    the story html (pdf) as "Agent tasks"; carried in exported design
-    documents via story.agentTasks; RESET on app load (empty session),
-    project erase (clearFlow) / design import (new project context) and
-    on every successful login (the logout clear() covers logout). The
-    tasks are never localStorage-persisted on their own (session-shaped,
-    stories outlive them via the exported document).
+    the story html (pdf) as Du/Assistenz protocol pairs (full-pair print
+    since the 2026-12-16 fix; the tasks-only print was transient); carried
+    in exported design documents via story.agentTasks; RESET on app load
+    (empty session), project erase (clearFlow) / design import (new
+    project context) and on every successful login (the logout clear()
+    covers logout). The tasks are never localStorage-persisted on their
+    own (session-shaped, stories outlive them via the exported document).
 
 ## Suggested next session order
 

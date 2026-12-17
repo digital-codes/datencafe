@@ -203,6 +203,11 @@ const getItem = (idx: number, id: string): string => {
 
 }
 
+body.dark .image {
+  background-color: var(--dc-bg-alt);
+  opacity: 1;
+}
+
 .mdWrap {
   text-align:left;
 }

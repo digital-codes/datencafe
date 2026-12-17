@@ -161,4 +161,9 @@ body.dark .dc-card .attribution {
   color: var(--dc-text);
   background: var(--dc-border);
 }
+
+body.dark .dc-card .image {
+  background-color: var(--dc-bg-alt);
+  opacity: 1;
+}
 </style>

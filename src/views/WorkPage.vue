@@ -310,8 +310,7 @@ const scrollToTop = () => {
   display:inline-block;
   margin-top:8px;
   margin-left: 8px;
-  /* don't switch mode here. we have a white background */
-  color: #000;
+  color: var(--dc-text, #000);
 }
 
 .loader-msg {
@@ -338,16 +337,16 @@ const scrollToTop = () => {
     border:solid 2px var(--dc-secondary);
     height: 74vh;
     z-index: 2;
-    background: #fff;
-    color: #000;
+    background: var(--dc-bg-alt, #fff);
+    color: var(--dc-text, #000);
   }
 
   .chartArea {
     border: solid 2px var(--dc-primary);
     height: 74vh;
     z-index: 3;
-    background: #fff;
-    color: #000;
+    background: var(--dc-bg-alt, #fff);
+    color: var(--dc-text, #000);
   }
 
   .covered {

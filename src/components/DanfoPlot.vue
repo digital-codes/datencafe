@@ -187,7 +187,7 @@ let pos = element.offsetTop;
   position: fixed;
   top: 150px;
   z-index: var(--z-pinned-preview);
-  background: #fff;
+  background: var(--dc-surface, #fff);
   height:calc(60vh);
 }
 
@@ -208,7 +208,7 @@ let pos = element.offsetTop;
     */
     height: calc(70vh);
     padding-right: 20px;
-    background:#fff;
+    background: var(--dc-surface, #fff);
   }
 
   .wrapLocked {
@@ -223,8 +223,8 @@ let pos = element.offsetTop;
 
 /* must fix h3 color */
 h3 {
-  color:#000;
-  border: solid 1px #ccc;
+  color: var(--dc-text, #000);
+  border: solid 1px var(--dc-border, #ccc);
   margin:5px;
 }
 
@@ -243,16 +243,16 @@ h3 {
      the padded container — prevents the horizontal scrollbar and keeps
      x-axis labels inside the visible area */
   .dfchart {
-    color:#000;
-    background-color:#cfc;
+    color: var(--dc-text, #000);
+    background-color: var(--dc-surface, #fff);
     height:350px;
     width: 100%;
     box-sizing: border-box;
   }
 
   .dfmap {
-    color:#000;
-    background-color:#cfc;
+    color: var(--dc-text, #000);
+    background-color: var(--dc-surface, #fff);
     height:350px;
     width: 100%;
     box-sizing: border-box;
@@ -260,8 +260,8 @@ h3 {
 
   /* table container: pane width, scrolls internally */
   .dftable {
-    color:#000;
-    background-color:#ccf;
+    color: var(--dc-text, #000);
+    background-color: var(--dc-surface, #fff);
     height:350px;
     width: 100%;
     box-sizing: border-box;
@@ -275,15 +275,15 @@ h3 {
 
   :deep(.dcDataTable th),
   :deep(.dcDataTable td) {
-    border: 1px solid black;
+    border: 1px solid var(--dc-border, #ccc);
     padding: 8px;
     text-align: left;
   }
 
   :deep(.dcDataTable th),
   :deep(.dcDataTable tr td:first-child) {
-    color:#000;
-    background-color: #f0f0f0;
+    color: var(--dc-text, #000);
+    background-color: var(--dc-bg-alt, #f4f5f8);
     font-weight: bold;
   }
 
