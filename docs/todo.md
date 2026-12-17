@@ -134,6 +134,30 @@
 - **Acceptance**: icons unclipped, targets usable; fix under
   `.toolbar-sm` in `WorkFlow.vue` if not.
 
+## 11. Mobile layout: popover placement clipped on small screens
+
+- **What** (owner report 2026-12-17): popovers are partially clipped on
+  mobile, depending on panel/viewport size — panels anchored from the
+  toolbar/ctx menus run past the viewport edge or get squeezed. Root
+  suspects: fixed panel widths — `min-width: 300px` (StoryPopover:176,
+  SettingsPopover:107, NodesPopover:31 base) and
+  `max-width: calc(100vw - 200px)` (CfgPopover:88) — which at ≤360px
+  viewports leave too little room; Vuestic `placement` (e.g.
+  `bottom-start` on the toolbar dropdowns, WorkFlow.vue ~2460+) does not
+  flip/shrink the panel into view. NodesPopover already carries the right
+  fix pattern (media ≤768px: `max-width: calc(100vw - 1rem)!important`,
+  NodesPopover.vue:36-40) — apply the same idiom to the other popovers and
+  audit every `va-dropdown` panel width on narrow screens.
+- **Scope**: all popovers incl. toolbar dropdowns (settings, story, node
+  add), cfg popovers, peek dialog; decide between viewport-relative
+  max-widths (NodesPopover idiom) vs Vuestic anchor flip. Note popovers
+  may stay light-themed (owner decision, dark-mode change) — this item is
+  placement/width only.
+- **Acceptance**: at 320/360px no popover panel clips the viewport edge;
+  anchors near the right edge flip or shrink; desktop layout unchanged
+  (min-widths still give usable panels); verified on the mobile pass that
+  closes todo item 10.
+
 ## DONE records
 
 - **2026-12-17 — LoadExcel stray-await cleanup (former item 2)**: dropped
