@@ -107,7 +107,8 @@ export class PointMap extends DcNode {
     }
     const target = document.getElementById(divId);
     if (target === undefined || target == null) {
-      throw new Error("Invalid ID: " + String(divId));
+      DcNode.print("DOM element not found for " + divId + ", skipping map");
+      return this.map as L.Map;
     }
     // init (same center/zoom as the former mapbox layout)
     const map = L.map(target, {

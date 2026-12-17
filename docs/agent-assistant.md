@@ -6,6 +6,28 @@ portals) and edits the design step by step through the app's validated node
 paths. Reference code: digital-codes/rag_demo (PHP chat relay) and
 digital-codes/ragExample/search (vector service).
 
+## User quickstart + example prompts
+
+The assistant follows a strict learner flow: **search → scope → plan →
+approval → build → review**. It does not write into the design before a plan
+is approved.
+
+Typical user prompts after the rework:
+
+- "Find open datasets about playgrounds in Karlsruhe, then suggest one."
+- "Use this URL and build a table + chart pipeline:
+  <https://.../download/example.csv>"
+- "Show this geojson on a map."
+- "Undo the last step."
+
+Expected interaction pattern:
+
+1. The assistant proposes bounded dataset cards or asks one clarifying choice.
+2. It presents one JSON plan card.
+3. After approval, it executes every planned node step and reports the result.
+4. If asked, it reverts steps via the journal (`revertDesign`), not by
+   recreating nodes manually.
+
 ## Components
 
 | piece | file |

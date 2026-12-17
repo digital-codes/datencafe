@@ -118,7 +118,8 @@ export class LinePlot extends DcNode {
     const divId = DcNode.pre.PLOTPREFIX + this.id;
     const target = document.getElementById(divId);
     if (target === undefined || target == null) {
-      throw new Error("Invalid ID: " + String(divId));
+      DcNode.print("DOM element not found for " + divId + ", skipping draw");
+      return;
     }
     // visualization nodes stay empty until configured (popover or stored config)
     if (this.awaitConfiguration(target)) {

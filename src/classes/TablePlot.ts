@@ -47,7 +47,8 @@ export class TablePlot extends DcNode {
     const divId = DcNode.pre.PLOTPREFIX + super.id
     const target = await document.getElementById(divId)
     if ((target === undefined) || (target == null)) {
-      throw (new Error("Invalid ID: " + String(divId)))
+      DcNode.print("DOM element not found for " + divId + ", skipping table")
+      return
     }
 
     const cols = df.columnNames()
