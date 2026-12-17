@@ -31,7 +31,7 @@
     "toolErrorStop": "Die Werkzeugaufrufe schlagen wiederholt fehl, daher beende ich diesen Durchlauf — angewendet ist nur, was in der Ablaufverfolgung sichtbar ist. Über das Journal kannst du Schritte rückgängig machen.",
     "stateAnchor": "AKTUELLER DESIGN-ZUSTAND (die einzigen gültigen Knoten-/Kanten-IDs — niemals IDs aus älteren Nachrichten wiederverwenden):",
     "catalogAnchor": "KNOTEN-KATALOG (Bausteine; nutze nur diese ids — Details je Knoten via getState). Port-Formate: Eingänge als <Port>:<Typ>, Ausgang als out:<Typ>; dataframe = Tabelle (Ausgabe von Loadern/Verarbeitung — füttert dataframe-Eingänge), featureset = GeoJSON FeatureCollection (Ausgabe von loadgeo — füttert pointmap).",
-    "greeting": "Hallo! Ich bin die datencafe-Assistenz. Frag mich nach offenen Daten (Portale wie Karlsruhe oder govdata) oder sag, was du berechnen oder darstellen möchtest — ich schlage Knoten und einen Plan vor, den du Schritt für Schritt bestätigst.",
+    "greeting": "Hallo! Ich bin die datencafe-Assistenz. Frag mich nach offenen Daten (Portale wie Karlsruhe oder Readi) oder sag, was du berechnen oder darstellen möchtest — ich schlage Knoten und einen Plan vor, den du Schritt für Schritt bestätigst.",
     "planReminder": "Dein Schreibzugriff wurde verweigert, weil der Plan noch nicht freigegeben ist. Präsentiere die restlichen Schritte als Plan-Karte (ein JSON-Objekt: {\"reply\": \"...\", \"plan\": [{\"n\": 1, \"action\": \"...\", \"detail\": \"...\"}]}), damit der Nutzer mit einem Klick freigeben kann.",
     "filterAnchor": "AKTIVE FILTER (Chips; deine Suchen werden automatisch auf diesen Scope eingeschränkt, nenne ihn in deiner Antwort):"
   },
