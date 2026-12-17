@@ -1,7 +1,11 @@
-// LoadExcel empty-row report + dropEmpty toggle (change geo-points-from-table,
-// live session 2026-12-16: the RegioMovePort POI xlsx carries 9351 empty rows
-// of 9447 — the loader must report the share (meta.warning, agent asks) and
-// drop them only on the explicit dropEmpty=1 configuration)
+// LoadExcel inherits xlsxreader 0.2.0 strip semantics (change
+// align-loadexcel-empty-strip): the library drops fully-empty rows and columns
+// before the loader sees them (styled-but-empty placeholders included) while
+// empty cells inside retained rows/columns come through untouched. The
+// loader-level empty-row report and row-cleaning toggle are removed — these
+// tests pin that contract on the synthetic sheet: header row, a units row
+// (with an empty C2 cell), 2 data rows, 5 styled-but-empty rows, and a
+// never-filled column D (style-only header cell).
 import { describe, it, expect, beforeAll, vi } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 
@@ -13,7 +17,6 @@ const providers = DcNode.providers;
 
 const XML_DECL = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
 
-// tiny xlsx: header row, a units row, 2 data rows, 5 styled-but-empty rows
 async function buildFixtureXlsx(): Promise<ArrayBuffer> {
   const JSZip = (jszipPromise as any).default;
   const zip = new JSZip();
@@ -29,11 +32,11 @@ async function buildFixtureXlsx(): Promise<ArrayBuffer> {
     inline ? `<c r="${ref}" t="inlineStr"><is><t>${v}</t></is></c>` : `<c r="${ref}"><v>${v}</v></c>`;
   const emptyCell = (ref: string) => `<c r="${ref}" s="1"/>`;
   const rows = [
-    `      <row r="1">${cell("A1", "NAME", true)}${cell("B1", "X", true)}${cell("C1", "Y", true)}</row>`,
-    `      <row r="2">${cell("A2", "Breitengrad", true)}${cell("B2", "Längengrad", true)}${emptyCell("C2")}</row>`,
-    `      <row r="3">${cell("A3", "POI A", true)}${cell("B3", "48.85")}${cell("C3", "8.20")}</row>`,
-    `      <row r="4">${cell("A4", "POI B", true)}${cell("B4", "48.87")}${cell("C4", "8.23")}</row>`,
-    ...[5, 6, 7, 8, 9].map((r) => `      <row r="${r}">${emptyCell("A" + r)}${emptyCell("B" + r)}${emptyCell("C" + r)}</row>`),
+    `      <row r="1">${cell("A1", "NAME", true)}${cell("B1", "X", true)}${cell("C1", "Y", true)}${emptyCell("D1")}</row>`,
+    `      <row r="2">${cell("A2", "Breitengrad", true)}${cell("B2", "Längengrad", true)}${emptyCell("C2")}${emptyCell("D2")}</row>`,
+    `      <row r="3">${cell("A3", "POI A", true)}${cell("B3", "48.85")}${cell("C3", "8.20")}${emptyCell("D3")}</row>`,
+    `      <row r="4">${cell("A4", "POI B", true)}${cell("B4", "48.87")}${cell("C4", "8.23")}${emptyCell("D4")}</row>`,
+    ...[5, 6, 7, 8, 9].map((r) => `      <row r="${r}">${emptyCell("A" + r)}${emptyCell("B" + r)}${emptyCell("C" + r)}${emptyCell("D" + r)}</row>`),
   ].join("\n");
   zip.file(
     "xl/worksheets/sheet1.xml",
@@ -42,7 +45,7 @@ async function buildFixtureXlsx(): Promise<ArrayBuffer> {
   return zip.generateAsync({ type: "arraybuffer" });
 }
 
-describe("LoadExcel empty rows (report + dropEmpty)", () => {
+describe("LoadExcel with library-strip semantics (no loader cleaning)", () => {
   let inst: any;
   beforeAll(async () => {
     vi.stubGlobal("alert", () => {});
@@ -50,29 +53,38 @@ describe("LoadExcel empty rows (report + dropEmpty)", () => {
     inst = new (await import("@/classes/LoadExcel")).LoadExcel("LEX1", {});
   });
 
-  it("default: empty rows ride along, the share is reported via meta.warning", async () => {
+  it("default: styled-empty rows and the never-filled column are stripped upstream, empty cells stay", async () => {
     const buf = await buildFixtureXlsx();
     await inst.loadXls(buf as any);
     const published: any = await providers.getDataById("LEX1");
-    expect(published.rows ? published.rows.length : Object.keys(published).length).toBe(8); // units + 2 + 5 empties
+    expect(Array.isArray(published)).toBe(true);
+    expect(published).toEqual([
+      { NAME: "Breitengrad", X: "Längengrad", Y: null },
+      { NAME: "POI A", X: 48.85, Y: 8.2 },
+      { NAME: "POI B", X: 48.87, Y: 8.23 },
+    ]);
     const meta: any = await (providers as any).getMeta("LEX1");
-    expect(String(meta.warning)).toContain("5 of 8 rows (63%) are empty");
-    expect(String(meta.warning)).toContain("dropEmpty=1");
+    expect(meta.warning ?? "").toBe("");
+    // the loader config keeps its four positional options, nothing appended
+    expect(inst.config.options.map((o: any) => o.id)).toEqual(["url", "sheet", "license", "attribution"]);
   });
 
-  it("dropEmpty=1 drops only fully-empty rows and reports the drop", async () => {
-    inst.config.options.find((o: any) => o.id === "dropEmpty").value = "1";
+  it("legacy saved design: 4-entry positional configure() still maps url..attribution and load output is identical", async () => {
+    await inst.configure(["", "", "MIT", "MyAttrib"]);
+    const meta: any = await (providers as any).getMeta("LEX1");
+    expect(meta.license).toBe("MIT");
+    expect(meta.attribution).toBe("MyAttrib");
     const buf = await buildFixtureXlsx();
     await inst.loadXls(buf as any);
     const published: any = await providers.getDataById("LEX1");
-    const n = published.rows ? published.rows.length : Object.keys(published).length;
-    expect(n).toBe(3); // units row has cells -> kept; the 2 data rows
-    const meta: any = await (providers as any).getMeta("LEX1");
-    expect(String(meta.warning)).toContain("dropped 5 empty row(s) of 8");
+    expect(published).toEqual([
+      { NAME: "Breitengrad", X: "Längengrad", Y: null },
+      { NAME: "POI A", X: 48.85, Y: 8.2 },
+      { NAME: "POI B", X: 48.87, Y: 8.23 },
+    ]);
   });
 
-  it("clean sheet: no stale empty-row warning", async () => {
-    // nothing empty -> the report clears instead of riding meta forever
+  it("clean sheet: still loadable and warning-free", async () => {
     const JSZip = (jszipPromise as any).default;
     const zip = new JSZip();
     zip.file(

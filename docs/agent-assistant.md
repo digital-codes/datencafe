@@ -659,11 +659,11 @@ as Du/Assistenz pairs — the tasks-only print dropped all replies (owner
 report 2026-12-16) — and reply records hold up to 4000 characters so real
 summaries print unclipped.
 
-Empty rows of real sheets (the POI export carries 9,351 of 9,447): geocreate
-skips null/empty coordinate cells (no (0,0) "Null Island" markers), and
-LoadExcel reports the empty-row share via `meta.warning` with a `dropEmpty`
-0/1 toggle that drops exactly those rows **only on explicit configuration** —
-the recipe's step reads the report and ASKS the user before cleaning.
+Empty rows and columns of real sheets (the POI export carries 9,351 of
+9,447) never reach the loader: xlsxreader 0.2.0 strips fully-empty
+rows/columns upstream (empty cells inside the published data are kept), and
+`loadexcel` carries no drop option or warning of its own. geocreate still
+skips null/empty coordinate cells (no (0,0) "Null Island" markers).
 
 ## Journal and undo
 

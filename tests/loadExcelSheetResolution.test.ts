@@ -4,7 +4,12 @@
 // tests pin the real-world files that exposed the legacy sheetId ambiguity:
 // public/data/good.xlsx ("alter-0-3 (2)": sheetId=2, data in sheet1.xml used
 // to be read as sheet2.xml) and public/data/bad.xlsx ("Kohlendioxid-Daten":
-// sheetId=17, data in sheet2.xml used to be unresolvable).
+// sheetId=17, data in sheet2.xml used to be unresolvable). Since xlsxreader
+// 0.2.0 (strip-empty change, recovered by align-loadexcel-empty-strip) the
+// bad.xlsx expectations additionally pin the strip-empty + column-span
+// behaviour: fully-empty rows/columns are gone upstream, the header is
+// null-padded to the widest data extent, and empty first/interior columns
+// with data below are kept.
 
 import { describe, it, expect } from "vitest";
 import { readFile } from "node:fs/promises";
@@ -43,8 +48,12 @@ describe("xlsxreader sheet resolution on real fixtures", () => {
     expect(await getWorksheetNames(xls)).toContain("Kohlendioxid-Daten");
 
     const data = await readWorksheetByName(xls, "Kohlendioxid-Daten");
+    // 782 content rows survive stripping; the table widens to 7 columns
+    // because data rows deeper in the sheet extend beyond the 5-column
+    // header (column-span rule -> null-padded header) and the empty first
+    // column has data below (empty-header-kept rule)
     expect(data).toHaveLength(782);
-    expect(data[0]).toEqual([null, "Mauna Loa, Hawaii", "Schauinsland", "Zugspitze", "Welttrend WMO"]);
-    expect(data[1]).toEqual(["21186", null, null, null, null]);
+    expect(data[0]).toEqual([null, "Mauna Loa, Hawaii", "Schauinsland", "Zugspitze", "Welttrend WMO", null, null]);
+    expect(data[1]).toEqual(["21186", null, null, null, null, null, null]);
   });
 });

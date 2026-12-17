@@ -15,9 +15,6 @@ export class LoadExcel extends DcNode {
   static _display = false;
   static _type = NodeSpec.INPUT;
   private df = new DcNode.dfd.DataFrame();
-  // empty-row bookkeeping of the last load (drives the meta.warning report;
-  // the dropEmpty toggle decides whether they are removed)
-  private lastEmptyReport: { total: number; emptyCount: number; dropped: boolean } | null = null;
   // constructor
   constructor(id: string, typeInfo: any) {
     // although we need to call this first,
@@ -53,16 +50,6 @@ export class LoadExcel extends DcNode {
           type: "text",
           label: "Attrib.",
           value: ""
-        },
-        {
-          // appended LAST: saved designs map configure() values positionally,
-          // older 4-entry arrays keep mapping to url..attribution untouched
-          id: "dropEmpty",
-          type: "number",
-          label: "Drop empty",
-          value: "0",
-          min: "0",
-          max: "1"
         }
       ],
     };
@@ -204,27 +191,10 @@ export class LoadExcel extends DcNode {
           }
         }
       }
-      // fully-empty rows (every cell empty after coercion) must not ride
-      // along silently — real sheets (e.g. the RegioMovePort POI export)
-      // carry thousands of styled-but-empty rows. The loader reports the
-      // share and drops them ONLY when the dropEmpty toggle is set
-      // explicitly (the assistant asks before cleaning; live session
-      // 2026-12-16: 9351 of 9447 rows empty)
-      const isEmptyRow = (row: any[]): boolean =>
-        row.every((c) => c === null || c === undefined || String(c).trim() === "");
-      const total = data.length - 1;
-      const emptyCount = data.slice(1).filter(isEmptyRow).length;
-      const drop = String(this.config.options.find((o: any) => o.id === "dropEmpty")?.value ?? "0") === "1";
+      // xlsxreader 0.2.0 never returns fully-empty rows or columns: styles-only
+      // placeholders are stripped upstream, while empty cells inside retained
+      // rows/columns come through here untouched (no loader-level cleaning)
       this.df = new DcNode.dfd.DataFrame(data.slice(1), data[0]);
-      this.lastEmptyReport = { total, emptyCount, dropped: drop && emptyCount > 0 };
-      if (drop && emptyCount > 0) {
-        const kept = data.slice(1).filter((row: any[]) => !isEmptyRow(row));
-        if (kept.length === 0) {
-          alert("Sheet only carries empty rows — nothing left after cleaning");
-          return;
-        }
-        this.df = new DcNode.dfd.DataFrame(kept, data[0]);
-      }
     } catch (e) {
       await DcNode.print("xlsx failed:" + String(e));
       alert("xlsx failed:" + String(e));
@@ -244,17 +214,9 @@ export class LoadExcel extends DcNode {
     meta.date = dt
     // set storage type of this class
     meta.storagetype = StorageTypes.DATAFRAME
-    // empty-row report: rides meta.warning so getState/preview surface it
-    // (the agent reads it and asks the user before cleaning)
-    const rep = this.lastEmptyReport;
-    if (rep && rep.emptyCount > 0) {
-      const pct = Math.round((rep.emptyCount / Math.max(rep.total, 1)) * 100);
-      meta.warning = rep.dropped
-        ? `LoadExcel: dropped ${rep.emptyCount} empty row(s) of ${rep.total}`
-        : `LoadExcel: ${rep.emptyCount} of ${rep.total} rows (${pct}%) are empty — consider dropping them (dropEmpty=1) before further processing`;
-    } else {
-      delete meta.warning;
-    }
+    // warnings that predate the strip-cleaned loader must not ride a reload
+    // (designs saved under the removed row-cleaning toggle can carry them)
+    delete meta.warning;
     await DcNode.providers.update(this.id, DcNode.dfd.toJSON(this.df),meta)
     await this.messaging.emit(DcNode.signals.NODEANIMATE, this.id)
     await super.messaging.emit((DcNode.signals.UPDPREFIX as string) + this.id);

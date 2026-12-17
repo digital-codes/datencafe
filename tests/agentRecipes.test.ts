@@ -163,9 +163,9 @@ describe("agent recipes (skills layer)", () => {
       // configure AFTER both inputs feed (empty selects would reject)
       expect(/(configureNode)/.test(blob)).toBe(true);
       expect(/(pointmap)/.test(blob)).toBe(true);
-      // empty rows: the recipe ASKS and cleans only on explicit dropEmpty
-      expect(blob).toContain("dropEmpty");
-      expect(/(ask|ASK|frage)/.test(blob)).toBe(true);
+      // empty rows are stripped upstream (xlsxreader 0.2.0): the recipe no
+      // longer mentions the removed dropEmpty toggle
+      expect(blob).not.toContain("dropEmpty");
       expect(out.result!.notes).toMatch(/BOTH|BEIDE/);
       // en/de deliver the same step count
       const count = out.result!.steps.length;
