@@ -7,8 +7,32 @@
 // wiring a published processing source did not kick its signal, so the
 // chain only moved after a manual input reload.
 
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
+
+// N2 (BarPlot) draws once N4 publishes — the cascade reaches the chart via
+// mitt, which does not await async handlers, so a failed draw surfaces as
+// an UNHANDLED rejection and poisons the run. jsdom has neither the plot
+// div nor canvas: provide the div (chartOption.test.ts pattern) and mock
+// echarts/core.
+const DIV = "DFPLOT-N2";
+
+const setOption = vi.fn();
+vi.mock("echarts/core", () => ({
+  use: vi.fn(),
+  init: vi.fn(() => ({ setOption, resize: vi.fn(), getDataURL: vi.fn(() => "x"), dispose: vi.fn() })),
+  getInstanceByDom: vi.fn(() => null),
+}));
+
+class ResizeObserverStub {
+  observe(): void {}
+  unobserve(): void {}
+  disconnect(): void {}
+}
+if (!("ResizeObserver" in globalThis)) {
+  (globalThis as unknown as { ResizeObserver: typeof ResizeObserverStub }).ResizeObserver =
+    ResizeObserverStub;
+}
 
 const DELAY = 80;
 
@@ -18,7 +42,17 @@ async function nodeProviders() {
 }
 
 describe("flow-x regression: selrows behind selvalues reveals after build", () => {
-  beforeEach(() => setActivePinia(createPinia()));
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    setOption.mockClear();
+    let div = document.getElementById(DIV);
+    if (div === null) {
+      div = document.createElement("div");
+      div.id = DIV;
+      document.body.appendChild(div);
+    }
+    div.innerHTML = "";
+  });
 
   it("fresh-node config normalizes; N4 reveals on the cascade and computes on configure", async () => {
     const { SelValues } = await import("@/classes/SelValues");
