@@ -1,25 +1,31 @@
 # Daten.Cafe
 
-**Prototype - Alpha State**
+**Prototype - Alpha state**
 
-Simple *No-Code*/*Agentic* Browser-based Data Processing and Visualisation Tool
+Simple *No-Code*/*Agentic* browser-based data processing and visualisation tool.
 
-Daten.Cafe draws heavily from other low/no-code open-source tools, in particular [Knime](https://www.knime.com/) and [Orange3](https://orangedatamining.com/). We adopted most of the element icon from Orange3. However, Daten.Cafe doesn't aim to be a full-blown data-processing plattform. 
+Daten.Cafe draws heavily from open-source low/no-code tools, in particular
+[KNIME](https://www.knime.com/) and [Orange3](https://orangedatamining.com/).
+Most node icons come from Orange3. Daten.Cafe does **not** aim to be a
+full-blown data-science platform.
 
-Agentic features require access to local or remote language model with good tool performance and instruction following, e.g. Qwen/Qwen4-35B-A3B.
+Agentic features require access to a local or remote language model with good
+tool-calling and instruction-following behaviour (for example
+Qwen/Qwen4-35B-A3B).
 
-The goal of Daten.Cafe is to provide a (more or less) intuitive way to learn fundamental features of data, data processing and data visualization, thus enhancing data-literacy skills of everybody.
+The goal of Daten.Cafe is to offer an intuitive way to learn core data
+literacy skills: understanding data, transforming data, and visualising
+results.
 
-Protoype running at [Daten.Cafe](https://daten.cafe)
+Prototype: [Daten.Cafe](https://daten.cafe)  
+Background story: [Medium](https://medium.com/@digital_codes/daten-cafe-no-code-for-data-literacy-c08201b7f181)
 
-Story at [Medium](https://medium.com/@digital_codes/daten-cafe-no-code-for-data-literacy-c08201b7f181)
+The instructions page covers stories, tutorial, workspace and account topics
+to get started quickly. Node actions are opened with a **long click**.
+Daten.Cafe also works on mobile devices (switch between flow and chart with the
+yellow toggle button).
 
-Instruction page should get you started. There is one example data-story available. Note: actions on nodes are started with a LONG click. 
-Works on mobile too but less fun. You need to toggle between flow and charts with, yellow button. 
-
-Daten.Cafe aims to provide basic knowledge in data literacy in a simple way. Free access to the application and sharable results are essential concepts. The application is not mobile-first, but at least mobile-compatible, allowing learning and practicing of concepts on (modern) smartphones. 
-
-Visit the prototye to get more information on idea and current implementation status.
+Visit the prototype for details on the current implementation status.
 
 ## License
 
