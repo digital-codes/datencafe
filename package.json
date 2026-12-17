@@ -38,7 +38,7 @@
     "vue-i18n": "^11.4.25",
     "vue-router": "^4.0.12",
     "vuestic-ui": "1.10.3",
-    "xlsxreader": "github:digital-codes/xlsxReader#semver:~0.1.0"
+    "xlsxreader": "github:digital-codes/xlsxReader#semver:~0.2.0"
   },
   "devDependencies": {
     "@types/chroma-js": "^2.4.0",
