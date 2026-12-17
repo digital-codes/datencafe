@@ -1512,8 +1512,10 @@ async function handleFlowUpload(event: Event) {
       clearFlow();
     }
   };
-  await reader.readAsText(files[0]);
-}
+    // readAsText returns void — the onload handler above does the work
+    // (stray `await` dropped, lint-flags triage 2026-12-17 / todo item 2)
+    reader.readAsText(files[0]);
+  }
 
 // class information for document validation: nodeTypes.json knows every
 // implemented classname (the ports live in the class constructors, so the

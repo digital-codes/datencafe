@@ -26,20 +26,6 @@
 - **Acceptance**: both flags land in `tsconfig.base.json`; `npm run
   build` (vue-tsc gate) and `npx vitest run` green on a clean tree.
 
-## 2. LoadExcel.upload awaits a void call
-
-- **What**: `src/classes/LoadExcel.ts` (~line 237)
-  `await fileReader.readAsArrayBuffer(file[0])` — `readAsArrayBuffer`
-  returns `undefined`; the `onload` promise two lines below is what
-  actually waits. The stray `await` is misleading (found 2026-12-17 in
-  the lint-flags triage; `@typescript-eslint/await-thenable` would flag
-  this class).
-- **Scope**: drop the stray `await` (or drop and rely on the existing
-  onload promise); same check for other `FileReader` uploaders
-  (`LoadCsv`/`LoadJson`) if they copied the pattern.
-- **Acceptance**: `npx vue-tsc --noEmit` + full vitest run green; manual
-  xlsx upload still loads (upload path has no automated test).
-
 ## 3. Cross-port deployments: configurable client proxy base
 
 - **What** (phase-08 handover item 2): deployments serving the app and
@@ -98,10 +84,21 @@
 
 ## 8. Security debt parked in split-06 (tfjs-node chain)
 
-- **What** (phase-08 handover item 5): intentionally parked; revisit
-  when ML nodes move onto the companion-stack equivalents
-  (dfConverters/tf.js browser build) or the tfjs-node dependency chain
-  gets audited.
+- **REMAINING after the 2026-12-17 audit: nothing actionable — item
+  resolved.** The audit condition of the parked item is satisfied:
+  @tensorflow/tfjs (+ the dfconverters github dep whose tf/-node chain
+  carried critical `tar`, high `@mapbox/node-pre-gyp`, `adm-zip`)
+  was already dropped in split-06 (see the archived change's task 1.5);
+  re-verified 2026-12-17: zero tensorflow/tfjs artifacts in package.json,
+  package-lock.json, node_modules and rg tfjs-src (Kmeans/LinRegress ML
+  nodes compute with own implementations over dflib/echarts imports);
+  `npm audit` on the current tree reports **0 vulnerabilities**.
+- **What stays parked deliberately** (not tfjs-related, tracking only):
+  `jose@^4` (v4 line, JWT lib), `marked@^4` (v4 line, now print-path
+  parsing of model output), and the vendored tarballs (xlsxreader in-house,
+  SheetJS only as transitive leftover). If a future audit pass wants a
+  hardening item, upgrading those two majors is the natural candidate —
+  register as a new item at that point.
 
 ## 9. dataPipes upstream: proper theme API (follow-up of
    fix-pdf-pagination-and-dark-mode)
@@ -138,6 +135,20 @@
   `.toolbar-sm` in `WorkFlow.vue` if not.
 
 ## DONE records
+
+- **2026-12-17 — LoadExcel stray-await cleanup (former item 2)**: dropped
+  `await fileReader.readAsArrayBuffer(file[0])` in `LoadExcel.upload` and
+  `await reader.readAsText(files[0])` in the WorkFlow design-import handler
+  (both FileReader methods return void; the onload promise/callback is what
+  waits). LoadCsv/LoadJson verified clean (`await file.text()` is a real
+  Promise), LoadGeo already used the correct promise-wrapper pattern.
+  Manual xlsx upload has no automated test — owner sanity check on next
+  live session. Suite 389 passed / 6 skipped, vue-tsc clean.
+- **2026-12-17 — tfjs-node chain audit (former item 8)**: audit condition
+  met — the tfjs-node chain (critical `tar`, high `node-pre-gyp`/`adm-zip`)
+  was extinguished in split-06; current tree audits 0 vulnerabilities, zero
+  tf artifacts in manifest/lockfile/node_modules/src. Remaining parked
+  lines (jose@4, marked@4 majors) noted in the rewritten item.
 
 - **2026-12-17 — story-PDF pagination + dark mode**: shipped as OpenSpec
   change `fix-pdf-pagination-and-dark-mode` (archived

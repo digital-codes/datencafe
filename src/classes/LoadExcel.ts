@@ -234,7 +234,10 @@ export class LoadExcel extends DcNode {
     }
 
     const fileReader = new FileReader();
-    await fileReader.readAsArrayBuffer(file[0]);
+    // NOTE: readAsArrayBuffer returns void — the onload promise below is
+    // what waits (a stray `await` here was flagged in the lint-flags triage
+    // 2026-12-17, todo item 2)
+    fileReader.readAsArrayBuffer(file[0]);
 
     // Wait for the file to finish loading
     const buffer = await new Promise((resolve) => {
