@@ -23,7 +23,15 @@ import { agentPrompts, type AgentPrompts } from "@/services/agentPrompts";
 import { useJournal } from "@/services/journal";
 import { useDesignOps, catalogLine } from "@/services/designOps";
 import { searchFilters } from "@/services/searchFilters";
+import { noteUrl, extractUrls } from "@/services/urlProvenance";
 import { DEVPROXY } from "@/services/GlobalDefs";
+
+// provenance: http(s) URLs a USER pasted in the chat are first-class loader
+// sources (the gate exempts them). Assistant and tool messages are never
+// sourced — the model must not whitewash its own fabricated urls.
+function noteUserUrls(text: string): void {
+  for (const u of extractUrls(text)) noteUrl(u, "user");
+}
 
 // transient backend failures: the MODEL side timed out or returned empty
 // after its own retries (hosted serverless functions, e.g. 90 s caps) — the
@@ -557,6 +565,7 @@ export const useAgent = defineStore("agent", {
       if (this.running) return;
       const prompt = agentPrompts(locale);
       this.push({ role: "user", content: userText });
+      noteUserUrls(userText);
       try {
         // story (agentTasks): every user query lands in the session story
         const { UserStore } = await import("@/services/UserStore");
@@ -983,6 +992,7 @@ export const useAgent = defineStore("agent", {
       if (this.running) return;
       const prompt = agentPrompts(locale);
       this.push({ role: "user", content: userText });
+      noteUserUrls(userText);
       const { UserStore } = await import("@/services/UserStore");
       if (!UserStore().exists()) {
         this.push({ role: "assistant", content: prompt.texts.loginNeeded });

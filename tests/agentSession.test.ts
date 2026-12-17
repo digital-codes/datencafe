@@ -6,6 +6,8 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 
+const { noteUrl } = await import("@/services/urlProvenance");
+
 const TRANSIENT =
   "Agent failed (Function process_single_item_agent timed out after 90.0 seconds), API failed (API request returned None after all retries)";
 
@@ -92,6 +94,9 @@ describe("full session replay (owner scenarios)", () => {
     expect(agent.planApproved).toBe(true);
 
     // 4. build runs after chip: three-step plan executes, salvo of 4 -> 3 acted
+    // (the scripted url https://x must read as session-seen for the
+    // provenance gate — this test checks the build run, not the gate)
+    noteUrl("https://x", "search");
     vi.stubGlobal("fetch", vi.fn(async () => ok({
       role: "assistant", content: "",
       tool_calls: [

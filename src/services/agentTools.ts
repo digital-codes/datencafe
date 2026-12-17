@@ -12,6 +12,7 @@ import { useJournal } from "@/services/journal";
 import testFetch from "@/services/TestFetch";
 import { sniffDelimiter, parseCsv } from "@/services/csvParse";
 import { searchFilters } from "@/services/searchFilters";
+import { noteUrl, isKnownUrl, normalizeUrl, type UrlSource } from "@/services/urlProvenance";
 import datasetTemplate from "@/assets/datasets.template.json";
 
 export interface ToolManifest {
@@ -49,6 +50,39 @@ export interface DatasetTemplate {
 
 export function loadDatasetTemplate(): DatasetTemplate {
   return datasetTemplate as DatasetTemplate;
+}
+
+// ---- URL provenance (add-url-provenance-guard)
+
+// collect resource urls from a tool result blob (result rows and their
+// distributions/variants/results arrays) into the provenance registry —
+// called ONLY on successful tool results, so a failed fetch never makes a
+// fabricated url count as verified
+function noteResultUrls(value: unknown, depth = 0): void {
+  if (depth > 3 || value == null) return;
+  if (Array.isArray(value)) {
+    value.slice(0, 50).forEach((v) => noteResultUrls(v, depth + 1));
+    return;
+  }
+  if (typeof value === "object") {
+    const o = value as Record<string, unknown>;
+    const u = o["url"];
+    if (typeof u === "string") noteUrl(u, "search");
+    for (const k of ["distributions", "variants", "resources", "results"]) {
+      if (o[k] !== undefined) noteResultUrls(o[k], depth + 1);
+    }
+  }
+}
+
+// sticky provenance seeds: curated catalogue resource links. Portal base
+// urls are deliberately NOT tracked — a known host never vouches for an
+// invented dataset path under it.
+function seedCatalogueUrls(): void {
+  const source: UrlSource = "catalogue";
+  for (const rec of loadDatasetTemplate().recommended) {
+    const u = (rec as Record<string, unknown>)["resource"];
+    if (typeof u === "string") noteUrl(u, source);
+  }
 }
 
 // ------------------------------------------------------------- read stack
@@ -315,8 +349,10 @@ export function buildTools(): Tool[] {
       },
       execute: async (args) => {
         const url = String(args.url ?? "");
-        if (!/^https?:\/\//.test(url)) throw new Error("invalid resource url");
+        if (!/^https?:\/\//i.test(url)) throw new Error("invalid resource url");
         const text = await fetchText(url);
+        // provenance: the peeked url counts as seen (fetchText succeeded)
+        noteUrl(url, "search");
         // JSON sniff BEFORE the CSV path (owner live report 2026-12-13: a
         // .json URL CSV-parsed into garbage, hiding that it is a
         // FeatureCollection — the model planned loadjson, which refuses):
@@ -413,8 +449,8 @@ export function buildTools(): Tool[] {
         },
         required: ["query"],
       },
-      execute: async (args) =>
-        ckanSearch(String(args.query ?? ""), {
+      execute: async (args) => {
+        const result = await ckanSearch(String(args.query ?? ""), {
           rows: args.rows ? Number(args.rows) : undefined,
           tags: Array.isArray(args.tags) ? (args.tags as string[]) : undefined,
           portal: args.portal ? String(args.portal) : undefined,
@@ -425,7 +461,10 @@ export function buildTools(): Tool[] {
           packages: Array.isArray(args.packages) ? (args.packages as string[]) : undefined,
           facets: args.facets === true,
           facetPackage: args.facetPackage ? String(args.facetPackage) : undefined,
-        }),
+        });
+        noteResultUrls(result);
+        return result;
+      },
     },
     {
       // related datasets (add-faceted-dataset-search): combinations for the
@@ -471,7 +510,9 @@ export function buildTools(): Tool[] {
           ...(Array.isArray(args.groups) ? { groups: args.groups } : {}),
           ...(Array.isArray(args.packages) ? { packages: args.packages } : {}),
         });
-        return { mode, results: r?.results ?? [] };
+        const results = r?.results ?? [];
+        noteResultUrls(results);
+        return { mode, results };
       },
     },
     {
@@ -495,7 +536,7 @@ export function buildTools(): Tool[] {
         );
         if (!data?.success) throw new Error("CKAN package_show refused");
         const d = data.result ?? {};
-        return {
+        const dataset = {
           portal: portal.id,
           id: d.name,
           title: truncate(d.title, 120),
@@ -506,6 +547,8 @@ export function buildTools(): Tool[] {
             url: r.url ?? "",
           })),
         };
+        noteResultUrls(dataset);
+        return dataset;
       },
     },
     {
@@ -535,7 +578,34 @@ export function buildTools(): Tool[] {
         required: ["id", "currents"],
       },
       execute: async (args) => {
-        await ops().configureNode(String(args.id ?? ""), (args.currents ?? {}) as Record<string, unknown>);
+        const currents = (args.currents ?? {}) as Record<string, unknown>;
+        // provenance gate (spec: Agent URL provenance gate): an absolute
+        // http(s) loader url must have been SEEN this session — tool
+        // results, catalogue, a user paste, or an existing url option in
+        // the design state. Fabricated addresses are refused with the fix
+        // named; the node config is untouched (invalid-action pattern).
+        const urlValue = currents["url"];
+        if (typeof urlValue === "string" && /^https?:\/\//i.test(urlValue)) {
+          const want = normalizeUrl(urlValue);
+          const known =
+            want !== null &&
+            (isKnownUrl(urlValue) ||
+              ops()
+                .getState()
+                .nodes.some((n) =>
+                  n.options.some(
+                    (o) =>
+                      o.id === "url" &&
+                      normalizeUrl(String(o.current ?? o.value ?? "")) === want
+                  )
+                ));
+          if (!known) {
+            throw new Error(
+              `url not from a verified source: ${truncate(urlValue, 100)} — loader urls must be copied byte-for-byte from search_datasets/get_dataset/find_related_datasets/peek_dataset results, the curated catalogue, or a link the user pasted in chat. Nothing was changed. Re-search, run peek_dataset, or ask the user for the link.`
+            );
+          }
+        }
+        await ops().configureNode(String(args.id ?? ""), currents);
         return { ok: true };
       },
     },
@@ -696,6 +766,9 @@ export function listRecipes(): Array<Pick<AgentRecipe, "id" | "title" | "summary
 }
 
 export function initTools(): ToolManifest[] {
+  // catalogue seeds ride every entry point (idempotent) so the session's
+  // trusted urls survive any registry reset/resetProvenance usage
+  seedCatalogueUrls();
   if (tools.length === 0) {
     tools = buildTools();
   }

@@ -174,6 +174,25 @@ of a generic invalid-option line; and a `connectNode` call that wires a
 `geocreate` still missing its coordinates input returns a `tip` naming port
 B and stating that connecting the SAME source to both ports is fine.
 
+URL provenance gate for loader nodes (change `add-url-provenance-guard`,
+2026-12-17 — owner report: the model invented plausible CKAN addresses like
+`opendata.karlsruhe.de/datasets/…` instead of copying search results): the
+agent tool seam tracks every resource URL the session has legitimately seen
+— `search_datasets`/`get_dataset`/`find_related_datasets`/`peek_dataset`
+results (only on success), the curated catalogue resources in
+`datasets.template.json`, http(s) links the USER pasted in chat (in
+`send()` AND the strict-JSON fallback), and loader `url` options already
+configured in the design. When `configureNode` sets a loader's `url`
+option (loadcsv/loadjson/loadgeo/loadexcel; absolute http(s) values only)
+with an untracked URL, the write is refused with an honest validation
+error naming the allowed sources — the node config stays unchanged (the
+established invalid-action pattern). Matching is strict normalised
+exact-equality (`src/services/urlProvenance.ts`): a known portal BASE url
+never vouches for an invented path under it. The user path is untouched by
+design: a pasted "load this: <url>" message notes the URL as source `user`
+and passes the gate; manual popover configuration, the manual
+download-then-upload bridge and design re-import never run the check.
+
 Stages per prompts JSON: **search → scope → plan → build → review** — the
 model presents dataset/plan cards and ends its turn; the user confirms;
 each tool call appears as a trace chip on ITS turn (per-round attribution

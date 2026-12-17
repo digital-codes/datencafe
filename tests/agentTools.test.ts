@@ -12,6 +12,10 @@ const { executeTool, initTools, getTools, extractToolCalls } = await import("@/s
 const { agentPrompts } = await import("@/services/agentPrompts");
 const { useDesignOps, mapCurrents, validatePort } = await import("@/services/designOps");
 const { JoinData } = await import("@/classes/JoinData");
+const { resetProvenance, isKnownUrl, noteUrl, extractUrls } = await import("@/services/urlProvenance");
+const template = (await import("@/assets/datasets.template.json")).default as {
+  recommended: Array<{ resource: string }>;
+};
 
 // a fake design-ops sink: simulates the live workspace boundary (the real
 // sink is registered by WorkFlow.vue; invalid actions surface here)
@@ -646,5 +650,148 @@ describe("search_datasets facet filters + find_related_datasets", () => {
     );
     expect(missing.ok).toBe(false);
     expect(String(missing.error)).toContain("required argument");
+  });
+});
+
+// ------------------------------------------- URL provenance gate (loaders)
+describe("URL provenance gate (agent loader urls)", () => {
+  let psink: ReturnType<typeof makeSink>;
+  beforeEach(async () => {
+    resetProvenance();
+    setActivePinia(createPinia());
+    agentPrompts("en");
+    // permissive sink: this describe exercises the tool-layer provenance
+    // gate, not the option-shape validators (accept every configureNode)
+    psink = makeSink({
+      async configureNode(this: { called: string[] }, id: string) {
+        this.called.push("configureNode:" + id);
+        return true;
+      },
+    });
+    useDesignOps().register(psink as any);
+    const { searchFilters } = (await import("@/services/searchFilters")) as any;
+    searchFilters().clear();
+    const userStore = (await import("@/services/UserStore")).UserStore();
+    userStore.$patch({ token: "test-token" } as any);
+    (userStore as any).jwtVerify = async () => true;
+    (window as any).location = { hostname: "test host" } as any;
+  });
+
+  it("search-result urls are tracked and configureNode accepts them (copy byte-for-byte)", async () => {
+    initTools();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: true, status: 200,
+        json: async () => ({ status: "ok", results: [{ title: "t", portal: "ka-tp", url: "https://example.org/ka-r1.csv" }] }),
+      }))
+    );
+    await executeTool("search_datasets", { query: "test" }, { actor: "agent", writeAllowed: false });
+    expect(isKnownUrl("https://example.org/ka-r1.csv")).toBe(true);
+    const r = await executeTool(
+      "configureNode",
+      { id: "L1", currents: { url: "https://example.org/ka-r1.csv" } },
+      ctxWrite
+    );
+    expect(r.ok).toBe(true);
+    expect(psink.called).toContain("configureNode:L1");
+  });
+
+  it("a fabricated loader url is refused with the fix named and nothing changed", async () => {
+    const r = await executeTool(
+      "configureNode",
+      { id: "L1", currents: { url: "https://opendata.karlsruhe.de/dataset/00000000-0000-0000-0000-000000000000/download/fake.csv" } },
+      ctxWrite
+    );
+    expect(r.ok).toBe(false);
+    expect(String(r.error)).toContain("url not from a verified source");
+    expect(String(r.error)).toContain("peek_dataset");
+    expect(String(r.error)).toContain("Nothing was changed");
+    expect(psink.called).not.toContain("configureNode:L1");
+  });
+
+  it("a user-pasted url passes the gate (extraction drives the note)", async () => {
+    const sentence = "lad das: https://example.org/mine.csv.";
+    for (const u of extractUrls(sentence)) noteUrl(u, "user");
+    const r = await executeTool(
+      "configureNode",
+      { id: "L1", currents: { url: "https://example.org/mine.csv" } },
+      ctxWrite
+    );
+    expect(r.ok).toBe(true);
+  });
+
+  it("catalogue seed urls pass after buildTools ran", async () => {
+    initTools();
+    expect(isKnownUrl(template.recommended[0].resource)).toBe(true);
+    const r = await executeTool(
+      "configureNode",
+      { id: "L1", currents: { url: template.recommended[0].resource } },
+      ctxWrite
+    );
+    expect(r.ok).toBe(true);
+  });
+
+  it("relative/local url values are not checked", async () => {
+    const r = await executeTool(
+      "configureNode",
+      { id: "L1", currents: { url: "/data/sample.csv" } },
+      ctxWrite
+    );
+    expect(r.ok).toBe(true);
+    expect(psink.called).toContain("configureNode:L1");
+  });
+
+  it("an already-configured loader url in the design state passes", async () => {
+    const loaderUrlOption = { id: "url", type: "url", label: "URL", value: "https://example.org/existing.csv" };
+    const stateSink = {
+      called: [] as string[],
+      async addNode() { return "L1"; },
+      async configureNode(this: { called: string[] }, id: string) {
+        this.called.push("configureNode:" + id);
+        return true;
+      },
+      async connectNode() { return "e1"; },
+      async removeNode() { return true; },
+      async removeEdge() { return true; },
+      getState: () => ({
+        nodes: [
+          {
+            id: "L0", classname: "loadcsv", type: "load", display: true,
+            options: [loaderUrlOption],
+            sigs: [], specs: [],
+          },
+        ],
+        edges: [],
+        journal: [],
+      }),
+      getPreview: () => [],
+      getCatalog: () => ({ classnames: [] }),
+      getPorts: () => ["A"],
+    };
+    useDesignOps().register(stateSink as any);
+    const r = await executeTool(
+      "configureNode",
+      { id: "L1", currents: { url: "https://example.org/existing.csv" } },
+      ctxWrite
+    );
+    expect(r.ok).toBe(true);
+  });
+
+  it("a peeked url counts as seen (echo on success only)", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({
+      ok: true, status: 200,
+      headers: { get: () => "text/csv" },
+      text: async () => "Stadtteil,Jahr\nA,2014\n",
+      json: async () => { throw new Error("no json"); },
+    })));
+    const peek = await executeTool("peek_dataset", { url: "https://example.org/peeked.csv" }, { actor: "agent", writeAllowed: false });
+    expect(peek.ok).toBe(true);
+    const r = await executeTool(
+      "configureNode",
+      { id: "L1", currents: { url: "https://example.org/peeked.csv" } },
+      ctxWrite
+    );
+    expect(r.ok).toBe(true);
   });
 });

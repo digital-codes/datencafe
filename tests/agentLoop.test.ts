@@ -9,6 +9,7 @@ import { createPinia, setActivePinia } from "pinia";
 setActivePinia(createPinia());
 const { repeatGuard } = await import("@/services/agent");
 const { agentPrompts } = await import("@/services/agentPrompts");
+const { noteUrl } = await import("@/services/urlProvenance");
 
 describe("read-repeat guard", () => {
   it("allows the same deterministic read up to SAME_CALL_CAP, then refuses", () => {
@@ -306,6 +307,9 @@ describe("plan approval (chip or typed ok)", () => {
 
     // the chip click (approvePlan) then unlocks the next run
     agent.approvePlan();
+    // the scripted url https://x must read as session-seen (the gate
+    // refuses untracked loader urls; this test checks the plan unlock)
+    noteUrl("https://x", "search");
     vi.stubGlobal("fetch", vi.fn(async () =>
       relay(tc("4", "configureNode", '{"id":"N1","currents":{"url":"https://x"}}'))));
     await agent.send("ok", "de");
