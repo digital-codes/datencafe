@@ -120,46 +120,71 @@
   `flowTheme.test.ts` guard tests become the upstream API tests or are
   dropped with the shim.
 
-## 10. Mobile toolbar spot-check at 320/360 px (light + dark, residual)
+## 10. Revisit in-browser LLM assist (when device debugging exists)
 
-- **What**: the only unverified manual check of the archived change
-  `fix-pdf-pagination-and-dark-mode` (tasks 4.3): on a ~320–360 px viewport
-  all canvas-toolbar icons must be visible and tappable in light AND dark
-  mode (`.toolbar-sm` shrink CSS, new token styling). 1.2/6.2/6.3 were
-  owner-verified 2026-12-17 (dark mode iterated over three review rounds:
-  canvas pane, filter-chip tokens, dark border tier; print pass confirmed).
-- **How to resume**: open the workspace on a narrow viewport (devtools
-  320 px), toggle the theme, glance at the toolbar icons; headless smoke of
-  the print mechanism lives in `/tmp/opencode/print-replica/`.
-- **Acceptance**: icons unclipped, targets usable; fix under
-  `.toolbar-sm` in `WorkFlow.vue` if not.
+- **What** (owner decision 2026-12-18): the local-LLM assist option was
+  implemented (add-local-engine-assist) and REMOVED after device findings —
+  do not reimplement before on-device debugging exists (e.g. vconsole-style
+  log capture on the phone).
+- **Tested (device rounds, evidence in docs/agent-assistant.md)**:
+  builtin Prompt API absent on available Chromiums; WebGPU (web-llm) dies
+  repeatedly on Android even at 0.5B (GPU device loss, mapAsync fingerprints,
+  reload+window-size hardening all tried) and on an Intel notebook in Edge
+  it keeps the GPU busy for a while then silently resets (no error message
+  reaches the app); wllama WASM loads reliably (bartowski Qwen2.5-0.5B
+  Q4_K_M 379 MB, OPFS resume, n_ctx 1024 with an explain-only prompt that
+  fit) — answers in complete German sentences, but mostly hallucinated.
+- **Revisit candidates**: bigger local model (1.5B+) on desktop via wllama;
+  hosted IONOS endpoint behind a READ-ONLY no-login explain page; capture
+  device logs first.
 
-## 11. Mobile layout: popover placement clipped on small screens
+## 10. Installed-app device pass: popovers + toolbar + dark glance
 
-- **What** (owner report 2026-12-17): popovers are partially clipped on
-  mobile, depending on panel/viewport size — panels anchored from the
-  toolbar/ctx menus run past the viewport edge or get squeezed. Root
-  suspects: fixed panel widths — `min-width: 300px` (StoryPopover:176,
-  SettingsPopover:107, NodesPopover:31 base) and
-  `max-width: calc(100vw - 200px)` (CfgPopover:88) — which at ≤360px
-  viewports leave too little room; Vuestic `placement` (e.g.
-  `bottom-start` on the toolbar dropdowns, WorkFlow.vue ~2460+) does not
-  flip/shrink the panel into view. NodesPopover already carries the right
-  fix pattern (media ≤768px: `max-width: calc(100vw - 1rem)!important`,
-  NodesPopover.vue:36-40) — apply the same idiom to the other popovers and
-  audit every `va-dropdown` panel width on narrow screens.
-- **Scope**: all popovers incl. toolbar dropdowns (settings, story, node
-  add), cfg popovers, peek dialog; decide between viewport-relative
-  max-widths (NodesPopover idiom) vs Vuestic anchor flip. Note popovers
-  may stay light-themed (owner decision, dark-mode change) — this item is
-  placement/width only.
-- **Acceptance**: at 320/360px no popover panel clips the viewport edge;
-  anchors near the right edge flip or shrink; desktop layout unchanged
-  (min-widths still give usable panels); verified on the mobile pass that
-  closes todo item 10.
+- **What remains (2026-12-18, after `fix-mobile-vertical-layout`)**: the
+  on-device confirmation on iPhone SE (iOS 14, 375x667) that the fixed
+  layout behaves as in the emulation — walk every popover type (incl. one
+  large processing element with many options and its inner select lists),
+  ten toolbar icons tappable light + dark, tab switch pair, prerelease
+  banner gone. Implementation was verified via chromium-CDP emulation at
+  320/375/700 px (evidence `/tmp/opencode/mobile-final-*` and
+  `mobile-after-*`; suite 406 passed / 6 skipped, vue-tsc clean) — only the
+  real-device walk and the dark-mode glance are owner work.
+- **How to resume**: deploy the fresh `datencafe-web-dist.zip`, open once
+  online (SW updates to `datencafe-shell-v2`, start icon alias to /info),
+  then walk the checklist; strike the item with a note.
+
+- **2026-12-18 — mobile portrait layout (former items 10/11)**: shipped as
+  OpenSpec change `fix-mobile-vertical-layout` (archived
+  `2026-12-18-fix-mobile-vertical-layout`). Popover containment
+  (`stick-to-edges` on 11 dropdowns incl. toolbar/node-add; NodesPopover
+  max-width idiom on 8 popovers; overflow clip -> scroll + mobile height
+  cap; inner selects rely on Vuestic flip/size defaults), toolbar-sm fit
+  root cause = Vuestic button min-width (now 0 + content padding, margins
+  replace flex-gap), owner <=996px shell (columns 75vh/94vw + margins,
+  flowArea/chartArea 100%), full-width active-tab switch pair, prerelease
+  banner off (`provide('prerelease', false)`), PWA start `/index.html`
+  router alias + logo precached (SW v2). Mobile-shell spec gained the two
+  usability requirements. Residual: item 10 (device walk + dark glance).
 
 ## DONE records
 
+- **2026-12-18 — local-LLM assist removed**: implemented as an experiment in
+  `add-local-engine-assist`, removed end-to-end after device findings; what
+  was tested + revisit candidates live in docs/agent-assistant.md
+  ("No-login in-browser engine: tested and removed") and in the revisit
+  item above (item 10).
+- **2026-12-18 — LoadExcel sheet select**: shipped as
+  `fix-loadexcel-sheet-options` — the loaded workbook's worksheet names are
+  offered as a select in the config dialog (blank = first-sheet fallback,
+  stale value → first sheet, text fallback without a workbook); verified on
+  the two-sheet fixture; the Bruchsal 6-sheet workbook (tmp/example) follows
+  the same path.
+
+- **2026-12-18 — installed-app start "?" icon** (owner Android report):
+  root-caused during `fix-mobile-vertical-layout` — start_url `/index.html`
+  had no router entry → `routeInfo` question fallback; fixed by router alias
+  `/index.html -> /info` + title-bar logo precached (SW cache v2). No doc
+  updates needed (README PWA section unaffected).
 - **2026-12-17 — LoadExcel stray-await cleanup (former item 2)**: dropped
   `await fileReader.readAsArrayBuffer(file[0])` in `LoadExcel.upload` and
   `await reader.readAsText(files[0])` in the WorkFlow design-import handler

@@ -43,7 +43,7 @@ const userStore = UserStore();
 const route = useRoute();
 const menuOpen = ref(false);
 
-provide('prerelease', true)
+provide('prerelease', false)
 
 // do not track ...
 onMounted(async () => {

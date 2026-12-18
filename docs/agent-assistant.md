@@ -45,6 +45,43 @@ Expected interaction pattern:
 | pane | `src/components/agent/AgentPane.vue` (slot: `src/views/WorkPage.vue`) |
 | designed datasets template | `src/assets/datasets.template.json` |
 
+## No-login in-browser engine: tested and removed (2026-12-18)
+
+A client-side assist tier (Chrome Prompt API "builtin", WebLLM/WebGPU,
+wllama/lama.cpp WASM) was implemented in the change
+`add-local-engine-assist` and then removed again after three device rounds.
+What was tested and what to remember for a revisit:
+
+- **Chrome Prompt API (Gemini Nano)**: web-stable only in Chrome 148+ on
+  desktop; the available Chromium builds expose NO `LanguageModel` global
+  (headless 158 probe: neither LanguageModel nor navigator.gpu) — needs the
+  "Optimization Guide On Device Model" component, Chrome 148+, hardware
+  floors (22 GB disk, 4 GB VRAM / 16 GB RAM). Offer-visibility was via a
+  Settings "Erkannt" probe line.
+- **WebGPU/WebLLM (`@mlc-ai/web-llm`)**: works up to load AND first answers on
+  Android, but the GPU device dies repeatedly (`mapAsync … external instance
+  reference` / "already disposed") — reload-from-cache loops, window-size
+  contract (`context_window_size` positive, `sliding_window_size: -1`) and
+  a 0.5B downgrade did NOT stabilize it on phones. On an Intel notebook in
+  Edge the model keeps the GPU busy for a while and then RESETS SILENTLY —
+  no error message reaches the app (a lost device without a thrown
+  exception; a revisit would need a device-lost heartbeat / onDeviceLost
+  handling, not only completion-level classifiers).
+- **wllama (`@wllama/wllama`, llama.cpp WASM)**: the most robust loader
+  (OPFS-resumable download, Qwen2.5-0.5B Q4_K_M 379 MB from
+  bartowski/GGUF), n_ctx 1024 with an explain-only
+  (persona + recipes digest + capped catalog) prompt that fit.
+  Device evidence: Android loads and answers but quality is unusable;
+  on an **Intel notebook in Edge the WASM tier runs cleanly and answers in
+  complete German sentences — which are mostly hallucinations** (0.5B
+  quality ceiling confirmed beyond phones). Removal reason.
+- Removal: `localEngine/` module, typings, tests, deps, settings entry,
+  store fields, prompt texts all reverted; server proxy path unchanged.
+- Revisit idea (todo item): first need on-device debugging (vconsole-style
+  log capture) — then candidate paths are a bigger local model on desktop
+  via wllama (1.5B+) and/or the hosted IONOS endpoint for a login-free
+  read-only explain page; 0.5B-class models do not meet the bar.
+
 ## Auth: access.ini, basedir, users.csv (rag_demo model)
 
 All `/php` endpoints resolve auth through `accessLib.php`:

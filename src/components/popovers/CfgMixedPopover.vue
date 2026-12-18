@@ -116,13 +116,14 @@ const close = async () => {
   max-height: calc(80vh - 100px);
   max-width: calc(100vw - 100px);
   min-width: 280px;
-  overflow: clip;
+  overflow-y: auto;
 }
 
 /* sm is 576, md is 768 */
 @media only screen and (max-width: 768px) {
   .pop-content {
-    max-height: calc(80vh - 1rem);
+    min-width: 0;
+    max-height: calc(70vh - 8rem);
     max-width: calc(100vw - 1rem)!important;
   }
 }

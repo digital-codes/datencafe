@@ -223,6 +223,11 @@ Server-side PHP dependencies are composer-managed: `public/php/vendor`
 is never in git or the web bundle — deployments run `composer install`
 (against the committed lock) before smoke-testing, and the bundle step
 is `npm run bundle` (builds + zips, excluding `dist/php/vendor`).
+For update-only deployments that keep the large static files (data,
+fonts, img) and `dist/php/vendor` server-side, `npm run build_min`
+builds, prunes those from `dist/`, and zips the rest to
+`datencafe-web-dist-min.zip` (run `npm run build` again afterwards to
+restore the full `dist/` for local preview).
 
 ### Quality gates
 
@@ -244,7 +249,8 @@ libraries (dfLib, dfConverters, xlsxReader, dataPipes) extend it.
 - the production build ships the PWA pieces (manifest, offline-shell service
   worker, icons); install by opening the deployed site in a mobile browser
   and using "Add to home screen"
-- the service worker is versioned (`datencafe-shell-v1` in `public/sw.js`);
+- the service worker is versioned (`datencafe-shell-v2` in `public/sw.js`;
+  current: v2 adds the title-bar logo to the offline precache — 2026-12-18);
   bump the name when shipping a new shell generation
 
 

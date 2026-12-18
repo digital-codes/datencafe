@@ -1367,6 +1367,15 @@ async function configNode(instance: any) {
     console.log("No config");
     return;
   }
+  // optional per-class hook (LoadExcel): sheets known -> selects prepared
+  // before the dialog opens; failures must never block the dialog
+  if (typeof (instance as any).prepareOptions === "function") {
+    try {
+      await (instance as any).prepareOptions(instance.config.options);
+    } catch (e) {
+      console.log("prepareOptions failed:", e);
+    }
+  }
   // capture the pre-change options so the journal can restore them on undo
   const prevOptions = JSON.parse(JSON.stringify(instance.config.options ?? []));
   let config: any = {};
@@ -2445,6 +2454,7 @@ const openSettings = () => {
           v-model="settingsOpen"
           :trigger="'none'"
           placement="bottom-start"
+          stick-to-edges
           :close-on-content-click="false"
           @close="settingsClosed"
         >
@@ -2478,6 +2488,7 @@ const openSettings = () => {
           v-model="storyOpen"
           :trigger="'none'"
           placement="bottom-start"
+          stick-to-edges
           :close-on-content-click="false"
           @close="storyClosed"
         >
@@ -2570,13 +2581,14 @@ const openSettings = () => {
       </div>
 
       <div class="tb-actions start">
-        <va-dropdown
-          v-model="settingsOpen"
-          :trigger="'none'"
-          placement="bottom-start"
-          :close-on-content-click="false"
-          @close="settingsClosed"
-        >
+  <va-dropdown
+    v-model="settingsOpen"
+    :trigger="'none'"
+    placement="bottom-start"
+    stick-to-edges
+    :close-on-content-click="false"
+    @close="settingsClosed"
+  >
           <template #anchor>
             <va-button id="settingsRef" preset="secondary" aria-label="settings" @click="openSettingsPop">
               <font-awesome-icon
@@ -2607,6 +2619,7 @@ const openSettings = () => {
           v-model="storyOpen"
           :trigger="'none'"
           placement="bottom-start"
+          stick-to-edges
           :close-on-content-click="false"
           @close="storyClosed"
         >
@@ -2791,6 +2804,7 @@ const openSettings = () => {
     v-model="cfgValueOpen"
     :trigger="'none'"
     placement="bottom-start"
+    stick-to-edges
     :close-on-content-click="false"
     :close-on-click-outside="false"
     anchor-selector=".flow-anchor"
@@ -2804,6 +2818,7 @@ const openSettings = () => {
     v-model="cfgSelectOpen"
     :trigger="'none'"
     placement="bottom-start"
+    stick-to-edges
     :close-on-content-click="false"
     :close-on-click-outside="false"
     anchor-selector=".flow-anchor"
@@ -2817,6 +2832,7 @@ const openSettings = () => {
     v-model="cfgMixedOpen"
     :trigger="'none'"
     placement="bottom-start"
+    stick-to-edges
     :close-on-content-click="false"
     :close-on-click-outside="false"
     anchor-selector=".flow-anchor"
@@ -2830,6 +2846,7 @@ const openSettings = () => {
     v-model="ctxOpen"
     :trigger="'none'"
     placement="bottom-start"
+    stick-to-edges
     :close-on-content-click="false"
     anchor-selector=".flow-anchor"
     @close="ctxClosed"
@@ -2842,6 +2859,7 @@ const openSettings = () => {
     v-model="inputselOpen"
     :trigger="'none'"
     placement="bottom-start"
+    stick-to-edges
     :close-on-content-click="false"
     anchor-selector=".flow-anchor"
     @close="inputselClosed"
@@ -2854,6 +2872,7 @@ const openSettings = () => {
     v-model="nodeOpen"
     :trigger="'none'"
     placement="bottom-start"
+    stick-to-edges
     :close-on-content-click="false"
     anchor-selector="#newRef"
     @close="nodeClosed"
@@ -2866,6 +2885,7 @@ const openSettings = () => {
     v-model="importOpen"
     :trigger="'none'"
     placement="bottom-start"
+    stick-to-edges
     :close-on-content-click="false"
     :close-on-click-outside="false"
     anchor-selector=".flow-anchor"
@@ -2929,19 +2949,17 @@ const openSettings = () => {
 .toolbar-sm > div {
   background: var(--dc-surface, #fff);
   color: inherit;
+  margin: 0 0.1rem;
 }
 
-/* mobile fit (owner report 2026-12-17: icons clipped on narrow devices):
-   one tuning point for the small-screen toolbar — smaller icons, tighter
-   button padding and gaps so all icon groups fit ~320px viewports */
-.toolbar-sm .tb-actions {
-  gap: 0.1rem;
-}
-
-.toolbar-sm .question_sm {
+.toolbar-sm > div:last-child {
   margin-right: 0;
 }
 
+/* mobile fit (owner report 2026-12-17: icons clipped on narrow devices):
+   one tuning point for the small-screen toolbar — smaller icons and tighter
+   button padding so all icon groups fit ~320px viewports; spacing uses
+   explicit margins (flex gap is ignored by iOS < 14.5) */
 .toolbar-sm .toolbtn {
   font-size: 0.75rem;
   width: 1em;
@@ -2949,7 +2967,13 @@ const openSettings = () => {
 }
 
 .toolbar-sm :deep(.va-button) {
+  min-width: 0;
+  min-height: 0;
   padding: 0.15rem;
+}
+
+.toolbar-sm :deep(.va-button__content) {
+  padding: 0 0.1rem;
 }
 
 .tb-actions {

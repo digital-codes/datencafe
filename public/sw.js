@@ -4,7 +4,9 @@
 //   the network is unreachable)
 // - static assets (vite-hashed chunks, img, fonts): cache-first, versioned
 // - everything else (php/*, cross-origin datasets): pass-through, never cached
-const CACHE = "datencafe-shell-v1";
+// v2 (2026-12-18): precache the title-bar logo so the installed app starts
+// with the logo even offline (the pwa icons were already included)
+const CACHE = "datencafe-shell-v2";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -12,6 +14,7 @@ self.addEventListener("install", (event) => {
       "/index.html",
       "/img/logo/pwa/icon-192.png",
       "/img/logo/pwa/icon-512.png",
+      "/img/logo/datencafe.svg",
       "/fonts/material-icons.woff2",
       "/manifest.webmanifest",
     ])).then(() => self.skipWaiting())

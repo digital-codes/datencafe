@@ -6,7 +6,14 @@
     <span v-for="(option,idx) in options" :key="option.id">
       <div class="row">
         <span>{{ option.label }}: </span>
+        <va-select
+          v-if="option.type === 'select'"
+          v-model="vals[idx]"
+          :options="option.choices"
+          @update:model-value="update(option.id, idx)"
+        ></va-select>
         <va-input
+          v-else
           v-model="vals[idx]"
           :min="option.min"
           :max="option.max"
@@ -33,9 +40,10 @@ import eventBus from '@/services/eventBus';
 
 export interface CfgValueParms {
     id: string // for translation
-    type: string // ui element type: url, text, number
+    type: string // ui element type: url, text, number, select
     label: string // label
     value?: string | string[] // default and return value
+    choices?: string[] // select-type option list
     min?: string //
     max?: string //
 }
@@ -79,7 +87,15 @@ const close = async () => {
 .pop-content {
   max-height: calc(80vh - 100px);
   max-width: calc(100vw - 200px);
-  overflow: clip;
+  overflow-y: auto;
+}
+
+/* sm is 576, md is 768 */
+@media only screen and (max-width: 768px) {
+  .pop-content {
+    max-height: calc(70vh - 8rem);
+    max-width: calc(100vw - 1rem)!important;
+  }
 }
 
 .node-head {

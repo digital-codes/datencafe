@@ -9,6 +9,12 @@ export const routes: Array<RouteRecordRaw> = [
     redirect: '/info'
   },
   {
+    // PWA start_url boots on /index.html — unmatched routes would show the
+    // title bar's fallback question-mark icon until the first navigation
+    path: '/index.html',
+    redirect: '/info'
+  },
+  {
     name: "Info",
     path: '/info',
     component: Home

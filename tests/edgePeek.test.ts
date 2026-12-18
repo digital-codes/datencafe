@@ -207,7 +207,9 @@ describe("PWA shell (split-01: installable web app, native targets dropped)", ()
   it("the service worker caches the shell, is network-first for navigations and never caches /php/", async () => {
     const { readFileSync } = await import("node:fs");
     const sw = readFileSync("public/sw.js", "utf-8");
-    expect(sw).toContain('CACHE = "datencafe-shell-v1"');
+    // v2 (2026-12-18): title-bar logo added to the offline precache
+    expect(sw).toContain('CACHE = "datencafe-shell-v2"');
+    expect(sw).toContain('"/img/logo/datencafe.svg"');
     expect(sw).toContain('mode === "navigate"');
     expect(sw.indexOf("network-first replacement marker") === -1).toBe(true);
     // navigation branch precedes the cache-first branch (order matters)

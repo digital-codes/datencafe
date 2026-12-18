@@ -108,6 +108,14 @@ const isActive = (i: number): string  => {
   overflow: auto;
 }
 
+/* sm is 576, md is 768 */
+@media only screen and (max-width: 768px) {
+  .importPop {
+    max-height: calc(70vh - 8rem);
+    max-width: calc(100vw - 1rem)!important;
+  }
+}
+
 .popcheck {
     text-align:center;
   }

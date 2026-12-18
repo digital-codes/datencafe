@@ -72,4 +72,35 @@ describe('CfgMixedPopover select -> close payload', () => {
     const model = selects[1].props('modelValue');
     expect(model).toBe('COL2');
   });
+
+  it('large panel (12 options) renders every row and the close payload stays complete', async () => {
+    const many = Array.from({ length: 12 }, (_, i) =>
+      i % 2 === 0
+        ? { id: `sel${i}`, type: 'string', label: `Select${i}`, select: true, value: ['A', 'B', 'C'], current: 'B' }
+        : { id: `num${i}`, type: 'number', label: `Input${i}`, select: false, value: '7' as unknown as string, current: i, min: '0', max: '9' },
+    ) as any;
+
+    const wrapper = mount(CfgMixedPop, {
+      props: { signal: 'popUp', options: many },
+      global: { plugins: [createVuestic(), i18n] },
+    });
+    await flushPromises();
+
+    const rows = wrapper.findAll('.row');
+    expect(rows.length).toBe(12);
+    many.forEach((o: { label: string }) => expect(wrapper.text()).toContain(o.label));
+
+    const spy = vi.spyOn(eventBus, 'emit');
+    const button = wrapper.find('button');
+    await button.trigger('click');
+    await flushPromises();
+
+    const closeCalls = spy.mock.calls.filter((c) => c[0] === 'popUp');
+    expect(closeCalls.length).toBeGreaterThan(0);
+    const payload = (closeCalls[closeCalls.length - 1] as unknown as [{}, { id: string; value: string }])[1];
+    expect(payload.id).toBe('close');
+    expect(JSON.parse(payload.value)).toEqual(
+      Array.from({ length: 12 }, (_, i) => (i % 2 === 0 ? 'B' : i)),
+    );
+  });
 });

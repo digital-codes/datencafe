@@ -15,6 +15,10 @@ export class LoadExcel extends DcNode {
   static _display = false;
   static _type = NodeSpec.INPUT;
   private df = new DcNode.dfd.DataFrame();
+  // workbook cache for the config dialog: sheet names + raw bytes, so the
+  // sheet config option can offer the real worksheet names as a select
+  private sheetNames: string[] = [];
+  private fileBytes: any = null;
   // constructor
   constructor(id: string, typeInfo: any) {
     // although we need to call this first,
@@ -89,6 +93,28 @@ export class LoadExcel extends DcNode {
 
   }
   // ----------------------------  
+  // config-dialog hook (WorkFlow): swap the sheet option from a free-text
+  // input to a select listing the workbook's worksheet names once a file
+  // was loaded; without a cached workbook the text fallback stays
+  async prepareOptions(options: any[]) {
+    const sheet = options.find((o) => o.id === "sheet");
+    if (!sheet) return;
+    if (this.sheetNames.length === 0 && this.fileBytes) {
+      try {
+        this.sheetNames = await getWorksheetNames(this.fileBytes);
+      } catch {
+        return; // unreadable bytes: keep the text input
+      }
+    }
+    if (this.sheetNames.length > 0) {
+      sheet.type = "select";
+      sheet.choices = ["", ...this.sheetNames];
+      if (sheet.value && !sheet.choices.includes(sheet.value)) {
+        sheet.value = this.sheetNames[0];
+      }
+    }
+  }
+
   async load(url: string) {
     DcNode.print("Load on " + String(this.name));
     if (url === undefined) throw new Error("Invalid URL");
@@ -145,9 +171,11 @@ export class LoadExcel extends DcNode {
     await this.loadXls(fileData);
   }
   async loadXls(file: any) {
+    this.fileBytes = file;
     const wantedSheet = this.config.options[1].value;
     try {
       let sheetNames = await getWorksheetNames(file);
+      this.sheetNames = sheetNames.map((s: string) => s);
       if (wantedSheet != "") {
         sheetNames = sheetNames.filter((s) => s == wantedSheet);
         if (sheetNames.length == 0) {

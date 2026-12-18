@@ -8,6 +8,7 @@
     "dev": "vite",
     "build": "vue-tsc --noEmit && vite build",
     "bundle": "rm -f datencafe-web-dist.zip && npm run build && zip -rq datencafe-web-dist.zip dist -x \"dist/php/vendor/*\"",
+    "build_min": "rm -f datencafe-web-dist-min.zip && npm run build && rm -rf dist/data dist/fonts dist/img dist/php/basedir.txt dist/php/vendor",
     "preview": "vite preview",
     "typecheck": "vue-tsc --noEmit",
     "test": "vitest run",

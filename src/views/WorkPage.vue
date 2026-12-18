@@ -147,27 +147,27 @@ const scrollToTop = () => {
       <span class="prerelease">{{ $t("prerelease") }}</span>
     </div>
 
-    <div class="switch">
+    <div v-if="!FlowLoading" class="switch hide-lg-up">
       <va-button
-        v-if="!FlowLoading && hideViz"
-        id="scrollBottomRef"
-        color="warning"
-        class="scroll-btn hide-lg-up"
-        aria-label="show chart"
-        @click="scrollToBottom()"
-      >
-        <font-awesome-icon class="scroll-icon" aria-hidden="true" :icon="['fas', 'chart-area']" />
-      </va-button>
-
-      <va-button
-        v-if="!FlowLoading && !hideViz"
         id="scrollTopRef"
-        color="warning"
-        class="scroll-btn hide-lg-up"
+        class="switch-tab"
+        :color="hideViz ? 'warning' : 'backgroundElement'"
         aria-label="show flow"
         @click="scrollToTop()"
       >
         <font-awesome-icon class="scroll-icon" aria-hidden="true" :icon="['fas', 'diagram-project']" />
+        {{ $t("titles.work.flow") }}
+      </va-button>
+
+      <va-button
+        id="scrollBottomRef"
+        class="switch-tab"
+        :color="!hideViz ? 'warning' : 'backgroundElement'"
+        aria-label="show chart"
+        @click="scrollToBottom()"
+      >
+        <font-awesome-icon class="scroll-icon" aria-hidden="true" :icon="['fas', 'chart-area']" />
+        {{ $t("titles.work.view.title") }}
       </va-button>
     </div>
 
@@ -301,6 +301,27 @@ const scrollToTop = () => {
   z-index: 5;
 }
 
+/* mobile pane switch: both tabs always visible, full width, the active one
+   filled (warning accent) so the covered pane is unmistakable; flush below
+   the shell bar — the saved strip feeds the panes */
+.switch {
+  display: flex;
+  width: 94vw;
+  margin-left: .5rem;
+  gap: 0.5rem;
+}
+
+.switch .switch-tab {
+  flex: 1 1 0;
+  margin-top: 0;
+  margin-bottom: 0;
+  border-radius: 8px 8px 0 0;
+  font-weight: 500;
+  line-height: 1.2;
+  position: relative;
+  z-index: 5;
+}
+
 .scroll-icon {
   padding-left:.5rem;
   padding-right:.5rem;
@@ -320,9 +341,11 @@ const scrollToTop = () => {
 @media only screen and (max-width: 996px) {
   .columns {
     position: relative;
-    height: 77vh;
+    height: 75vh;
     width: 94vw;
     overflow: hidden;
+    margin-bottom: 1rem;
+    margin-left: .5rem;
   }
 
   .flowArea, .chartArea {
@@ -335,7 +358,7 @@ const scrollToTop = () => {
 
   .flowArea {
     border:solid 2px var(--dc-secondary);
-    height: 74vh;
+    height: 100%;
     z-index: 2;
     background: var(--dc-bg-alt, #fff);
     color: var(--dc-text, #000);
@@ -343,7 +366,7 @@ const scrollToTop = () => {
 
   .chartArea {
     border: solid 2px var(--dc-primary);
-    height: 74vh;
+    height: 100%;
     z-index: 3;
     background: var(--dc-bg-alt, #fff);
     color: var(--dc-text, #000);
