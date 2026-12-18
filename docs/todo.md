@@ -120,27 +120,6 @@
   `flowTheme.test.ts` guard tests become the upstream API tests or are
   dropped with the shim.
 
-## 10a. Mobile pane polish (owner device feedback 2026-12-18)
-
-- **Pane height**: the 75vh/75% dual cap fit neither device (iOS slightly
-  large, Android starved) — the ≤996 `.columns` now FLEX-FILLS the real
-  space between the tab row and the page end (min-height 300px floor,
-  margin-bottom .5rem); both devices self-correct, no vh/% guessing.
-  Pending owner confirmation on both devices.
-- **Agent pane header simplification**: the robot symbol toggles the drawer
-  (dedicated button), the ▾/▴ arrow, the `direkt`/`Einzel-Prüfung` mode chip
-  and the `Schritt zurück` undo chip are REMOVED — undo runs through the
-  model (`revertDesign` tool; the change journal/undo history stays intact
-  for that). `UserStore.expert` itself remains (expert option filtering).
-- **Pinned preview + peek dialog below the tabs**: BOTH floating panels
-  overlapped the switch-tab row on mobile — and their z-indexes are trapped
-  in the flow/chart pane stacking contexts (mobile panes get z-index 2/3,
-  the tab row sits at plane 5), so they can never paint above the tabs.
-  On ≤996px both now start at 165px (below title bar + tab row = top of
-  the work pane): chart `.focus1` (DanfoPlot) and the peek dialog
-  (PeekDialog, verified via CDP — panelTop 165 vs tabBottom 143,
-  elementFromPoint no longer returns the tab).
-
 ## 10b. iOS max-width media queries dead on the old iPhone (mystery)
 
 - **Evidence (tmp/signal-2026-12-18-19-11-19-657_002.jpg, iPhone SE,
@@ -207,6 +186,18 @@
   usability requirements. Residual: item 10 (device walk + dark glance).
 
 ## DONE records
+
+- **2026-12-18 — mobile pane polish round (former item 10a)**: owner-
+  confirmed fixed on device ("pane display ok on ios", "preview position
+  fixed", Android height balance accepted). Shipped: ≤996 pane flex-fill
+  height (real-space, min 300px), robot-toggle agent pane header (arrow/
+  mode-chip/undo-chip removed, model-driven undo via revertDesign),
+  pinned chart preview + peek dialog moved below the tab row (stacking-
+  context trap measured via CDP), iOS safe-area + html.dark background +
+  ≤400px titlebar row, JS data-mobile-panes fallback for the dead
+  max-width media queries. Residual: item 10b (media mystery) parked.
+
+
 
 - **2026-12-18 — local-LLM assist removed**: implemented as an experiment in
   `add-local-engine-assist`, removed end-to-end after device findings; what
