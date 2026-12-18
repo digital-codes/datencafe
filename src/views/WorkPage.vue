@@ -341,11 +341,17 @@ const scrollToTop = () => {
 @media only screen and (max-width: 996px) {
   .columns {
     position: relative;
-    height: 75vh;
+    /* flex-fill the REAL space between the tab row and the page bottom:
+       vh ignores iOS browser toolbars (overlay), hard % starved Android —
+       the flex chain is the only height every mobile browser agrees on */
+    flex: 1 1 auto;
+    height: auto;
+    flex-direction: column; /* insurance: never render the panes side by side */
     width: 94vw;
     overflow: hidden;
-    margin-bottom: 1rem;
+    margin-bottom: .5rem;
     margin-left: .5rem;
+    min-height: 300px;
   }
 
   .flowArea, .chartArea {

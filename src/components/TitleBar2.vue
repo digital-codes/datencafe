@@ -307,6 +307,30 @@ onBeforeMount(async () => {
     width: 44px;
   }
 }
+
+/* 320px class: row must not clip — drop the globe glyph (the select shows
+   the language), shrink select + paddings */
+@media only screen and (max-width: 400px) {
+  .tb-row {
+    padding: 0.25rem 0.35rem;
+    gap: 0.15rem;
+    flex-wrap: nowrap;
+  }
+
+  .tb-actions {
+    margin-right: 0;
+    gap: 0.15rem;
+  }
+
+  .lang-globe {
+    display: none;
+  }
+
+  .lang-select {
+    width: 3.25rem;
+    --va-input-wrapper-min-width: 3.25rem;
+  }
+}
 </style>
 
 <!-- NOT scoped: .lang-select lands on the Vuestic VaSelect root, which does

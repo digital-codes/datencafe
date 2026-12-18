@@ -299,6 +299,14 @@ h3 {
       padding-right: 10px;
     }
 
+    /* the pinned preview is a fixed overlay whose z-index stays trapped in
+       the chart pane's stacking context (mobile chartArea z-index) — below
+       the tab row it is unreachable by the tabs and sits at the top of the
+       work pane (titlebar 64+42 + tabs ≈ 160px) */
+    .focus1 {
+      top: 165px;
+    }
+
     .dftable,
     .dfchart,
     .dfmap {

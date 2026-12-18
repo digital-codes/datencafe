@@ -8,7 +8,6 @@
 import { computed, ref, nextTick, watch, onMounted, onUnmounted } from "vue";
 import { useI18n } from "vue-i18n";
 import { useAgent, type ChatMessage, groupDatasetCards } from "@/services/agent";
-import { useJournal } from "@/services/journal";
 import { agentPrompts } from "@/services/agentPrompts";
 import { searchFilters, type ChipOption } from "@/services/searchFilters";
 import { fetchFacets } from "@/services/agentTools";
@@ -17,7 +16,6 @@ import { useRouter } from "vue-router";
 
 const userStore = UserStore();
 const agent = useAgent();
-const journal = useJournal();
 const i18n = useI18n();
 const router = useRouter();
 
@@ -41,16 +39,6 @@ const badge = computed(() => {
   const tier = userStore.exists() ? userStore.getRole() : "any";
   return `${agent.model} · ${tier}`;
 });
-
-const modeChip = computed(() =>
-  userStore.expert
-    ? locale.value === "de"
-      ? "Einzel-Prüfung"
-      : "per-step review"
-    : locale.value === "de"
-      ? "direkt"
-      : "direct"
-);
 
 // honest gating: the pane only disables on an unreachable proxy; a missing
 // login shows the login affordance instead of silently swallowing input
@@ -194,48 +182,22 @@ const approvePlan = () => {
 const goLogin = () => {
   router.push("/login");
 };
-const undoStep = () => {
-  journal.undo("user").then((ok) => {
-    if (ok) {
-      agent.push({
-        role: "assistant",
-        content: locale.value === "de" ? "Letzte Änderung zurückgenommen." : "Last change undone.",
-      });
-    }
-  });
-};
 </script>
 
 <template>
   <section class="agentPane" :class="{ collapsed: !open, fullscreen: open }">
-    <header class="agentHead" @click="open = !open">
-      <span class="title">
+    <header class="agentHead">
+      <button
+        class="robotToggle"
+        aria-label="Assistenz ein-/ausklappen"
+        :title="locale === 'de' ? 'Assistenz ein-/ausklappen' : 'toggle assistant'"
+        @click="open = !open"
+      >
         <font-awesome-icon aria-hidden="true" :icon="['fas', 'robot']" />
         {{ i18n.t("titles.agent.title") }}
-      </span>
+      </button>
       <span class="spacer" />
       <span class="badge">{{ badge }}</span>
-      <span class="chip">{{ modeChip }}</span>
-      <button
-        v-if="open"
-        class="undoBtn"
-        :disabled="agent.running || !journal.canUndo"
-        :title="journal.canUndo ? `undo: ${journal.tip?.label ?? ''}` : ''"
-        aria-label="undo"
-        @click.stop="undoStep"
-      >
-        <font-awesome-icon aria-hidden="true" :icon="['fas', 'arrow-rotate-left']" />
-        <span>
-          {{
-            locale === "de"
-              ? (journal.canUndo ? "Schritt zurück" : "nichts zurückzunehmen")
-              : (journal.canUndo ? "Undo step" : "nothing to undo")
-          }}
-        </span>
-      </button>
-      <button class="ghost" :aria-label="'toggle'" @click.stop="open = !open">
-        {{ open ? "▾" : "▴" }}
-      </button>
     </header>
 
     <div v-if="disabled" class="agentOffline">{{ texts.noServer }}</div>
@@ -446,25 +408,16 @@ const undoStep = () => {
   opacity: 0.4;
   cursor: default;
 }
-.undoBtn {
+.robotToggle {
   display: inline-flex;
   align-items: center;
-  gap: 0.3rem;
-  font-size: 0.72rem;
-  border: 1px solid var(--dc-border);
-  border-radius: 999px;
-  padding: 0.1rem 0.6rem;
-  height: 1.55rem; /* same line height as badge/chip: usable touch target */
+  gap: 0.5rem;
   background: transparent;
+  border: none;
   color: inherit;
+  font: inherit;
   cursor: pointer;
-}
-.undoBtn span {
-  white-space: nowrap;
-}
-.undoBtn[disabled] {
-  opacity: 0.4;
-  cursor: default;
+  padding: 0.25rem;
 }
 .agentOffline {
   padding: 0.4rem 0.8rem;

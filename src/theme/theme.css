@@ -80,6 +80,23 @@ body {
   color: var(--dc-text);
 }
 
+html {
+  /* the root background must switch too: behind iOS translucent bars and
+     safe-area strips it renders the html background, not body's */
+  background-color: var(--dc-bg);
+}
+
+html.dark {
+  --dc-bg: #121212;
+}
+
+body {
+  /* viewport-fit=cover reaches under iOS bars/notches — reserve the insets */
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
 #app {
   min-height: 100vh;
 }

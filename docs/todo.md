@@ -120,6 +120,46 @@
   `flowTheme.test.ts` guard tests become the upstream API tests or are
   dropped with the shim.
 
+## 10a. Mobile pane polish (owner device feedback 2026-12-18)
+
+- **Pane height**: the 75vh/75% dual cap fit neither device (iOS slightly
+  large, Android starved) — the ≤996 `.columns` now FLEX-FILLS the real
+  space between the tab row and the page end (min-height 300px floor,
+  margin-bottom .5rem); both devices self-correct, no vh/% guessing.
+  Pending owner confirmation on both devices.
+- **Agent pane header simplification**: the robot symbol toggles the drawer
+  (dedicated button), the ▾/▴ arrow, the `direkt`/`Einzel-Prüfung` mode chip
+  and the `Schritt zurück` undo chip are REMOVED — undo runs through the
+  model (`revertDesign` tool; the change journal/undo history stays intact
+  for that). `UserStore.expert` itself remains (expert option filtering).
+- **Pinned preview + peek dialog below the tabs**: BOTH floating panels
+  overlapped the switch-tab row on mobile — and their z-indexes are trapped
+  in the flow/chart pane stacking contexts (mobile panes get z-index 2/3,
+  the tab row sits at plane 5), so they can never paint above the tabs.
+  On ≤996px both now start at 165px (below title bar + tab row = top of
+  the work pane): chart `.focus1` (DanfoPlot) and the peek dialog
+  (PeekDialog, verified via CDP — panelTop 165 vs tabBottom 143,
+  elementFromPoint no longer returns the tab).
+
+## 10b. iOS max-width media queries dead on the old iPhone (mystery)
+
+- **Evidence (tmp/signal-2026-12-18-19-11-19-657_002.jpg, iPhone SE,
+  offline Safari)**: on the SAME page `min-width` media matched
+  (secondary header row visible) while BOTH `max-width` blocks failed
+  (WorkPage ≤996 pane overlay not applied → panes side-by-side 58/42;
+  Title row hide-sm-down ≤576 not applied → title text visible). Both
+  switch buttons visible imply width <992, which forces the ≤996 block to
+  match — contradiction on-device.
+- **Mitigation shipped** (not a root-cause fix): JS-driven
+  `body[data-mobile-panes]` attribute (runtime resize check, attribute
+  selectors are universal) forces the identical pane-overlay layout; also
+  `html.dark` background + safe-area body padding for translucent iOS bars,
+  and a ≤400px titlebar row fix.
+- **Revisit**: capture the iOS version (`settings → general → about`), try
+  disabling "Request Desktop Website" per site, and dump
+  `navigator.userAgent`; if the attribute fallback also misbehaves, suspect
+  the SW-served shell mix (cache version pinning) rather than CSS parsing.
+
 ## 10. Revisit in-browser LLM assist (when device debugging exists)
 
 - **What** (owner decision 2026-12-18): the local-LLM assist option was

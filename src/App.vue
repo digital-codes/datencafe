@@ -34,7 +34,7 @@ import { useRoute } from "vue-router";
 import router from "@/router";
 import { PreFixes } from "@/services/GlobalDefs";
 import { UserStore, Modes } from "@/services/UserStore";
-import { applyDark } from "@/services/theme";
+import { applyDark, initMobilePanes } from "@/services/theme";
 import MainMenu from "@/components/MainMenu.vue";
 import TitleBar2 from "@/components/TitleBar2.vue";
 
@@ -168,6 +168,7 @@ const onTouchEnd = (event: TouchEvent) => {
 };
 
 onMounted(() => {
+  initMobilePanes();
   const el = document.getElementById("main-content");
   if (el) {
     el.addEventListener("touchstart", onTouchStart, { passive: true });
@@ -227,4 +228,46 @@ onMounted(() => {
   overflow-y: auto;
   overflow-x: hidden;
 }
+</style>
+
+<style>
+/* mobile pane stacking: media query (modern path) AND the JS-set attribute
+   (old iOS path — media blocks were observed dead there). The attribute
+   rules force the exact same overlay layout the media block defines. */
+@media only screen and (max-width: 996px) {
+  .columns {
+    flex-direction: column !important;
+    position: relative !important;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .flowArea, .chartArea {
+    position: absolute !important;
+    top: 0;
+    left: 0;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+  .flowArea { z-index: 2; }
+  .chartArea { z-index: 3; }
+  .chartArea.covered { z-index: 1; }
+}
+
+body[data-mobile-panes='1'] .columns {
+  flex-direction: column !important;
+  position: relative !important;
+  min-height: 0;
+  overflow: hidden;
+}
+body[data-mobile-panes='1'] .flowArea,
+body[data-mobile-panes='1'] .chartArea {
+  position: absolute !important;
+  top: 0;
+  left: 0;
+  width: 100% !important;
+  max-width: 100% !important;
+}
+body[data-mobile-panes='1'] .flowArea { z-index: 2; }
+body[data-mobile-panes='1'] .chartArea { z-index: 3; }
+body[data-mobile-panes='1'] .chartArea.covered { z-index: 1; }
 </style>

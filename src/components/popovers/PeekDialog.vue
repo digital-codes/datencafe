@@ -55,6 +55,15 @@ const modelValue = defineModel<boolean>({ default: false });
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
   padding: 0.6rem 0.75rem;
 }
+
+/* mobile: the panel is trapped in the flow pane's stacking context
+   (flowArea gets z-index 2 on <=996px, the tab row sits at plane 5) —
+   it can never paint above the tabs, so it moves BELOW them instead */
+@media only screen and (max-width: 996px) {
+  .peek-panel {
+    top: 165px;
+  }
+}
 .peek-head {
   display: flex;
   align-items: center;
