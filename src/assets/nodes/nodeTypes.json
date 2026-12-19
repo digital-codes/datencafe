@@ -578,18 +578,18 @@
   "dfmath": {
     "name": "dfmath",
     "group": "processing",
-    "implemented": false,
-    "thumb": "/img/widgets/Preprocess-2D.png",
+    "implemented": true,
+    "thumb": "/img/widgets/FeatureConstructor.png",
     "consent": false,
     "en": {
-      "label": "Math operations on 2 datasets",
-      "info": "More text for a popup or tooltip"
+      "label": "Derive columns (df ops)",
+      "info": "Pandas-style derived columns: column x column or column x scalar arithmetic into a new column, and dtype conversions (parse strings to numbers, years as category strings)."
     },
     "de": {
-      "label": "Funktionen mit 2 Datensätzen",
-      "info": "Mehr Text für den Tooltip"
+      "label": "Spalten ableiten (df-Operationen)",
+      "info": "Pandas-artige abgeleitete Spalten: Spalte x Spalte oder Spalte x Skalar in eine neue Spalte, plus Typumwandlungen (Zeichenketten zu Zahlen parsen, Jahre als Kategorie-Zeichenketten)."
     },
-    "expert": false,
+    "expert": true,
     "exturl": false,
     "backend": false
   },

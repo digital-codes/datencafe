@@ -8,10 +8,6 @@ import { DelayTimer } from "@/services/DelayTimer"
 import { StorageTypes } from "@/services/GlobalDefs";
 import type { Row } from "dflib";
 
-function numOrNaN(v: any): number {
-  return typeof v === "number" ? v : NaN
-}
-
 export class AddCols extends DcNode {
   // properties
   static _type = NodeSpec.PROC
@@ -154,11 +150,7 @@ export class AddCols extends DcNode {
         // check datatype for numerics
         const idxA = colsA.findIndex((n: string) => n == c)
         const idxB = colsB.findIndex((n: string) => n == c)
-        const numerics = ["int32", "float32"]
         let valueList = ["Ignore", "Only-A", "Only-B", "Append"]
-        if (numerics.includes(typesA[idxA]) && numerics.includes(typesB[idxB])) {
-          valueList = [...valueList, "Add", "Sub", "Mul", "Div"]
-        }
         config.options.push(
           {
             id: c,
@@ -212,7 +204,6 @@ export class AddCols extends DcNode {
     /*
     loop over all columns and check mode
     */
-    //         value: ["Ignore", "Only-A", "Only-B", "Append", "Add", "Sub", "Mul", "Div"],
     const outCols: string[] = []
     const outVals: any[][] = []
     let seriesCounter = 0
@@ -251,38 +242,6 @@ export class AddCols extends DcNode {
           if (c.shared) {
             pushSeries(c.label, dfARenamed.column(c.label).values)
             pushSeries(c.label, dfBRenamed.column(c.label).values)
-          }
-          break
-        case "Add":
-          DcNode.print("Add")
-          {
-            const av = dfARenamed.column(c.label).values
-            const bv = dfBRenamed.column(c.label).values
-            pushSeries(c.label, av.map((a: any, i: number) => numOrNaN(a) + numOrNaN(bv[i])))
-          }
-          break
-        case "Sub":
-          DcNode.print("Sub")
-          {
-            const av = dfARenamed.column(c.label).values
-            const bv = dfBRenamed.column(c.label).values
-            pushSeries(c.label, av.map((a: any, i: number) => numOrNaN(a) - numOrNaN(bv[i])))
-          }
-          break
-        case "Mul":
-          DcNode.print("Mul")
-          {
-            const av = dfARenamed.column(c.label).values
-            const bv = dfBRenamed.column(c.label).values
-            pushSeries(c.label, av.map((a: any, i: number) => numOrNaN(a) * numOrNaN(bv[i])))
-          }
-          break
-        case "Div":
-          DcNode.print("Div")
-          {
-            const av = dfARenamed.column(c.label).values
-            const bv = dfBRenamed.column(c.label).values
-            pushSeries(c.label, av.map((a: any, i: number) => numOrNaN(a) / numOrNaN(bv[i])))
           }
           break
         default:

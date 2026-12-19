@@ -1,6 +1,10 @@
 <template>
   <div v-if="open" class="pop-content dc-pad">
     <p v-if="head" class="node-head">{{ head }}</p>
+    <!-- top close: tall option forms stay closable without scrolling -->
+    <div class="row pop-close-top">
+      <va-button @click="close">{{ $t("flow.cfg.close") }}</va-button>
+    </div>
     <p>{{ $t("flow.cfg.params") }}</p>
     <div>
     <span v-for="(option,idx) in options" :key="option.id">
@@ -141,6 +145,13 @@ const close = async () => {
 
 .row > :last-child {
   flex: 1;
+}
+
+.pop-close-top {
+  margin-bottom: 0.5rem;
+}
+.pop-close-top > :last-child {
+  flex: none;
 }
 
 .dc-pad {

@@ -19,6 +19,7 @@ import { SelRows } from "@/classes/SelRows";
 import { SelValues } from "@/classes/SelValues";
 import { JoinData } from "@/classes/JoinData";
 import { ScalarMath } from "@/classes/ScalarMath";
+import { DfOps } from "@/classes/DfMath";
 import { AddRows } from "@/classes/AddRows";
 import { AddCols } from "@/classes/AddCols";
 import { RenameCols } from "@/classes/RenameCols";
@@ -83,6 +84,8 @@ export const nodeFactory = async (id: string, type: any) => {
       return await new SelValues(id, type);
     case "scalarmath":
       return await new ScalarMath(id, type);
+    case "dfmath":
+      return await new DfOps(id, type);
     case "loadcsv":
       return await new LoadCsv(id, type);
     case "loadjson":

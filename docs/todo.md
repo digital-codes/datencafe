@@ -159,29 +159,59 @@
 
 ## 10. Installed-app device pass: popovers + toolbar + dark glance
 
-- **What remains (2026-12-18, after `fix-mobile-vertical-layout`,
+- **What remains (2026-12-19, after `fix-mobile-vertical-layout`,
   `fix-touch-drag-and-edge-routing` and
-  `fix-mobile-select-and-port-choice`)**: the on-device confirmation on
-  iPhone SE (iOS 14, 375x667) that the fixed layout behaves as in the
-  emulation — walk every popover type (incl. one large processing element
-  with many options and its inner select lists), ten toolbar icons
-  tappable light + dark, tab switch pair, prerelease banner gone. NEW
-  checks: (a) a node touch-drag completes; (b) parallel same-pair wires
-  render as separated curves with individually tappable edge menus (this
-  needs the fan-out release, dataPipes 0.3.0); (c) node picker rows show
-  the short class names at phone width; (d) the port-choice widget on a
-  two-port drop appears after the drop, stays open, and both Port A/B and
-  Abbrechen work end-to-end. Implementation verified via chromium-CDP
-  emulation (evidence `/tmp/opencode/touch-*.png`,
-  `/tmp/opencode/port-*.png`; suite 411 passed / 6 skipped, vue-tsc
-  clean) — only the real-device walk and the dark-mode glance are owner
-  work.
+  `fix-mobile-select-and-port-choice`)**: the on-device confirmation sets
+  for the fixed layout. **Android: CONFIRMED by the owner 2026-12-19**
+  ("todo 10 topics work on android") — drag, fan-out wires, picker
+  labels and the port widget behave as verified in emulation — the
+  Android part of the walk is settled; strike the per-topic checks
+  against an Android note when closing the item. **iPhone SE / Safari
+  (iOS 14, 375x667): PENDING owner walk** — same checklist, incl. the
+  dark-mode glance: every popover type (incl. one large processing
+  element with many options and its inner select lists), ten toolbar
+  icons tappable light + dark, tab switch pair, prerelease banner gone,
+  plus (a) a node touch-drag completes; (b) parallel same-pair wires
+  render as separated curves with individually tappable edge menus;
+  (c) node picker rows show the short class names at phone width;
+  (d) the port-choice widget on a two-port drop appears after the drop,
+  stays open, and both Port A/B and Abbrechen work end-to-end.
+  Implementation verified via chromium-CDP emulation (evidence
+  `/tmp/opencode/touch-*.png`, `/tmp/opencode/port-*.png`; suite 411
+  passed / 6 skipped, vue-tsc clean) — remaining owner work: the iPhone
+  walk + dark-mode glance.
 - **How to resume**: deploy the fresh `datencafe-web-dist.zip`, open once
   online (SW updates to `datencafe-shell-v2`, start icon alias to /info),
-  then walk the checklist; strike the item with a note.
+  then walk the checklist; strike the item with a note. iOS-only
+  weirdness gets cross-checked against item 10b (max-width media-query
+  mystery) before debugging layout code.
+
+## 12. dataPipes upstream: icon smoothing for the workpane (owner report)
+
+- **What (2026-12-19)**: widget icons on the flow canvas render poor/
+  pixelated on the workpane while PNG/PDF exports look fine. Root cause:
+  all widget PNGs are 288x288 (no hi-res thumbnails; sources are the SVG
+  symbols in src/assets/widgets), and dataPipes `drawNode` draws them with
+  a single `ctx.drawImage` without setting `imageSmoothingQuality`
+  (browsers default to 'low' — a ~12x one-step bilinear downscale to the
+  ~35 device-px icon size jaggies). Exports sample close to source scale,
+  so they look fine.
+- **Owner hypothesis (2026-12-19)**: the poor workpane resolution may
+  relate to canvas scaling and node initialisation in the dataPipes
+  library (icon draw path vs viewport/device-pixel scaling), not only to
+  smoothing quality — check both angles: (a) `imageSmoothingQuality`
+  before `drawImage`, (b) per-node icon decode/cache during node init
+  drawing with the viewport transform applied early.
+- **How to resume**: in the dataPipes repo try
+  `ctx.imageSmoothingQuality = "high"` before the icon `drawImage` (or a
+  pre-scale pass through an offscreen canvas for large ratios), and
+  audit the node-init render path for icon size/viewport handling;
+  release with the next version, bump the datencafe pin; verify by
+  screenshot comparison at 375px and desktop zoom levels.
+- **Acceptance**: canvas node icons visibly crisp at DPR 2/zoomed view;
+  exports unchanged; flowTheme/light-export paths unaffected.
 
 ## 11. Gesture-context wire freeze (pre-existing, investigate)
-
 - **What (2026-12-18, during `fix-mobile-select-and-port-choice`
   verification)**: when an edge wire (`wireEdge`, journal + port listeners
   + `applyEdgeStyles`) executes INSIDE the canvas pointerup gesture that
@@ -227,6 +257,36 @@
   usability requirements. Residual: item 10 (device walk + dark glance).
 
 ## DONE records
+
+- **2026-12-19 — DfOps compact widget revision (owner UI review)**: the
+  21-control mode-gated form replaced by a resolved-state model (primary
+  column + OPTIONAL second column with "(none)"; second chosen -> 2-col
+  operator, else conversion (to-number/to-string/round/floor/ceil) or
+  scalar math; 18 controls), top Close button on CfgMixedPopover (tall
+  popovers stay closable — verified `Schliessen` at y=88 at 375px), and
+  the owner's pass-through rule: conversions land in their own column
+  (`COL1_round` etc., sources unmodified — the original in-place `round`
+  proposal silently integer-ified COL1, fixed), lines 2/3 park via the
+  empty primary (1..3 operations). Verified in-app: peek shows COL1 +
+  COL2 unmodified + COL1_div_COL2 + COL1_mul_2 + COL1_round
+  (/tmp/opencode/dfops-peek-375.png); suite 426 passed / 6 skipped,
+  vue-tsc clean.
+- **2026-12-19 — DfOps node + AddCols merge-only (archived)**:
+  OpenSpec change `add-dfops-pandas-style` implemented end to end:
+  `src/classes/DfMath.ts` = `DfOps` (catalog entry `dfmath`, thumb
+  `FeatureConstructor.png`, expert mode — owner packaging), three guided
+  operation lines with proposal prefills and dirty-flag target names
+  (verified: `COL1_div_COL2`/`COL1_mul_2` derived in the app path, peek
+  evidence `/tmp/opencode/dfops-peek-375.png`), cold-start rebuild via
+  the `prepareOptions` hook discovered in e2e (popover never opens
+  empty — N2STATE len-0 race documented in design decision 7),
+  `AddCols` reduced to Ignore/Only-A/Only-B/Append with the verified
+  `restoreCurrents` legacy fallback. Tests: tests/dfOps.test.ts 11
+  passed incl. cold start; suite 422 passed / 6 skipped, vue-tsc clean;
+  popover fit at 375px (18 controls in-viewport, `/tmp/opencode/dfops-popover-375.png`).
+Archived as `openspec/changes/archive/2026-12-19-add-dfops-pandas-style` with
+the data-engine spec synced (derived-column lines + merge-only AddCols);
+final suite 426 passed / 6 skipped, vue-tsc clean.
 
 - **2026-12-19 — touch drag + parallel edges**: shipped as OpenSpec change
   `fix-touch-drag-and-edge-routing` (assets: app-side `touch-action: none`

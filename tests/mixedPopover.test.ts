@@ -87,7 +87,8 @@ describe('CfgMixedPopover select -> close payload', () => {
     await flushPromises();
 
     const rows = wrapper.findAll('.row');
-    expect(rows.length).toBe(12);
+    // 12 option rows + the top close row (tall panels stay closable)
+    expect(rows.length).toBe(13);
     many.forEach((o: { label: string }) => expect(wrapper.text()).toContain(o.label));
 
     const spy = vi.spyOn(eventBus, 'emit');
