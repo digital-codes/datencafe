@@ -278,5 +278,12 @@ defineExpose({
   height: 100%;
   display: block;
   position: relative;
+  /* touch devices: the canvas owns its gestures (node drag, background pan,
+     pinch zoom, long-press menu) — without touch-action:none the browser
+     claims the touch for page scrolling and cancels the pointer mid-drag */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 </style>

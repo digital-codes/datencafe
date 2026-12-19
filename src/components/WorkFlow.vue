@@ -1118,6 +1118,12 @@ const inputselFinish = (data: unknown, role?: string) => {
   popover.value.open = false;
 };
 
+// explicit Cancel action of the port-choice widget: resolves without a
+// port (no edge wired); the widget ignores outside clicks by design
+const inputselDismiss = () => {
+  inputselFinish(undefined, "backdrop");
+};
+
 const inputselClosed = () => {
   if (inputselDone) {
     const done = inputselDone;
@@ -1131,6 +1137,10 @@ const inputselClosed = () => {
 const openInputSel = async (ports: Record<string, unknown>) => {
   inputselResult.value = null;
   inputselPorts.value = ports;
+  // distinct step: mount the widget only after the drop tap's synthesized
+  // click has been fully dispatched — that click must dismiss nothing
+  // (touch click events land after pointerup, i.e. after edgeTarget fires)
+  await new Promise((r) => setTimeout(r, 350));
   inputselOpen.value = true;
   popover.value = { open: true, dismiss: inputselFinish };
   const x = await new Promise<PopResult>((resolve) => {
@@ -2861,11 +2871,17 @@ const openSettings = () => {
     placement="bottom-start"
     stick-to-edges
     :close-on-content-click="false"
+    :close-on-click-outside="false"
     anchor-selector=".flow-anchor"
     @close="inputselClosed"
   >
     <div class="pop-panel">
-      <InputselPopover msg="Select Input" signal="popUp" :ports="inputselPorts" />
+      <InputselPopover
+        msg="Select Input"
+        signal="popUp"
+        :ports="inputselPorts"
+        @dismiss="inputselDismiss"
+      />
     </div>
   </va-dropdown>
   <va-dropdown

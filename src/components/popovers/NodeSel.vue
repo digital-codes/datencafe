@@ -19,7 +19,7 @@
                   <font-awesome-icon aria-hidden="true" :icon="['fas', 'circle-check']" />
                 </span>
               </button>
-              <span class="label hide-sm-down">
+              <span class="label">
                 {{ nodeItem(p.o.type,"label") }}
               </span>
               <span class="dc-note tooltip hide-sm-down">
@@ -47,7 +47,7 @@
                   <font-awesome-icon aria-hidden="true" :icon="['fas', 'circle-check']" />
                 </span>
               </button>
-              <span class="label hide-sm-down">
+              <span class="label">
                 {{ nodeItem(p.o.type,"label") }}
               </span>
               <span class="dc-note tooltip hide-sm-down">
@@ -75,7 +75,7 @@
                   <font-awesome-icon aria-hidden="true" :icon="['fas', 'circle-check']" />
                 </span>
               </button>
-              <span class="label hide-sm-down">
+              <span class="label">
                 {{ nodeItem(p.o.type,"label") }}
               </span>
               <span class="dc-note tooltip hide-sm-down">

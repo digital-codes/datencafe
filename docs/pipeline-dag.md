@@ -57,6 +57,21 @@ source node is not `valid` (never produced data, stale or paused for
 configuration), and solid once valid data flows. Per-edge line styling needs
 `dataPipes` >= 0.2.2 (`EdgeConfig.lineStyle` / `lineColor`).
 
+## Parallel same-pair edges
+
+When one source is wired to **two input ports of the same destination**
+(e.g. a `gpmerge` node's ports A and B), both edges share the same
+directed node pair. Since `dataPipes` >= 0.3.0 the canvas fans such edges
+out automatically as separated quadratic curves — symmetrically around the
+straight chord, ordered by natural edge id, so the fan-out is stable
+across renders and reloads. Labels and arrowheads follow each curve, and
+the pointer hit-test uses the same geometry, so every parallel edge stays
+individually visible and selectable. Edges between different node pairs
+keep the straight rendering pixel-identically. The library's shared
+edge-geometry helper (`edgeGeometry.ts`) drives rendering, label/arrow
+placement and hit-testing from one source of truth; serialization
+(identity, ports, labels) is unchanged.
+
 ## Propagation
 
 The node classes themselves own the recomputation net: after every compute a

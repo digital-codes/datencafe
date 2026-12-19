@@ -4,6 +4,8 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { mount } from '@vue/test-utils';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import PipelineCanvas from '@/components/PipelineCanvas.vue';
 
 // jsdom HTMLCanvasElement.getContext returns null — stub a no-op 2D context
@@ -38,6 +40,22 @@ describe('PipelineCanvas', () => {
     rect(canvas.element.parentElement as HTMLElement);
     return wrapper;
   };
+
+  it('host style owns the touch gestures (no browser scroll takeover)', () => {
+    // touch devices: without touch-action:none the page-scroll gesture fires
+    // pointercancel a few px into a node drag — pin the CSS contract at
+    // source level (same idiom as tests/mobilePopoverFit.test.ts)
+    const sfc = readFileSync(
+      join(__dirname, '..', 'src', 'components', 'PipelineCanvas.vue'),
+      'utf8'
+    );
+    const idx = sfc.indexOf('<style');
+    expect(idx).toBeGreaterThan(-1);
+    const style = sfc.slice(idx);
+    expect(style).toContain('touch-action: none');
+    expect(style).toContain('user-select: none');
+    expect(style).toContain('-webkit-touch-callout: none');
+  });
 
   it('mounts a dataPipes canvas into its host', () => {
     const wrapper = mountCanvas();

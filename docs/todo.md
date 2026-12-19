@@ -159,18 +159,59 @@
 
 ## 10. Installed-app device pass: popovers + toolbar + dark glance
 
-- **What remains (2026-12-18, after `fix-mobile-vertical-layout`)**: the
-  on-device confirmation on iPhone SE (iOS 14, 375x667) that the fixed
-  layout behaves as in the emulation — walk every popover type (incl. one
-  large processing element with many options and its inner select lists),
-  ten toolbar icons tappable light + dark, tab switch pair, prerelease
-  banner gone. Implementation was verified via chromium-CDP emulation at
-  320/375/700 px (evidence `/tmp/opencode/mobile-final-*` and
-  `mobile-after-*`; suite 406 passed / 6 skipped, vue-tsc clean) — only the
-  real-device walk and the dark-mode glance are owner work.
+- **What remains (2026-12-18, after `fix-mobile-vertical-layout`,
+  `fix-touch-drag-and-edge-routing` and
+  `fix-mobile-select-and-port-choice`)**: the on-device confirmation on
+  iPhone SE (iOS 14, 375x667) that the fixed layout behaves as in the
+  emulation — walk every popover type (incl. one large processing element
+  with many options and its inner select lists), ten toolbar icons
+  tappable light + dark, tab switch pair, prerelease banner gone. NEW
+  checks: (a) a node touch-drag completes; (b) parallel same-pair wires
+  render as separated curves with individually tappable edge menus (this
+  needs the fan-out release, dataPipes 0.3.0); (c) node picker rows show
+  the short class names at phone width; (d) the port-choice widget on a
+  two-port drop appears after the drop, stays open, and both Port A/B and
+  Abbrechen work end-to-end. Implementation verified via chromium-CDP
+  emulation (evidence `/tmp/opencode/touch-*.png`,
+  `/tmp/opencode/port-*.png`; suite 411 passed / 6 skipped, vue-tsc
+  clean) — only the real-device walk and the dark-mode glance are owner
+  work.
 - **How to resume**: deploy the fresh `datencafe-web-dist.zip`, open once
   online (SW updates to `datencafe-shell-v2`, start icon alias to /info),
   then walk the checklist; strike the item with a note.
+
+## 11. Gesture-context wire freeze (pre-existing, investigate)
+
+- **What (2026-12-18, during `fix-mobile-select-and-port-choice`
+  verification)**: when an edge wire (`wireEdge`, journal + port listeners
+  + `applyEdgeStyles`) executes INSIDE the canvas pointerup gesture that
+  delivers the drop — i.e. the pointer is still captured from a canvas
+  press — the second such wire to the same node pair wedges the page main
+  thread irrecoverably (every `Runtime.evaluate('1+1')` times out; reload
+  is the only way out). Points established:
+  - Reproduces headless (CDP, chromium 158) with mouse at 1280px and
+    touch at 375px; deterministic on the second same-pair connect.
+  - First same-pair wire via the port widget's Pick button (not a gesture
+    context): healthy. Single-port auto-wire from a gesture context
+    (gpcopy): healthy. Split gestures (release before re-press): healthy.
+  - LOWER-LEVEL triggers unproven; suspects: journal/connect +
+    `applyEdgeStyles` re-render + the 0.3.0 fan-out curve rendering
+    interplay (freeze needs an existing same-pair edge).
+  - **Not caused by this session's changes**: reproduced with
+    `WorkFlow.vue` reverted via `git stash` (only touch CSS + dataPipes
+    0.3.0 present).
+  - Real-user reachability on devices is OPEN: the freeze needs a canvas
+    press → menu action → release-on-target in ONE gesture; users go
+    through the ctx-menu button (separate gestures), yet a real tap on
+    the target ALSO wires inside its pointerup — needs the device walk.
+- **How to resume**: harness `/tmp/opencode/freeze.mjs` (mouse variant,
+  bisected stages) and `/tmp/opencode/portchoice.mjs` (touch variant,
+  first connect healthy); freeze reproduction = second continuous connect
+  in `freeze.mjs`. Bisect `wireEdge` (`src/components/WorkFlow.vue`) →
+  `journal.recordConnect` / `applyEdgeStyles` / dataPipes render path.
+- **Acceptance**: deterministic reproducer inside vitest or a minimal
+  CDP script; root cause fixed or library interaction isolated; suite
+  green.
 
 - **2026-12-18 — mobile portrait layout (former items 10/11)**: shipped as
   OpenSpec change `fix-mobile-vertical-layout` (archived
@@ -186,6 +227,29 @@
   usability requirements. Residual: item 10 (device walk + dark glance).
 
 ## DONE records
+
+- **2026-12-19 — touch drag + parallel edges**: shipped as OpenSpec change
+  `fix-touch-drag-and-edge-routing` (assets: app-side `touch-action: none`
+  + callout suppression on `.pipeline-canvas`, dataPipes 0.3.0 upstream
+  — shared `edgeGeometry.ts`, same-pair edge fan-out as separated curves,
+  hit-test + label/arrow on the curve, straight single edges pixel-
+  identical to 0.2.2 —, pin `~0.2.2` → `~0.3.0`). Evidence: CDP touch
+  A/B (`pointercancel` with auto vs full drag with none owner decision on
+  scope: third-node crossings stay a manual "move the node" situation),
+  parity renders `/tmp/opencode/parity-*.png`, touch evidence
+  `/tmp/opencode/touch-*.png`; suite 411/6 clean. Residual: device-walk
+  confirmations folded into item 10 (a, b).
+- **2026-12-19 — mobile node picker labels + port choice widget**: shipped
+  as OpenSpec change `fix-mobile-select-and-port-choice` (`hide-sm-down`
+  off the NodeSel short-name labels; port-choice widget = distinct step:
+  `close-on-click-outside: false`, Cancel button (`flow.select.cancel`),
+  `openInputSel` deferred ~350ms past the drop tap's synthesized click).
+  CDP evidence: labels visible at 375px (`/tmp/opencode/nodelabels.mjs`),
+  widget opens late → stays ≥1.6s, survives background tap, pick wires
+  e1-A, Cancel wires nothing (`/tmp/opencode/portchoice.mjs`,
+  `canceltest.mjs`, `/tmp/opencode/port-*.png`); suite 411/6 clean.
+  Residual: device-walk confirmations folded into item 10 (c, d); the
+  freeze found during verification is item 11 (pre-existing, see there).
 
 - **2026-12-18 — mobile pane polish round (former item 10a)**: owner-
   confirmed fixed on device ("pane display ok on ios", "preview position

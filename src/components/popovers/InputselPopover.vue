@@ -4,6 +4,9 @@
     <div>
     <va-button v-for="(item,idx) in portBtns" :key="idx" @click="select(item)">{{ item }}</va-button>
     </div>
+    <div>
+    <va-button preset="secondary" @click="emit('dismiss')">{{ $t("flow.select.cancel") }}</va-button>
+    </div>
   </div>
 </template>
 

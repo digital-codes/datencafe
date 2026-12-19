@@ -68,7 +68,8 @@
     "select": {
       "grpsource": "Sources",
       "grpdisplay": "Visualizations",
-      "grpprocessing": "Processing"
+      "grpprocessing": "Processing",
+      "cancel": "Cancel"
     },
     "ctx": {
       "actions": "Actions",
