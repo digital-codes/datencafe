@@ -3,6 +3,8 @@
 // design JSON held {text, value} objects) and the print then concatenated
 // raw objects — "Category: [object Object]" in the owner PDF 2026-12-17.
 import { describe, it, expect } from "vitest";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { storyScalar, storyScalarList } from "@/services/StringUtils";
 import { escBr, printMeta, agentProtocolHtml } from "@/services/designOps";
 
@@ -89,5 +91,45 @@ describe("agent protocol markdown", () => {
     expect(htm).toContain("r1");
     // exactly the two "Du" labels of the two pairs
     expect(htm.split(labels.you).length - 1).toBe(2);
+  });
+});
+
+describe("pdf table styling (print stylesheet, change improve-pdf-table-and-datainfo-stats)", () => {
+  const sfc = readFileSync(
+    join(__dirname, "..", "src", "views", "PrintPage.vue"),
+    "utf8"
+  );
+
+  it("copied dcDataTable markup is styled inside the print block, scoped to .content", () => {
+    // the copied table markup only exists on the print page; the rules must
+    // live in the print media block and be scoped to the story content so
+    // nothing targets other dcDataTable consumers
+    const printBlock = sfc.slice(sfc.indexOf("<style>") + 7, sfc.lastIndexOf("</style>"));
+    expect(printBlock).toContain("@media print");
+    expect(printBlock).toContain(".content .dcDataTable");
+    expect(printBlock).toContain("border-collapse: collapse");
+    expect(printBlock).toContain("border: 1px solid #ccc");
+    // distinct header row: th and the label column (first body cell)
+    expect(printBlock).toContain(".content .dcDataTable th,");
+    expect(printBlock).toContain(".content .dcDataTable tr td:first-child");
+    expect(printBlock).toContain("#f4f5f8");
+  });
+
+  it("print table colours are fixed light-palette values, not theme tokens", () => {
+    // dark mode must not reach the print story ("print stays light")
+    const printBlock = sfc.slice(sfc.indexOf("<style>") + 7, sfc.lastIndexOf("</style>"));
+    const tableSection = printBlock.slice(printBlock.indexOf(".dcDataTable"));
+    expect(tableSection).not.toContain("var(--dc-");
+  });
+
+  it("the on-screen table styling contract in DanfoPlot.vue is untouched (guarded by scope)", () => {
+    // the print rules must NOT restyle the app's live tables — they are
+    // scoped under .content, and DanfoPlot keeps its own scoped styles
+    const danfo = readFileSync(
+      join(__dirname, "..", "src", "components", "DanfoPlot.vue"),
+      "utf8"
+    );
+    expect(danfo).toContain(".dcDataTable");
+    expect(danfo).not.toContain(".content .dcDataTable");
   });
 });

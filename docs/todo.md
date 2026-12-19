@@ -211,6 +211,23 @@
 - **Acceptance**: canvas node icons visibly crisp at DPR 2/zoomed view;
   exports unchanged; flowTheme/light-export paths unaffected.
 
+## 13. Chromium print-replica cosmetics: scroll arrows + trailing blank page (from improve-pdf-table-and-datainfo-stats)
+
+- **What (2026-12-19, found during the specimen PDF run,
+  `/tmp/opencode/pdf-proposal/after-*.png`)**: headless-chromium print of the
+  story shows two small scroll-arrow triangles top-right on every page and
+  ◀▶ arrows flanking the printed table (some shell/scrollbar chrome from the
+  workspace leaks into print), plus one trailing blank page (last
+  `article { page-break-after: always }`). Both are pre-existing print
+  cosmetics, unrelated to the table styling; the owner's browser is Firefox.
+- **How to resume**: get the owner's next Firefox print of a table story;
+  if the artifacts appear there too, small follow-up — hide the offending
+  fixed/scroll chrome under the print media block and drop the trailing
+  blank (e.g. `article:last-of-type { page-break-after: auto }`). Evidence:
+  `after-1/6/7.png`.
+- **Acceptance**: print replica without arrows/blank page; tables and
+  pagination unchanged; suite green.
+
 ## 11. Gesture-context wire freeze (pre-existing, investigate)
 - **What (2026-12-18, during `fix-mobile-select-and-port-choice`
   verification)**: when an edge wire (`wireEdge`, journal + port listeners
@@ -258,6 +275,25 @@
 
 ## DONE records
 
+- **2026-12-19 — story-PDF table styling + DataInfo median/deciles + dev-HMR
+  workspace reset**: shipped as OpenSpec change `improve-pdf-table-and-datainfo-stats`
+  (archived `openspec/changes/archive/2026-12-19-improve-pdf-table-and-datainfo-stats`).
+  Print stylesheet styles the copied `.dcDataTable` markup on PrintPage
+  (borders/shaded header/bold label column, fixed light palette — owner
+  specimen tmp/Daten.Cafe.pdf N3 text dump fixed); DataInfo describe rows
+  reordered to owner spec `count, mean, std, median, min, max, 10%, 25%,
+  75%, 90%` (unit-verified interpolation values, NaN rows for string cols);
+  dev-only HMR boundary on WorkFlow.vue + WorkPage.vue reloads the page so
+  netlist singletons and both panes reset (live CDP: navType "reload").
+  Spec sync: app-shell +2 requirements (styled table display sections, dev
+  HMR reset), data-engine +1 (describe statistics include median and
+  deciles); docs synced (nodeTypes datainfo info de/en, agent-recipe
+  dataset-stats-table summaries de/en). Tests: tests/dataInfo.test.ts,
+  tests/hmrReset.test.ts, storyPrint extensions; suite 434 passed / 6
+  skipped, vue-tsc clean, npm audit 0 vulnerabilities. Real-app specimen
+  PDF: /tmp/opencode/pdf-proposal/ (styled table verified). Residual: item 13
+  (chromium print scroll arrows + trailing blank page, pre-existing);
+  owner Firefox print pass pending as usual.
 - **2026-12-19 — DfOps compact widget revision (owner UI review)**: the
   21-control mode-gated form replaced by a resolved-state model (primary
   column + OPTIONAL second column with "(none)"; second chosen -> 2-col

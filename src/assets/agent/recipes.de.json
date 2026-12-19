@@ -35,7 +35,7 @@
     {
       "id": "dataset-stats-table",
       "title": "Datenbeschreibung als Statistiktabelle (datainfo + tableplot)",
-      "summary": "Zeigt die Beschreibungs-Statistik eines geladenen Datensatzes: Anzahl, Mittelwert, Std, Min, Quartile, Max je numerischer Spalte.",
+      "summary": "Zeigt die Beschreibungs-Statistik eines geladenen Datensatzes: Anzahl, Mittelwert, Std, Median, Min, Max und die 10-/25-/75-/90-Perzentile je numerischer Spalte, in dieser Zeilenreihenfolge.",
       "goal": "Eine Tabelle mit den Spalten-Statistiken — datainfo berechnet sie, tableplot zeigt sie (datainfo hat keine eigene Anzeige und wird IMMER zusammen mit einer Tabelle genutzt).",
       "steps": [
         "Lade den Datensatz mit loadcsv (oder nutze eine vorhandene Quelle) und lies die ECHTEN Spaltennamen über getPreview/getState.",

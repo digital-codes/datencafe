@@ -2410,6 +2410,17 @@ const openIframe = async (url: string, nodeId = "") => {
 const openSettings = () => {
   console.log("Settings");
 };
+
+// dev-only HMR boundary: workspace modules keep module-scope singletons
+// (providers netlist, journal) — the default in-place SFC patch clears the
+// work pane but leaves orphaned display-pane visuals and stale netlist state
+// (owner report 2026-12-19). A full reload resets the design netlist and
+// both panes. Vite strips import.meta.hot from production builds.
+if (import.meta.hot) {
+  import.meta.hot.accept(() => {
+    window.location.reload();
+  });
+}
 </script>
 
 <template>

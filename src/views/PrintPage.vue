@@ -158,6 +158,31 @@ h2 {
     border: solid 2px #888;
   }
 
+  /* canvas-less display nodes (tables) are embedded as raw .dcDataTable
+     markup by htmlDocs() — the on-screen styles are scoped to DanfoPlot.vue
+     and did not travel, so the table printed as a borderless text dump
+     (owner specimen tmp/Daten.Cafe.pdf 2026-12-19). Mirror the on-screen
+     look here, in fixed light-palette colours (print stays light). */
+  .content .dcDataTable {
+    border-collapse: collapse;
+    width: 100%;
+  }
+
+  .content .dcDataTable th,
+  .content .dcDataTable td {
+    border: 1px solid #ccc;
+    padding: 6px 8px;
+    text-align: left;
+    vertical-align: top;
+  }
+
+  .content .dcDataTable th,
+  .content .dcDataTable tr td:first-child {
+    background-color: #f4f5f8;
+    font-weight: bold;
+    color: #000;
+  }
+
   img {
     display: block;
     margin-left: auto;

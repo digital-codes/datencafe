@@ -148,11 +148,11 @@
     "consent": false,
     "en": {
       "label": "Date description",
-      "info": "Pass-through: builds a describe-statistics view (count, mean, std, min, quartiles, max per numeric column). Data itself unchanged."
+      "info": "Pass-through: builds a describe-statistics view (count, mean, std, median, min, max and the 10/25/75/90 percentiles per numeric column). Data itself unchanged."
     },
     "de": {
       "label": "Datenbeschreibung",
-      "info": "Durchreich-Knoten: ergänzt eine Beschreibungs-Statistik (count, mean, std, min, Quartile, max je numerischer Spalte). Die Daten selbst bleiben unverändert."
+      "info": "Durchreich-Knoten: ergänzt eine Beschreibungs-Statistik (count, mean, std, median, min, max und die 10/25/75/90-Perzentile je numerischer Spalte). Die Daten selbst bleiben unverändert."
     },
     "expert": false,
     "exturl": false,

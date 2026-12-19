@@ -35,7 +35,7 @@
     {
       "id": "dataset-stats-table",
       "title": "Dataset description as a statistics table (datainfo + tableplot)",
-      "summary": "Show the describe-statistics of a loaded dataset: count, mean, std, min, quartiles, max per numeric column.",
+      "summary": "Show the describe-statistics of a loaded dataset: count, mean, std, median, min, max and the 10%/25%/75%/90% percentiles per numeric column, printed in that row order.",
       "goal": "A table showing the per-column statistics — datainfo computes them, tableplot renders them (datainfo has no own display and is ALWAYS used together with a table).",
       "steps": [
         "Load the dataset with loadcsv (or reuse an existing source) and read the real column names via getPreview/getState.",

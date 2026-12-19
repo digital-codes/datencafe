@@ -85,7 +85,7 @@ export class DataInfo extends DcNode {
     try {
       const ctypes = DcNode.dfd.ctypes(df)
       const numerics = ["int32", "float32"]
-      const statLabels = ["count", "mean", "std", "min", "25%", "50%", "75%", "max"]
+      const statLabels = ["count", "mean", "std", "median", "min", "max", "10%", "25%", "75%", "90%"]
       const ds1 = new DcNode.dfd.DataFrame({ "Type": statLabels })
       df.columnNames().forEach((c: string, i: number) => {
         if (numerics.includes(ctypes[i])) {
@@ -95,11 +95,13 @@ export class DataInfo extends DcNode {
             df.valueCount(c),
             df.mean(c),
             df.std(c),
-            df.min(c),
-            quantile(sorted, 0.25),
             quantile(sorted, 0.5),
+            df.min(c),
+            df.max(c),
+            quantile(sorted, 0.1),
+            quantile(sorted, 0.25),
             quantile(sorted, 0.75),
-            df.max(c)
+            quantile(sorted, 0.9)
           ])
         } else {
           ds1.addColumn(c, statLabels.map(() => NaN))

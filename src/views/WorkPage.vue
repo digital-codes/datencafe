@@ -139,6 +139,16 @@ const scrollToTop = () => {
   // content.value.$el.scrollToTop(500);
 }
 
+// dev-only HMR boundary (see WorkFlow.vue): a hot update of this view or its
+// subtree must reset the design netlist and both panes — the default
+// in-place patch leaves orphaned display-pane visuals (owner report
+// 2026-12-19). Vite strips import.meta.hot from production builds.
+if (import.meta.hot) {
+  import.meta.hot.accept(() => {
+    window.location.reload();
+  });
+}
+
 </script>
 
 <template>
