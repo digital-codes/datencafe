@@ -151,6 +151,11 @@
     }
   },
   "searchFilters": {
+    "live": "GovData (live)",
+    "liveHint": "Searches the LIVE GovData catalog (ckan.govdata.de) instead of the local database",
+    "liveDown": "Live catalog unreachable",
+    "format": "Format",
+    "org": "Source",
     "portal": "Portal",
     "location": "Location",
     "group": "Group",

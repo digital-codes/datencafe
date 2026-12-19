@@ -14,6 +14,13 @@ export interface SearchFiltersState {
   portal: string | null;
   locations: string[];
   groups: string[];
+  // live scope (add-govdata-remote-search): when on, the NEXT search runs
+  // against the LIVE CKAN catalog (GovData) instead of the indexed DB;
+  // format + origin chips (res_format labels / organization slugs) ride
+  // the live fq only
+  live: boolean;
+  formats: string[];
+  orgs: string[];
 }
 
 export interface ChipOption {
@@ -28,6 +35,9 @@ const state = reactive<SearchFiltersState>({
   portal: null,
   locations: [],
   groups: [],
+  live: false,
+  formats: [],
+  orgs: [],
 });
 
 function toggleLocation(value: string): void {
@@ -42,6 +52,23 @@ function toggleGroup(value: string): void {
     : [...state.groups, value];
 }
 
+function toggleFormat(value: string): void {
+  state.formats = state.formats.includes(value)
+    ? state.formats.filter((v) => v !== value)
+    : [...state.formats, value];
+}
+
+function toggleOrg(value: string): void {
+  state.orgs = state.orgs.includes(value)
+    ? state.orgs.filter((v) => v !== value)
+    : [...state.orgs, value];
+}
+
+function setLive(value: boolean): void {
+  state.live = value;
+  if (!value) state.formats = [];
+}
+
 function setPortal(value: string | null): void {
   state.portal = value;
 }
@@ -50,6 +77,9 @@ function clear(): void {
   state.portal = null;
   state.locations = [];
   state.groups = [];
+  state.live = false;
+  state.formats = [];
+  state.orgs = [];
 }
 
 // payload-shaped read for the search call merging: untouched dimensions
@@ -58,11 +88,17 @@ function active(): {
   portal?: string;
   locations?: string[];
   groups?: string[];
+  live?: boolean;
+  formats?: string[];
+  orgs?: string[];
 } {
   const out: Record<string, unknown> = {};
   if (state.portal) out.portal = state.portal;
   if (state.locations.length) out.locations = [...state.locations];
   if (state.groups.length) out.groups = [...state.groups];
+  if (state.live) out.live = true;
+  if (state.formats.length) out.formats = [...state.formats];
+  if (state.orgs.length) out.orgs = [...state.orgs];
   return out;
 }
 
@@ -71,6 +107,9 @@ export function searchFilters() {
     state: readonly(state),
     toggleLocation,
     toggleGroup,
+    toggleFormat,
+    toggleOrg,
+    setLive,
     setPortal,
     clear,
     active,

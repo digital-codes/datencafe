@@ -11,7 +11,7 @@
       "id": "govdata",
       "name": "govdata.de (Data Portal for Germany)",
       "url": "https://govdata.de",
-      "api": "/api/3/action",
+      "api": "https://ckan.govdata.de/api/3/action",
       "type": "ckan"
     },
     {

@@ -185,7 +185,11 @@ Bundesamt live (anonymous term search over tables/statistics; a
 `get_genesis_data` call fetches one table through a server-gated bridge
 into a bounded preview plus a same-origin JSON loader URL that the
 standard `loadjson` node ingests — no catalog import, registration credentials
-stay server-side in the deployment `config.ini`). Node semantics reach the
+stay server-side in the deployment `config.ini`) and the full GovData
+catalog live (**GovData (live)** scope, add-govdata-remote-search:
+175k+ datasets via the `ckan.govdata.de` CKAN Action API with
+facets/sort/paging plus a client-side bbox geofilter over the `spatial`
+GeoJSON extra — no catalog import, read-only). Node semantics reach the
 assistant through per-node `function` texts in `src/assets/nodes/nodeTypes.json`
 — operational descriptions (pandas/SQL/NumPy notation; see
 `docs/node-function-review.md` for the expressibility review). Setup (config.ini tiers, index

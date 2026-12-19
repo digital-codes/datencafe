@@ -81,6 +81,17 @@ function joinOptions() {
 const ctxNoWrite = { actor: "agent" as const, writeAllowed: false };
 const ctxWrite = { actor: "agent" as const, writeAllowed: true };
 
+// fetch() stub return the way TestFetch consumes it (arrayBuffer bytes)
+function ckanResponse(payload: unknown) {
+  return {
+    ok: true,
+    status: 200,
+    headers: new Headers({ "content-type": "application/json" }),
+    arrayBuffer: async () =>
+      new TextEncoder().encode(JSON.stringify(payload)).buffer as ArrayBuffer,
+  };
+}
+
 describe("agent tools", () => {
   let sink: ReturnType<typeof makeSink>;
 
@@ -583,25 +594,52 @@ describe("search_datasets facet filters + find_related_datasets", () => {
     expect(calls[0].portals).toBeUndefined();
   });
 
-  it("facets:true stays on the indexed corpus and returns the facet object; errors never fall back", async () => {
+  it("facets run on the indexed corpus for the db scope; live scope gets LIVE facet counts", async () => {
     const calls: any[] = [];
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (_url: string, init: any) => {
+    const urls: string[] = [];
+    const myFetch: any = async (url: string, init?: any) => {
+      if (String(url).includes("/php/agentSearch.php")) {
         calls.push(JSON.parse(init.body));
         return { ok: true, status: 200, json: async () => ({ status: "ok", results: [], facets: { portals: [{ value: "bw", count: 9982 }] } }) };
-      })
-    );
+      }
+      urls.push(String(url));
+      return ckanResponse({
+        success: true,
+        result: {
+          count: 440,
+          results: [],
+          search_facets: {
+            res_format: { items: [{ name: "http://publications.europa.eu/resource/authority/file-type/CSV", display_name: "CSV", count: 241 }] },
+            groups: { items: [{ name: "tran", display_name: "Transport", count: 296 }] },
+            organization: { items: [{ name: "open-nrw", display_name: "Open.NRW", count: 106 }] },
+          },
+        },
+      });
+    };
+    vi.stubGlobal("fetch", myFetch);
     const { executeTool } = await import("@/services/agentTools");
-    const res = await executeTool(
+    // db scope: unchanged — facets ride the indexed corpus
+    const dbRes = await executeTool(
+      "search_datasets",
+      { query: "x", facets: true },
+      { actor: "agent", writeAllowed: false }
+    );
+    expect(dbRes.ok).toBe(true);
+    expect(calls[0].facets).toBe(true);
+    expect((dbRes.result as any).facets.portals[0]).toEqual({ value: "bw", count: 9982 });
+    // live scope: facet counts come from the live CKAN API (facet.field ride)
+    const liveRes = await executeTool(
       "search_datasets",
       { query: "x", facets: true, where: "portal" },
       { actor: "agent", writeAllowed: false }
     );
-    expect(res.ok).toBe(true);
-    expect(calls[0].facets).toBe(true);
-    expect((res.result as any).facets.portals[0]).toEqual({ value: "bw", count: 9982 });
-    // degradation: facets must NOT fall back to the live keyword search
+    expect(liveRes.ok).toBe(true);
+    expect(urls[0]).toContain("https://ckan.govdata.de/api/3/action/package_search");
+    expect(urls[0]).toContain(encodeURIComponent('["res_format","groups","organization"]'));
+    const fr: any = (liveRes.result as any).facets;
+    expect(fr.formats[0].label).toBe("CSV");
+    expect(fr.groups[0].count).toBe(296);
+    // degradation: db facets must NOT fall back to the live keyword search
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => ({ ok: false, status: 502, json: async () => ({}) }))

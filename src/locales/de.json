@@ -151,6 +151,11 @@
     }
   },
   "searchFilters": {
+    "live": "GovData (live)",
+    "liveHint": "Sucht LIVE im GovData-Katalog (ckan.govdata.de) statt in der lokalen Datenbank",
+    "liveDown": "Live-Katalog nicht erreichbar",
+    "format": "Format",
+    "org": "Quelle",
     "portal": "Portal",
     "location": "Ort",
     "group": "Gruppe",

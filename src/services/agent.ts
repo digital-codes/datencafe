@@ -511,9 +511,26 @@ export const useAgent = defineStore("agent", {
         const label =
           prompt.texts.traceLabels[c.tool] ??
           c.tool;
+        // live marker (add-govdata-remote-search): a portal-live search
+        // result badges its total hit count on the trace chip, so the user
+        // sees "N (live)" without relying on the model restating it
+        let liveBadge = "";
+        if (outcome.ok && c.tool === "search_datasets") {
+          const r: any = outcome.result;
+          const rows = Array.isArray(r) ? r : (r?.results ?? []);
+          const first: any = rows[0];
+          if (first?.search === "portal-live") {
+            const n = !Array.isArray(r) && r?.total != null ? r.total : rows.length;
+            liveBadge = ` · ${n} (live)`;
+          }
+        }
         trace.push({
           tool: c.tool,
-          label: outcome.ok ? traceLiveSuffix(label, outcome.result) : `${label} — ${outcome.error ?? ""}`.slice(0, 60),
+          label: outcome.ok
+            ? (liveBadge !== ""
+                ? `${label}${liveBadge}`
+                : traceLiveSuffix(label, outcome.result))
+            : `${label} — ${outcome.error ?? ""}`.slice(0, 60),
           detail: JSON.stringify(c.arguments).slice(0, 80),
           ok: outcome.ok,
           at: Date.now(),

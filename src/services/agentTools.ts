@@ -168,6 +168,64 @@ async function callAgentRelated(payload: Record<string, unknown>): Promise<any> 
   return await r.json();
 }
 
+// portal API base (add-govdata-remote-search): `api` may be an absolute
+// URL — govdata.de's CKAN Action API lives on the separate host
+// ckan.govdata.de (govdata.de itself answers 404) — or a path appended to
+// the portal base url (unchanged behaviour for path-form portals)
+export function portalApiBase(portal: { url: string; api?: string }): string {
+  if (portal.api && /^https?:\/\//i.test(portal.api)) return portal.api;
+  return `${portal.url}${portal.api ?? "/api/3/action"}`;
+}
+
+// res_format facet labels -> EU authority file-type URIs (verified live:
+// the GovData index filters on the full URI form and reports the labels in
+// search_facets; unknown labels are passed through unchanged)
+export function formatUri(label: string): string {
+  return `http://publications.europa.eu/resource/authority/file-type/${String(label).trim().toUpperCase()}`;
+}
+
+// geometry bounding box from the DCAT-AP.de `spatial` extra (serialized
+// GeoJSON: Point, Polygon, MultiPolygon; Feature/FeatureCollection wrappers
+// dereferenced; non-JSON strings -> null). Point maps to a degenerate box.
+export function geometryBbox(spatial: unknown): { w: number; s: number; e: number; n: number } | null {
+  let g: any = spatial;
+  if (typeof g === "string") {
+    try {
+      g = JSON.parse(g);
+    } catch {
+      return null;
+    }
+  }
+  if (g == null || typeof g !== "object") return null;
+  if (g.type === "Feature") g = g.geometry;
+  else if (g.type === "FeatureCollection") g = (g.features ?? [])[0]?.geometry;
+  if (g == null || typeof g !== "object" || typeof g.type !== "string") return null;
+  const acc: { w: number; s: number; e: number; n: number } = {
+    w: Infinity, s: Infinity, e: -Infinity, n: -Infinity,
+  };
+  const visit = (coords: any): void => {
+    if (!Array.isArray(coords)) return;
+    if (coords.length >= 2 && typeof coords[0] === "number" && typeof coords[1] === "number") {
+      acc.w = Math.min(acc.w, coords[0]);
+      acc.e = Math.max(acc.e, coords[0]);
+      acc.s = Math.min(acc.s, coords[1]);
+      acc.n = Math.max(acc.n, coords[1]);
+      return;
+    }
+    for (const c of coords) visit(c);
+  };
+  if (g.type === "Point" && Array.isArray(g.coordinates)) visit([g.coordinates]);
+  else if (g.type === "GeometryCollection") (g.geometries ?? []).forEach((sub: any) => sub && visit(sub.coordinates));
+  else visit(g.coordinates);
+  return acc.w <= acc.e && acc.s <= acc.n ? acc : null;
+}
+
+// simple bounding-box overlap (the spatial filter granularity of the live
+// search: approximate, geometry-bbox based)
+export function bboxIntersects(a: {w:number;s:number;e:number;n:number}, b: {w:number;s:number;e:number;n:number}): boolean {
+  return a.w <= b.e && a.e >= b.w && a.s <= b.n && a.n >= b.s;
+}
+
 // thin facets read for the pane (chip bootstrap): facets-only request,
 // no binding on the model — exported for AgentPane
 export async function fetchFacets(match = ""): Promise<Record<string, any>> {
@@ -209,21 +267,54 @@ function geoConnectTip(
 // (spec precedence: explicit tool arguments override chips); the merged
 // scope rides the payload and is stamped onto the rows as filterEcho so
 // the model can confirm the actual search scope honestly
-function mergeChipFilters(args: {
-  portal?: string;
-  portals?: string[];
-  locations?: string[];
-  groups?: string[];
-  packages?: string[];
-}): Record<string, unknown> {
-  const chips = searchFilters().active();
+function mergeChipFilters(
+  args: {
+    portal?: string;
+    portals?: string[];
+    locations?: string[];
+    groups?: string[];
+    packages?: string[];
+    formats?: string[];
+    orgs?: string[];
+  },
+  liveMode = false
+): Record<string, unknown> {
+  const chips = searchFilters().active() as {
+    portal?: string;
+    locations?: string[];
+    groups?: string[];
+    live?: boolean;
+    formats?: string[];
+    orgs?: string[];
+  };
   const merged: Record<string, unknown> = {};
   const echo: Record<string, unknown> = {};
-  const take = (key: "portal" | "portals" | "locations" | "groups" | "packages", val: unknown) => {
+  const take = (
+    key: "portal" | "portals" | "locations" | "groups" | "packages" | "live" | "formats" | "orgs",
+    val: unknown,
+    doEcho = true
+  ) => {
     merged[key] = val;
-    if (key === "packages") return; // echo only the chip-visible dimensions
+    if (key === "packages" || !doEcho) return; // echo only the chip-visible dimensions
     echo[key] = val;
   };
+  if (liveMode) {
+    // live scope (add-govdata-remote-search): the DB-only dimensions
+    // (locations, packages) are meaningless against the live catalog —
+    // portal identity, CKAN group slugs, res_format labels and origin
+    // slugs ride along
+    if (args.portal) take("portal", args.portal);
+    else if (chips.portal) take("portal", chips.portal);
+    if (args.groups) take("groups", args.groups);
+    else if (chips.groups?.length) take("groups", chips.groups);
+    if (args.formats) take("formats", args.formats);
+    else if (chips.formats?.length) take("formats", chips.formats);
+    if (args.orgs) take("orgs", args.orgs);
+    else if (chips.orgs?.length) take("orgs", chips.orgs);
+    if (chips.live === true) take("live", true);
+    if (Object.keys(echo).length > 0) merged.filterEcho = echo;
+    return merged;
+  }
   // explicit arguments always win over chips
   if (args.portal) take("portal", args.portal);
   else if (chips.portal) take("portals", [chips.portal]);
@@ -248,42 +339,99 @@ async function ckanSearch(
     locations?: string[];
     groups?: string[];
     packages?: string[];
+    formats?: string[];
+    orgs?: string[];
+    sort?: "" | "created" | "modified";
+    page?: number;
     facets?: boolean;
     facetPackage?: string;
     category?: string;
     language?: string;
+    bbox?: { w: number; s: number; e: number; n: number };
+    pages?: number;
   }
 ) {
+  // DB-first (owner decision 2026-12-15) with a live-scope exception
+  // (add-govdata-remote-search): where="portal" (model) or the live chip
+  // (user pin, only when the model set NO explicit where) routes to the
+  // live CKAN Action API of the addressed portal — govdata now included
+  // (its api is the absolute ckan.govdata.de URL). The live path supports
+  // facets, sort, paging and the client-side bbox filter; it NEVER falls
+  // back to the DB corpus (scopes are distinct by design).
+  const chips = searchFilters().active() as {
+    portal?: string;
+    locations?: string[];
+    groups?: string[];
+    live?: boolean;
+    formats?: string[];
+    orgs?: string[];
+  };
+  const wantLive =
+    opts.where === "portal" || (opts.where === undefined && chips.live === true);
   const tpl = loadDatasetTemplate();
+  if (wantLive) {
+    const portal =
+      tpl.portals.find((p) => p.id === (opts.portal ?? "")) ??
+      tpl.portals.find((p) => p.id === (chips.portal ?? "")) ??
+      tpl.portals.find((p) => p.id === "govdata") ??
+      tpl.portals[0];
+    // GENESIS dispatch on the live-chip/where="portal" flow too: a destatis
+    // portal has no CKAN API — the where="db" flow checks below
+    if ((portal as any).type === "genesis") {
+      if (opts.facets) throw new Error("facet counts exist only for the indexed corpus — call search_datasets without facets for the GENESIS live search");
+      return destatisSearch(portal, query, opts);
+    }
+    const live: any = await ckanPortalSearch(portal, query, {
+      rows: opts.rows,
+      tags: opts.tags,
+      groups: opts.groups ?? chips.groups,
+      formats: opts.formats ?? chips.formats,
+      orgs: opts.orgs ?? chips.orgs,
+      sort: opts.sort,
+      page: opts.page,
+      facets: opts.facets,
+      bbox: opts.bbox,
+      pages: opts.pages,
+    });
+    const merged = mergeChipFilters(opts, true);
+    const echo = merged.filterEcho as Record<string, unknown> | undefined;
+    const rows = (live.results ?? []).map((row: Record<string, unknown>) => ({
+      ...row,
+      ...(echo ? { filterEcho: echo } : {}),
+    }));
+    return { ...live, results: rows };
+  }
   const portal =
     tpl.portals.find((p) => p.id === (opts.portal ?? "")) ?? tpl.portals[0];
   if (!portal) throw new Error("no dataset portal configured");
   // GENESIS branch (add-genesis-live-search): the destatis portal is only
-  // a live search (no corpus import exists) — facet counts and the DB
-  // fallback never apply; scope switches here on the portal TYPE.
+  // a live search (no corpus import exists) — scope switches here on the
+  // portal TYPE; the live-chip/where="portal" flow checked the type inside
+  // the wantLive block above, this dispatch covers the explicit where="db"
+  // flow before the DB block
   if ((portal as any).type === "genesis") {
     if (opts.facets) throw new Error("facet counts exist only for the indexed corpus — call search_datasets without facets for the GENESIS live search");
     return destatisSearch(portal, query, opts);
   }
-  // DB-first (owner decision 2026-12-15): the default mode queries the
-  // indexed Postgres corpus (hybrid vector/trigram); the live portal
-  // keyword search runs only on the explicit where="portal" or as the
-  // graceful fallback below. Facet requests (facets: true) stay on the
-  // indexed corpus — facet counts cannot come from a live portal.
-  if (opts.where !== "portal" || opts.facets) {
+  {
     try {
-      // server-side hybrid search (pgvector + pg_trgm), bounded like Solr
-      const chips = mergeChipFilters(opts);
+      // server-side hybrid search (pgvector + pg_trgm), bounded like Solr;
+      // the live-only chip dimensions (live/formats) never enter the DB
+      // payload
+      const dbChips = mergeChipFilters(opts, false);
+      const { live: _live, formats: _formats, ...dbPayload } = dbChips as any;
+      void _live;
+      void _formats;
       const r = await callAgentSearch({
         query,
         ...(opts.portal ? { portal: opts.portal } : {}),
         rows: opts.rows ?? 6,
         tags: opts.tags ?? [],
         ...(opts.facets ? { facets: true, facetPackage: opts.facetPackage ?? "" } : {}),
-        ...chips,
+        ...dbPayload,
       });
       const results: Array<Record<string, unknown>> = (r as any).results ?? [];
-      const echo = chips.filterEcho as Record<string, unknown> | undefined;
+      const echo = dbChips.filterEcho as Record<string, unknown> | undefined;
       const mapped = results.map((row: Record<string, unknown>) => ({
         ...row,
         search: "db",
@@ -298,14 +446,16 @@ async function ckanSearch(
       // without the index) — surface the degradation honestly instead
       if (opts.facets) throw e;
       // degrade to keyword search with a note (spec: graceful)
-      const results = await ckanKeywordSearch(portal, query, opts);
-      return results.map((row: Record<string, unknown>) => ({
+      const fallback: any = await ckanPortalSearch(portal, query, {
+        rows: opts.rows,
+        tags: opts.tags,
+      });
+      return (fallback.results ?? []).map((row: Record<string, unknown>) => ({
         ...row,
         note: "vector search unavailable, keyword fallback",
       }));
     }
   }
-  return ckanKeywordSearch(portal, query, opts);
 }
 
 // GENESIS-Online live search (add-genesis-live-search): the Statistische
@@ -400,27 +550,167 @@ async function callGenesisData(payload: Record<string, unknown>): Promise<any> {
   return await r.json();
 }
 
-async function ckanKeywordSearch(
+// live CKAN portal search (add-govdata-remote-search): full surface for the
+// GovData Action API — q + fq (tags, CKAN group slugs, res_format labels ->
+// EU authority URIs, organization slugs), sort, page->start paging, facet
+// counts (facet.field URL-encoded + facet.limit/mincount), and a bounded
+// CLIENT-side bbox filter over the spatial GeoJSON extra (server-side
+// ext_bbox is ignored by ckan.govdata.de — verified 2026-12-20). Explicit
+// failure only: no silent empties, and the caller performs NO DB fallback
+// for this path. results carry search:"portal-live" so the UI can
+// distinguish them from DB-served rows.
+export async function ckanPortalSearch(
   portal: { id: string; name: string; url: string; api?: string },
   query: string,
-  opts: { rows?: number; tags?: string[] }
-) {
+  opts: {
+    rows?: number;
+    tags?: string[];
+    groups?: string[];
+    formats?: string[];
+    orgs?: string[];
+    sort?: "" | "created" | "modified";
+    page?: number;
+    facets?: boolean;
+    bbox?: { w: number; s: number; e: number; n: number };
+    pages?: number;
+  }
+): Promise<any> {
+  const rows = Math.min(Math.max(Math.floor(opts.rows ?? 6), 0), 25);
   const params = new URLSearchParams();
   params.set("q", query);
-  params.set("rows", String(Math.min(Math.max(opts.rows ?? 6, 1), 25)));
-  if (opts.tags && opts.tags.length > 0) {
-    params.set("fq", "tags:" + opts.tags.map((t) => `"${t}"`).join(" OR "));
+  params.set("rows", String(rows));
+  const fq: string[] = [];
+  if (opts.tags?.length) fq.push("tags:" + opts.tags.map((t) => `"${t}"`).join(" OR "));
+  if (opts.groups?.length) {
+    fq.push("groups:(" + opts.groups.map((t) => `"${t}"`).join(" OR ") + ")");
   }
-  const data = await fetchJson(`${portal.url}${portal.api ?? "/api/3/action"}/package_search?${params}`);
-  if (!data?.success) throw new Error("CKAN search refused");
-  return (data.result?.results ?? []).slice(0, 10).map((d: any) => ({
-    portal: portal.id,
-    id: d.name,
-    title: truncate(d.title, 120),
-    notes: truncate(d.notes, 200),
-    license: d.license_id ?? "",
-    resources: d.num_resources ?? 0,
-  }));
+  if (opts.formats?.length) {
+    fq.push(
+      "res_format:(" +
+        opts.formats.map((t) => `"${formatUri(t)}"`).join(" OR ") +
+        ")"
+    );
+  }
+  if (opts.orgs?.length) {
+    fq.push("organization:(" + opts.orgs.map((t) => `"${t}"`).join(" OR ") + ")");
+  }
+  if (fq.length) params.set("fq", fq.join(" AND "));
+  if (opts.sort === "created") params.set("sort", "metadata_created desc");
+  if (opts.sort === "modified") params.set("sort", "metadata_modified desc");
+  if (opts.facets) {
+    // ckan.govdata.de wants a URL-encoded JSON list + bounded facets
+    params.set("facet.field", JSON.stringify(["res_format", "groups", "organization"]));
+    params.set("facet.limit", "8");
+    params.set("facet.mincount", "1");
+  }
+  const base = portalApiBase(portal);
+  const mapPortalDataset = (d: any): Record<string, unknown> => {
+    const rs = d.resources ?? [];
+    const pick = rs.find((r: any) => r.download_url) ?? rs.find((r: any) => r.access_url) ?? null;
+    return {
+      portal: portal.id,
+      id: d.name ?? "",
+      datasetId: d.id ?? "",
+      title: truncate(d.title, 120),
+      notes: truncate(d.notes, 200),
+      license: d.license_id ?? "",
+      group: d.groups?.[0]?.title || d.groups?.[0]?.name || "",
+      resources: d.num_resources ?? rs.length,
+      mimetype: pick?.format ?? null,
+      url: pick ? pick.download_url ?? pick.access_url : null,
+      search: "portal-live",
+    };
+  };
+  const requestOnce = async (p: URLSearchParams): Promise<any> => {
+    let data: any;
+    try {
+      data = await fetchJson(`${base}/package_search?${p.toString()}`);
+    } catch (e) {
+      throw new Error(`GovData live search failed (${portal.id}): ${String(e instanceof Error ? e.message : e)}`);
+    }
+    if (!data?.success) {
+      throw new Error(`GovData live search refused (${portal.id})`);
+    }
+    return data.result ?? {};
+  };
+  // --- bbox mode: bounded page fetch + local intersection ----------
+  if (opts.bbox) {
+    const b = opts.bbox;
+    const validBbox =
+      [b.w, b.s, b.e, b.n].every(Number.isFinite) && b.w <= b.e && b.s <= b.n;
+    if (!validBbox) {
+      throw new Error(`GovData live search: invalid bbox ${JSON.stringify(b)} — need w<=e, s<=n degrees`);
+    }
+    const pages = Math.min(Math.max(Math.floor(opts.pages ?? 5), 1), 10);
+    const hits: Array<Record<string, unknown>> = [];
+    // page-bound dedupe: mock/repeated results carry the same datasets on
+    // consecutive pages (real-world: stable relevance order over moving windows)
+    const seen = new Set<string>();
+    let fetchedPages = 0;
+    for (let i = 0; i < pages; i++) {
+      params.set("start", String(i * rows));
+      const result = await requestOnce(params);
+      const rs = result.results ?? [];
+      fetchedPages++;
+      if (rs.length === 0) break;
+      for (const d of rs) {
+        const dsKey = d.id ?? d.name ?? "";
+        if (seen.has(dsKey)) continue;
+        const spatial = (d.extras ?? []).find((e: any) => e.key === "spatial")?.value;
+        const g = geometryBbox(spatial);
+        if (!g || !bboxIntersects(g, opts.bbox)) continue;
+        seen.add(dsKey);
+        hits.push(mapPortalDataset(d));
+      }
+    }
+    return {
+      results: hits,
+      total: hits.length,
+      bboxPages: fetchedPages,
+      bboxPagesNote: `geodatenfilter within the first ${fetchedPages} * ${rows} portal results (client-side bbox)`,
+    };
+  }
+  // --- plain path ----------------------------------------------------
+  const page = Math.max(1, Math.floor(opts.page ?? 1));
+  if (page > 1) params.set("start", String((page - 1) * rows));
+  const result = await requestOnce(params);
+  const mapped = (result.results ?? []).map(mapPortalDataset);
+  if (opts.facets) {
+    const sf = result.search_facets ?? {};
+    const facets: Record<string, unknown> = {};
+    for (const [cKey, outKey] of [
+      ["res_format", "formats"],
+      ["groups", "groups"],
+      ["organization", "orgs"],
+    ] as const) {
+      const items = sf[cKey]?.items ?? [];
+      // chip readability: EU authority URIs (res_format) compact to their
+      // suffix (the display_name carries the raw URI on catalog facets)
+      const compact = (s: string): string =>
+        typeof s === "string" && s.startsWith("http") && s.includes("/file-type/")
+          ? (s.split("/file-type/")[1] ?? s)
+          : s;
+      facets[outKey] = items.map((it: any) => ({
+        value: it.name,
+        label: compact(it.display_name ?? it.name),
+        count: it.count,
+      }));
+    }
+    return { results: mapped, facets, total: result.count ?? 0 };
+  }
+  return { results: mapped, total: result.count ?? 0 };
+}
+
+// live-facet bootstrap for the pane's live mode (format/origin chips ride
+// the facet counts of the live catalog)
+export async function fetchLiveFacets(
+  portalArg?: string
+): Promise<{ formats: any[]; groups: any[]; orgs: any[] }> {
+  const tpl = loadDatasetTemplate();
+  const portal =
+    tpl.portals.find((p) => p.id === (portalArg ?? "govdata")) ?? tpl.portals[0];
+  const r: any = await ckanPortalSearch(portal, "", { rows: 0, facets: true });
+  return r.facets ?? { formats: [], groups: [], orgs: [] };
 }
 
 // ------------------------------------------------------------ tool set
@@ -555,14 +845,39 @@ export function buildTools(): Tool[] {
           facets: {
             type: "boolean",
             description:
-              "also return facet counts (portal/location/group) under the active filters; facetPackage + match string returns <=10 package typeahead values",
+              "also return facet counts; on the indexed corpus (portal/location/group facets, facetPackage typeahead) and on the LIVE path (format/group/origin counts of the CKAN catalog)",
           },
           facetPackage: { type: "string", description: "match string for the package typeahead facet" },
+          formats: {
+            type: "array",
+            items: { type: "string" },
+            description:
+              "res_format labels (CSV, GEOJSON, JSON, XML, HTML, ...) to scope to; live path only (mapped to the EU authority URIs)",
+          },
+          orgs: {
+            type: "array",
+            items: { type: "string" },
+            description: "organization slugs (open-nrw, mcloud, ...) to scope to; live path only",
+          },
+          sort: {
+            type: "string",
+            enum: ["relevance", "created", "modified"],
+            description: "live path ordering: relevance (default), created = newest first, modified = recently changed",
+          },
+          page: { type: "number", description: "live path 1-based page over rows (start=(page-1)*rows)" },
+          bbox: {
+            type: "object",
+            properties: { w: { type: "number" }, s: { type: "number" }, e: { type: "number" }, n: { type: "number" } },
+            required: ["w", "s", "e", "n"],
+            description:
+              "live path georeference filter (client-side bbox, west/south/east/north degrees): fetches bounded pages and keeps datasets whose spatial GeoJSON (extra) geometry intersects the box; the answer states the page bound",
+          },
+          pages: { type: "number", description: "bbox mode pages to fetch (1..10, default 5)" },
           where: {
             type: "string",
             enum: ["db", "portal"],
             description:
-              'db (default) = search the indexed search database; portal = live keyword search in the open-data portal (only when the user explicitly asks for portal contents; never with facets)',
+              'db (default) = search the indexed search database; portal = LIVE CKAN search of the open-data portal (works for govdata via ckan.govdata.de; never with locations/packages)',
           },
           category: {
             type: "string",
@@ -581,11 +896,26 @@ export function buildTools(): Tool[] {
           rows: args.rows ? Number(args.rows) : undefined,
           tags: Array.isArray(args.tags) ? (args.tags as string[]) : undefined,
           portal: args.portal ? String(args.portal) : undefined,
-          where: args.where === "portal" ? "portal" : "db",
+          // explicit db wins over the live chip; undefined lets the chip act
+          where: args.where === "portal" ? "portal" : args.where === "db" ? "db" : undefined,
           portals: Array.isArray(args.portals) ? (args.portals as string[]) : undefined,
           locations: Array.isArray(args.locations) ? (args.locations as string[]) : undefined,
           groups: Array.isArray(args.groups) ? (args.groups as string[]) : undefined,
           packages: Array.isArray(args.packages) ? (args.packages as string[]) : undefined,
+          formats: Array.isArray(args.formats) ? (args.formats as string[]) : undefined,
+          orgs: Array.isArray(args.orgs) ? (args.orgs as string[]) : undefined,
+          sort: args.sort ? (String(args.sort) as any) : undefined,
+          page: args.page ? Number(args.page) : undefined,
+          bbox:
+            args.bbox && typeof args.bbox === "object"
+              ? {
+                  w: Number((args.bbox as any).w ?? NaN),
+                  s: Number((args.bbox as any).s ?? NaN),
+                  e: Number((args.bbox as any).e ?? NaN),
+                  n: Number((args.bbox as any).n ?? NaN),
+                }
+              : undefined,
+          pages: args.pages ? Number(args.pages) : undefined,
           facets: args.facets === true,
           facetPackage: args.facetPackage ? String(args.facetPackage) : undefined,
           category: args.category ? String(args.category) : undefined,
@@ -661,7 +991,7 @@ export function buildTools(): Tool[] {
         const portal = tpl.portals.find((p) => p.id === (args.portal ? String(args.portal) : "")) ?? tpl.portals[0];
         if (!portal) throw new Error("no dataset portal configured");
         const data = await fetchJson(
-          `${portal.url}${portal.api ?? "/api/3/action"}/package_show?id=${encodeURIComponent(String(args.id ?? ""))}`
+          `${portalApiBase(portal)}/package_show?id=${encodeURIComponent(String(args.id ?? ""))}`
         );
         if (!data?.success) throw new Error("CKAN package_show refused");
         const d = data.result ?? {};

@@ -10,7 +10,7 @@ import { useI18n } from "vue-i18n";
 import { useAgent, type ChatMessage, groupDatasetCards } from "@/services/agent";
 import { agentPrompts } from "@/services/agentPrompts";
 import { searchFilters, type ChipOption } from "@/services/searchFilters";
-import { fetchFacets } from "@/services/agentTools";
+import { fetchFacets, fetchLiveFacets } from "@/services/agentTools";
 import { UserStore } from "@/services/UserStore";
 import { useRouter } from "vue-router";
 
@@ -154,6 +154,40 @@ const loadFacets = async () => {
   }
 };
 
+// live scope chips (add-govdata-remote-search): the "GovData (live)" toggle
+// routes the next search to the live CKAN catalog; format + origin chips
+// ride the live facet counts (fetched once on first enable, never an error
+// loop — the toggle stays usable and the chips stay hidden on failure)
+const liveFacets = ref<{ formats: ChipOption[]; orgs: ChipOption[] }>({
+  formats: [],
+  orgs: [],
+});
+const liveFacetsState = ref<"idle" | "loading" | "ready" | "unavailable">("idle");
+let liveFacetsRequested = false;
+const toggleLiveChip = async () => {
+  const next = !filters.state.live;
+  filters.setLive(next);
+  if (!next) {
+    liveFacets.value = { formats: [], orgs: [] };
+    return;
+  }
+  if (liveFacetsRequested || liveFacetsState.value === "loading") return;
+  liveFacetsState.value = "loading";
+  try {
+    const f = await fetchLiveFacets();
+    const opt = (arr: any): ChipOption[] =>
+      (Array.isArray(arr) ? arr : [])
+        .filter((e) => e && typeof e.value === "string" && e.value !== "")
+        .slice(0, 10)
+        .map((e) => ({ value: String(e.value), count: Number(e.count) || 0, label: String(e.label ?? e.value) }));
+    liveFacets.value = { formats: opt(f.formats), orgs: opt(f.orgs) };
+    liveFacetsState.value = "ready";
+    liveFacetsRequested = true;
+  } catch {
+    liveFacetsState.value = "unavailable";
+  }
+};
+
 const groupName = (slug: string): string =>
   i18n.te(`searchFilters.groups.${slug}`)
     ? i18n.t(`searchFilters.groups.${slug}`)
@@ -263,6 +297,45 @@ const goLogin = () => {
         </div>
       </template>
       <p v-if="agent.budgetTruncated" class="budget">{{ texts.budgetStop }}</p>
+    </div>
+
+    <!-- live scope chip row (add-govdata-remote-search): independent of the
+         DB facets state — the live search is exactly the escape hatch when
+         the indexed corpus is unreachable or logged out -->
+    <div v-if="open" class="agentFilters" role="group" :aria-label="i18n.t('searchFilters.live')">
+      <div class="fgroup">
+        <button
+          class="fchip live-chip"
+          :class="{ on: filters.state.live }"
+          :disabled="agent.running"
+          @click="toggleLiveChip"
+          :title="i18n.t('searchFilters.liveHint')"
+        >{{ i18n.t("searchFilters.live") }}</button>
+        <span
+          v-if="filters.state.live && liveFacetsState === 'unavailable'"
+          class="flabel"
+        >{{ i18n.t("searchFilters.liveDown") }} ✻</span>
+      </div>
+      <div v-if="filters.state.live && liveFacets.formats.length" class="fgroup">
+        <span class="flabel">{{ i18n.t("searchFilters.format") }}</span>
+        <button
+          v-for="ft in liveFacets.formats"
+          :key="'ft' + ft.value"
+          class="fchip"
+          :class="{ on: filters.state.formats.includes(ft.value) }"
+          @click="filters.toggleFormat(ft.value)"
+        >{{ ft.label }} <small>{{ ft.count }}</small></button>
+      </div>
+      <div v-if="filters.state.live && liveFacets.orgs.length" class="fgroup">
+        <span class="flabel">{{ i18n.t("searchFilters.org") }}</span>
+        <button
+          v-for="o in liveFacets.orgs"
+          :key="'o' + o.value"
+          class="fchip"
+          :class="{ on: filters.state.orgs.includes(o.value) }"
+          @click="filters.toggleOrg(o.value)"
+        >{{ o.label }} <small>{{ o.count }}</small></button>
+      </div>
     </div>
 
     <!-- facet filter chips: portal single-select + location/group toggles;
