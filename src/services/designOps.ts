@@ -27,6 +27,35 @@ export interface DesignState {
   journal: Array<{ actor: JournalActor; kind: string; label: string; undone: boolean }>;
 }
 
+// cheap design fingerprint for the agent loop guard (change
+// add-agent-loop-guard): the shape that counts as "same design" — node
+// identity + configured option currents + edges, order-normalised. The
+// journal is EXCLUDED on purpose: it grows on every write (incl. refused
+// ones), so two unproductive writes must fingerprint equal. Exported for
+// tests.
+export function designFingerprint(state: DesignState): string {
+  const nodes = [...state.nodes]
+    .map((n) => {
+      const opts = Array.isArray(n.options)
+        ? n.options
+            .map(
+              (o) =>
+                `${o.id}=${JSON.stringify(
+                  o.current !== undefined ? o.current : (o.value ?? "")
+                )}`
+            )
+            .sort()
+            .join(";")
+        : "";
+      return `${n.id}|${n.classname}|${opts}`;
+    })
+    .sort();
+  const edges = [...state.edges]
+    .map((e) => `${e.from}|${e.to}|${e.toPort ?? ""}`)
+    .sort();
+  return `N[${nodes.join("|")}]E[${edges.join("|")}]`;
+}
+
 export interface PreviewData {
   id: string;
   columns: string[];
@@ -52,6 +81,7 @@ export interface CatalogEntry {
   display: boolean;
   label: string;
   info: string;
+  function?: string; // machine-oriented implementation description (nodeTypes.json)
   inputs: CatalogPort[];
   out: string; // declared output kind: dataframe | featureset
 }
@@ -118,6 +148,17 @@ export function boundCatalogInfo(info: string, max = 240): string {
   return s.length > max ? s.slice(0, max - 1) + "…" : s;
 }
 
+// bound for the machine-oriented function description in the catalog
+// digest: the full nodeTypes.json text may be longer, but the digest copy
+// is truncated here so the whole catalog still fits ONE tool result
+// (30000-char chat cap; a truncated catalog used to trigger identical
+// getCatalog re-calls until the budget stopped the run)
+export function boundCatalogFunction(fn: string | undefined, max = 280): string {
+  if (!fn) return "";
+  const s = fn.replace(/\s+/g, " ").trim();
+  return s.length > max ? s.slice(0, max - 1) + "…" : s;
+}
+
 // one catalog-anchor line per node class: ports render as "id:kind"
 // (A:dataframe, B:dataframe) and the output kind closes the line — the
 // pre-anchor used to join the raw input OBJECTS with "/" and showed
@@ -128,16 +169,18 @@ export function catalogLine(entry: {
   group: string;
   label: string;
   info: string;
+  function?: string;
   inputs: Array<{ id: string; kind?: string }>;
   out?: string;
 }): string {
+  const fn = entry.function ? ` | fn: ${entry.function}` : "";
   const inputs = entry.inputs.length
     ? ` (inputs: ${entry.inputs
         .map((p) => `${p.id}${p.kind ? `:${p.kind}` : ""}`)
         .join(", ")})`
     : "";
   const out = entry.out ? ` -> out:${entry.out}` : "";
-  return `${entry.id} [${entry.group}] ${entry.label}: ${entry.info}${inputs}${out}`;
+  return `${entry.id} [${entry.group}] ${entry.label}: ${entry.info}${fn}${inputs}${out}`;
 }
 
 // escape + <br>: story metadata / story text are plain text and must reach

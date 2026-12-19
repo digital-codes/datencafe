@@ -99,10 +99,12 @@ describe("agent recipes (skills layer)", () => {
     };
     expect(map.ok).toBe(true);
     const blob = map.result!.steps.join(" ");
-    // the app shows maps itself: option-less pointmap, no external HTML,
+    // the app shows maps itself: pointmap renders automatically (its
+    // color/text1-3 selects only refine colours/popups), no external HTML,
     // no invented nodes (the live test drifted into Leaflet html + "csvloader")
     expect(blob).toContain("pointmap");
-    expect(blob).toContain("NO options");
+    expect(blob).toContain("renders automatically");
+    expect(blob).not.toContain("NO options");
     expect(blob).toContain("never produce external HTML");
 
     const drop = (await executeTool("get_recipe", { id: "drop-or-rename-columns" }, ctx)) as {

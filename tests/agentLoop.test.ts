@@ -249,13 +249,25 @@ describe("plan approval (chip or typed ok)", () => {
   it("no message unlocks writes — only the plan-card chip (approvePlan)", async () => {
     setActivePinia(createPinia());
     const { useDesignOps } = await import("@/services/designOps");
+    // the fake design must REFLECT writes: the loop guard fingerprints
+    // getState around every write, so a constant empty state would read
+    // every real write as a no-progress write
+    const design = {
+      nodes: [] as any[],
+      edges: [] as any[],
+      journal: [] as any[],
+    };
     useDesignOps().register({
-      addNode: async () => "N9",
+      addNode: async () => {
+        const id = `N9${design.nodes.length}`;
+        design.nodes.push({ id, classname: "loadcsv", options: [] });
+        return id;
+      },
       configureNode: async () => true,
       connectNode: async () => "E-9",
       removeNode: async () => true,
       removeEdge: async () => true,
-      getState: () => ({ nodes: [], edges: [], journal: [] }),
+      getState: () => ({ nodes: design.nodes, edges: design.edges, journal: design.journal }),
       getPreview: () => [],
       getCatalog: () => ({ classnames: [] }),
       getPorts: () => [],
@@ -310,8 +322,12 @@ describe("plan approval (chip or typed ok)", () => {
     // the scripted url https://x must read as session-seen (the gate
     // refuses untracked loader urls; this test checks the plan unlock)
     noteUrl("https://x", "search");
-    vi.stubGlobal("fetch", vi.fn(async () =>
-      relay(tc("4", "configureNode", '{"id":"N1","currents":{"url":"https://x"}}'))));
+    // one write, then the model STOPS (build contract: one call per step;
+    // a static same-write stub would loop until the loop guard refuses it)
+    const run4 = [relay(tc("4", "configureNode", '{"id":"N1","currents":{"url":"https://x"}}')),
+      relay([], "Fertig.")];
+    let j = 0;
+    vi.stubGlobal("fetch", vi.fn(async () => run4[Math.min(j++, run4.length - 1)]));
     await agent.send("ok", "de");
     const toolMsgs = agent.messages.filter((m) => m.role === "tool");
     expect(String(toolMsgs.at(-1)?.content)).toContain('"ok":true');
@@ -703,4 +719,68 @@ describe("approval lifetime + recap visibility (live reports 2026-12-13)", () =>
       expect(JSON.stringify(agent.messages)).toContain('"ok":true');
     }
   );
+});
+
+// loop guard end-to-end (change add-agent-loop-guard): oscillating writes
+// that undo each other (A->B->A fingerprints) stop the run honestly
+describe("oscillation loop guard (A->B->A)", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+  });
+
+  it("stops the run with the loopStop note when a fingerprint recurs", async () => {
+    setActivePinia(createPinia());
+    const { useDesignOps } = await import("@/services/designOps");
+    // mutable mode option: configureNode flips it to the given value, so
+    // equal -> not equal -> equal re-creates the first fingerprint
+    const design = {
+      nodes: [
+        {
+          id: "N1",
+          classname: "selrows",
+          options: [{ id: "mode", current: "equal" }],
+        },
+      ],
+      edges: [] as any[],
+      journal: [] as any[],
+    };
+    useDesignOps().register({
+      addNode: async () => null,
+      configureNode: async (_id: string, currents: any) => {
+        (design.nodes[0].options[0] as any).current = currents.mode;
+        return true;
+      },
+      connectNode: async () => null,
+      removeNode: async () => true,
+      removeEdge: async () => true,
+      getState: () => ({ nodes: design.nodes, edges: design.edges, journal: design.journal }),
+      getPreview: () => [],
+      getCatalog: () => ({ classnames: [] }),
+      getPorts: () => [],
+    } as any);
+    const { UserStore } = await import("@/services/UserStore");
+    const userStore = UserStore();
+    vi.spyOn(userStore as any, "jwtVerify").mockResolvedValue(true);
+    userStore.$patch({ token: "t", key: "k" } as any);
+    const { noteUrl } = await import("@/services/urlProvenance");
+    noteUrl("https://x", "search");
+
+    const { useAgent } = await import("@/services/agent");
+    const agent = useAgent();
+    agent.approvePlan(); // the oscillation guard, not the plan gate, is the subject here
+    // single direct write allowed without a plan:
+    const calls = [
+      { id: "1", type: "function", function: { name: "configureNode", arguments: '{"id":"N1","currents":{"mode":"not equal"}}' } },
+      { id: "2", type: "function", function: { name: "configureNode", arguments: '{"id":"N1","currents":{"mode":"equal"}}' } },
+    ];
+    const seq = [
+      { ok: true, status: 200, json: async () => ({ status: "ok", model: "m", provider: "p", message: { role: "assistant", content: "", tool_calls: calls } }) },
+      { ok: true, status: 200, json: async () => ({ status: "ok", model: "m", provider: "p", message: { role: "assistant", content: "done", tool_calls: null } }) },
+    ];
+    let i = 0;
+    vi.stubGlobal("fetch", vi.fn(async () => seq[Math.min(i++, seq.length - 1)]));
+    await agent.send("konfiguriere", "de");
+    const blob = agent.messages.map((m) => String(m.content)).join(" ");
+    expect(blob).toContain(agentPrompts("de").texts.loopStop);
+  });
 });

@@ -212,11 +212,24 @@ data after every revert, so it plans "modify" flows against actual state.
 localized label + description from `nodeTypes.json` (`en`/`de` info texts
 state what a node does and whether/when it is configurable — e.g.
 tableplot has NO options, charts expose axis options only after data is
-connected) plus the declared input ports. The pre-warmed NODE CATALOG
+connected), plus the declared input ports, plus (2026-12-19) each
+implemented node's machine-oriented `function` text — an operational
+pandas/SQL/NumPy-style implementation contract with option ids, defaults
+and limits, whitespace-collapsed and bounded to 280 chars in the digest
+(`boundCatalogFunction`). The prompts direct the model to derive plans,
+option ids and configuration arguments from that `fn:` text plus
+`getState` (see `src/assets/agent/prompts.*.json`); classes that resist
+the notation are flagged in `docs/node-function-review.md`. The pre-warmed
+NODE CATALOG
 anchor in every system message renders ports as `<port>:<kind>` and the
 output as `out:<kind>` (dataframe = table, featureset = GeoJSON
 FeatureCollection; fix 2026-12-16 — the anchor previously showed
-`[object Object]` for the input objects). `configureNode` sets options by
+`[object Object]` for the input objects). The anchor carries every
+implemented class under an 18000-char budget (2026-12-19,
+story-tpKa1-verification finding: the earlier hard 24-entry slice hid
+`selrows`/`selvalues`/`dfmath`/`bagofwords`/`randomgen`/`realtime` and the
+model planned them as "non-existent"); overflow drops entries from the
+END, never a fixed count. `configureNode` sets options by
 option id — valid ids, ranges and select choices come from
 `getState` (`options[].id/value/current`); unknown ids are refused with
 the valid ids listed, an options-less node names that fact, and real
@@ -269,6 +282,21 @@ per request — endpoints like Ollama's /v1 refuse MCP shapes verbatim.
 Text-only backends: the client requests a strict-JSON action envelope one
 call at a time (prompts key `jsonFallback`), validates, and uses one repair
 round on malformed JSON.
+
+Write-loop guard (2026-12-19, `add-agent-loop-guard` — live sessions showed
+runs oscillating `configureNode` values that never changed the design and
+burned the step budget). Around every write tool call the loop reads a cheap
+design fingerprint (`designFingerprint`: sorted node `id|classname|option
+currents` + edges; journal excluded) and feeds it to
+`progressStep`/`writeGate` (`src/services/agent.ts`, pure + exported): a
+write that leaves the fingerprint unchanged counts against
+`config.maxNoProgressWrites` (default 3) — the result carries an honest
+"changed nothing" note and past the limit further writes are refused; a
+fingerprint that re-appears after intermediate states (A→B→A oscillation)
+stops the run with the `loopStop` note after `config.maxStateCycles`
+(default 1). Real progress never triggers the guard; the `repeatGuard`
+(unchanged identical-call refusal) and the consecutive tool-error stop
+remain in force on top.
 
 ## Serving the /php endpoints in deployment and local tests
 
@@ -619,7 +647,10 @@ give the pane a distinct "model not found" message.
 ## Node knowledge (getCatalog)
 
 The catalog digest carries per-node `label` + `info` (localized from
-`nodeTypes.json`) and the declared `inputs` — the model plans from this
+`nodeTypes.json`), the bounded machine-oriented `function` description
+(2026-12-19, pandas/SQL/NumPy operational style — the agent's semantic
+source of truth; per-class status in `docs/node-function-review.md`), and
+the declared `inputs` — the model plans from this
 instead of guessing. The configurability classes the `info` texts encode
 (review 2026-12-12, all implemented classes):
 
@@ -648,6 +679,14 @@ stopword input** (one stopword per row of the first column, case-insensitive,
 umlaut-safe) — recomputes on either port's republish. `wordcloud` renders
 that word/count frame on a rectangular pane canvas with PNG export and takes
 no options.
+
+Recipe facts corrected against the `function` texts (2026-12-19): `pointmap`
+self-configures but is NOT option-less (`color`, `text1-3` refine colours and
+popups); `randomgen` has no seed option and each tick REPLACES the whole
+table; `datainfo`'s output is a statistics frame (Type + one column per
+input column), not the input data. `docs/node-function-review.md` tracks
+status and the flagged classes (`realtime` shared static stream state,
+`pointmap` interaction details).
 
 Empty `options` in `getState` after connecting data means "not
 configurable"; `configureNode` refuses such attempts naming the fact.
@@ -772,7 +811,7 @@ AGENT_API_BASE=http://127.0.0.1:8080 AGENT_TEST_MODEL=granite-4.1-3b-Q8_0   AGEN
 
 `tests/agentModelSession.test.ts` joins the two harness halves: the real
 `useAgent` run loop (greeting, anchors, write gates, salvo/repeat guards,
-trace) against a REAL OpenAI-compatible endpoint, replaying the staged
+write-loop guard, trace) against a REAL OpenAI-compatible endpoint, replaying the staged
 conversation — peek (fixture CSV), plan card (envelope-tolerant), typed-"ok"
 inertness, chip-gated multi-round build — and asserting the RESULT design on
 a stateful fake workspace with production option/port semantics. Portal and

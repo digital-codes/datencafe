@@ -56,6 +56,7 @@ import {
   mapCurrents,
   validatePort,
   boundCatalogInfo,
+  boundCatalogFunction,
   uniqueIdWithin,
   clipTableRows,
   agentProtocolHtml,
@@ -2127,6 +2128,8 @@ designOps.register({
             display: (defs as any).display === true,
             label: String(texts.label ?? id),
             info: boundCatalogInfo(String(texts.info ?? "")),
+            function: boundCatalogFunction((defs as any).function as
+              string | undefined),
             inputs: (INPUT_PORTS[id] ?? []).map((p) => ({
               id: p,
               ...(inKinds?.[p] ? { kind: inKinds[p] } : {}),

@@ -18,6 +18,8 @@ export interface AgentPrompts {
     maxSteps: number;
     maxChars: number;
     historyTurns: number;
+    maxNoProgressWrites?: number; // unchanged-design writes before refusal (loop guard)
+    maxStateCycles?: number; // design-state recurrences (oscillation) before stop
     temperature?: number; // sampler temperature for model calls (0.2 by default)
     seed?: number; // fixed sampler seed so runs become reproducible step chains
   };
@@ -43,6 +45,7 @@ export interface AgentPrompts {
     catalogAnchor: string;
     greeting: string;
     toolErrorStop: string;
+    loopStop: string;
     traceLabels: Record<string, string>;
   };
 }

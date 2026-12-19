@@ -24,13 +24,13 @@
       "goal": "Ein Streudiagramm der erzeugten Werte plus Regressionslinie (Trend) — ohne Datensatz.",
       "steps": [
         "addNode 'randomgen' — kein Eingang nötig (Generator).",
-        "getState randomgen: statische Optionen (cols, text, rows, period, run). Ein Trend braucht BEIDE Achsen: configureNode {cols: 2, text: 0, rows: 30, period: 5, run: 1} — der Generator streamt dann zwei numerische Spalten (COL1 als unabhängige Variable/x, COL2 als abhängige/y). Mit nur einer Spalte gibt es keine Regression.",
+        "getState randomgen: statische Optionen (cols, text, rows, period, run). Ein Trend braucht BEIDE Achsen: configureNode {cols: 2, text: 0, rows: 30, period: 5, run: 1} — der Generator liefert dann alle period-Sekunden eine neue Tabelle mit zwei numerischen Spalten (COL1 als unabhängige Variable/x, COL2 als abhängige/y); jeder Tick ERSETZT die bisherige Tabelle. Mit nur einer Spalte gibt es keine Regression.",
         "addNode 'lineplot' und connectNode randomgen -> lineplot (Port A) für den Rohstrom; Achsen-Optionen erscheinen nach Datenfluss — getState lesen, Voreinstellungen behalten.",
         "addNode 'linregress' — DAS ist der Trendlinien-Knoten: er zeichnet EIGENES Streudiagramm der Punkte mit der Regressionslinie (kein Overlay auf einem bestehenden lineplot). connectNode randomgen -> linregress (Port A).",
         "getState linregress nach Anschluss: xaxis/yaxis wählen die unabhängige/abhängige Spalte (Voreinstellung: letzte Spalte als x, erste als y); nur anpassen, wenn die Auswahl unpassend ist.",
         "Melde: welche Knoten existieren, welche Spalten x/y sind, und dass der Generator bis run=0 (oder Knoten-Entfernung) läuft."
       ],
-      "notes": "Nutze dies, wenn Demodaten/Zufallszahlen gewünscht sind statt einer Portalsuche. 'Trendlinie' entspricht dem linregress-Knoten — sein Diagramm ist Punktwolke PLUS Trendlinie; er braucht >= 2 numerische Spalten (x über y), sonst bleibt er leer. cols > 2 liefert weitere parallele Ströme; die Achsen-Optionen wählen die Spalten."
+      "notes": "Nutze dies, wenn Demodaten/Zufallszahlen gewünscht sind statt einer Portalsuche. 'Trendlinie' entspricht dem linregress-Knoten — sein Diagramm ist Punktwolke PLUS Trendlinie; er braucht >= 2 numerische Spalten (x über y), sonst bleibt er unkonfiguriert (Platzhalter). cols > 2 liefert weitere parallele Ströme; die Achsen-Optionen wählen die Spalten."
     },
     {
       "id": "dataset-stats-table",
@@ -39,12 +39,12 @@
       "goal": "Eine Tabelle mit den Spalten-Statistiken — datainfo berechnet sie, tableplot zeigt sie (datainfo hat keine eigene Anzeige und wird IMMER zusammen mit einer Tabelle genutzt).",
       "steps": [
         "Lade den Datensatz mit loadcsv (oder nutze eine vorhandene Quelle) und lies die ECHTEN Spaltennamen über getPreview/getState.",
-        "addNode 'datainfo' und connectNode der Quelle -> datainfo (Port A). datainfo reicht durch: seine AUSGABE ist die Statistik-Tabelle — er zeigt selbst nichts an.",
+        "addNode 'datainfo' und connectNode der Quelle -> datainfo (Port A). datainfo lässt die Eingabe unverändert: seine AUSGABE ist die Statistik-Tabelle (Type plus eine Statistikspalte je Eingabespalte) — er zeigt selbst nichts an.",
         "addNode 'tableplot' und connectNode datainfo -> tableplot. Diese Paarung ist Pflicht: ohne die Tabelle bleibt die Statistik unsichtbar.",
         "Wenn der Datensatz NA-Werte hat: getState datainfo zeigt die statische Option 'fillna' (0/1) — configureNode datainfo {fillna: 1} ersetzt NAs vor der Statistik durch 0 (NA verhindert describe).",
         "Prüfe mit getPreview am tableplot-Knoten und melde die Spalten-Statistiken (oder warum sie für nicht-numerische Spalten NaN sind)."
       ],
-      "notes": "Die Ausgabespalten von datainfo entsprechen den Eingabespalten; nicht-numerische Spalten erhalten NaN-Statistikzeilen. Die Tabelle immer im selben Plan miterzeugen — beide Knoten bilden eine Einheit."
+      "notes": "datainfo ergänzt eine führende Type-Beschriftungsspalte und je Eingabespalte eine Statistikspalte; nicht-numerische Spalten erhalten NaN-Statistikzeilen. Die Tabelle immer im selben Plan miterzeugen — beide Knoten bilden eine Einheit."
     },
     {
       "id": "geojson-wrapped-in-json",
@@ -56,7 +56,7 @@
         "Rufe peek_dataset auf die Kandidaten-Ressource: wenn der Text \"type\": \"FeatureCollection\" oder \"features\" zeigt, ist die Datei eine GeoJSON-FeatureCollection - auch wenn die Endung .json ist.",
         "Wenn es eine FeatureCollection ist: addNode 'loadgeo' (NIEMALS loadjson - der JSON-Loader lehnt FeatureCollections mit 'Use GeoJson loader' ab) und configureNode {url: <Ressource>, license: <Lizenz>, attribution: <Quelle>}.",
         "loadgeo erledigt den Rest selbst: die Dateiendung ist egal, CRS EPSG:25832 wird nach WGS84 transformiert, mehr als 1000 Features werden abgeschnitten.",
-        "Verbinde die loadgeo-Ausgabe mit 'pointmap' für die Kartendarstellung — pointmap rendert automatisch und hat KEINE Optionen (Popups kommen aus den Objekt-Eigenschaften 'name').",
+        "Verbinde die loadgeo-Ausgabe mit 'pointmap' für die Kartendarstellung — pointmap rendert automatisch (Popups aus den Objekt-Eigenschaften 'name'; die optionalen Wahlen color/text1-3 verfeinern nur Farben und Popups).",
         "Melde, welcher Loader gewählt wurde und die FeatureCollection-Fakten (Feature-Felder, CRS-Behandlung, max. 1000 Features). Für die Kartendarstellung folge dem Rezept 'show-geo-map'."
       ],
       "notes": "Die Dateiendung entscheidet nicht - der Inhalt. Eine FeatureCollection ueber loadcsv/loadjson ist eine Sackgasse (Alert/Verweigerung). Normales JSON geht wie gewohnt an loadjson. Kartendarstellung: Rezept 'show-geo-map'."
@@ -69,7 +69,7 @@
       "steps": [
         "Prüfe die Geo-Quelle: ein 'loadgeo'-Knoten, dessen Eingang eine FeatureCollection war (Speichertyp FEATURESET). Falls die Daten noch nicht als Geo geladen sind, zuerst dem Rezept 'geojson-wrapped-in-json' folgen.",
         "addNode 'pointmap' und connectNode der Geo-Quelle -> pointmap (Port A).",
-        "Nichts konfigurieren: pointmap hat KEINE Optionen — es rendert die Features automatisch (Polygone farbig nach Index, Punkte als Marker).",
+        "Konfiguration optional: pointmap rendert automatisch (Polygone farbig nach Index, Punkte als Marker); die optionalen Wahlen color/text1-3 verfeinern nur Farben und Popup-Text.",
         "Prüfe mit getState: die Kante existiert und der pointmap-Knoten zeigt einen Anzeigekontext; melde, welche Objekt-Eigenschaft in den Popups erscheint ('name' für Polygone, 'NAME' für Punkte).",
         "Bleib in der App: nie externe HTML/Leaflet-Schnipsel erzeugen, nie nicht existierende Knoten erwähnen ('csvloader' gibt es nicht — es heißt 'loadcsv'), nie Beispieldaten wie Platzhalter-Koordinaten erfinden."
       ],
@@ -97,14 +97,14 @@
       "goal": "Eine Tabelle mit einer Zeile je Schlüsselkombination mit den aggregierten Werten (z. B. Summen) über ALLE gestapelten Dateien.",
       "steps": [
         "Lade JEDE Datei mit einem eigenen 'loadcsv'-Knoten (eine URL pro Datei) und lies die echten Spalten über getPreview/getState an einer geladenen Tabelle — keine Spaltennamen erfinden.",
-        "Staple die Tabellen von unten nach oben mit 'addrows': addNode 'addrows', connectNode Datei1 -> addrows (Port A) und Datei2 -> addrows (Port B); für jede weitere Datei das bisherige addrows -> nächstes addrows (A) und die nächste Datei -> (B). Alle Dateien MÜSSEN identische Spaltennamen und -typen haben.",
+        "Staple die Tabellen von unten nach oben mit 'addrows': addNode 'addrows', connectNode Datei1 -> addrows (Port A) und Datei2 -> addrows (Port B); für jede weitere Datei das bisherige addrows -> nächstes addrows (A) und die nächste Datei -> (B). Alle Dateien brauchen identische Spaltennamen und -typen — addrows prüft das nicht selbst (kein Spaltenvergleich).",
         "addNode 'aggvalues' und connectNode das LETZTE addrows -> aggvalues (Port A).",
         "getState von aggvalues: jede Spalte trägt eine Rollen-Option — configureNode mit den EXPLIZITEN Rollen, z. B. {Stadtteil: 'Group', Jahr: 'Group', Personen: 'Sum', ...}. Mehrere Group-Spalten sind erlaubt (das ist der GROUP-BY-Schlüssel); numerische Spalten bieten Sum/Count/Min/Max/Mean/Median, Textspalten nur Group/Ignore. Jede Spalte ist entweder Schlüssel, Aggregat oder wird entfernt (Ignore).",
         "Fehlende Werte in Aggregatspalten folgen der Node-Option 'fillna' (0/Backfill/Forwardfill, Voreinstellung 0) — 0 für Gesamtwerte über lückenhafte Spalten; Forwardfill/Backfill tragen den vorherigen/nächsten gültigen Wert bei längeren Lücken.",
         "addNode 'tableplot' und connectNode aggvalues -> tableplot, um die Gesamtwert-Tabelle zu zeigen.",
         "Prüfe mit getPreview am tableplot: vergleiche den Gesamtwert einer Schlüsselkombination mit der Summe der Quellzeilen der gestapelten Tabelle und melde, was gebaut wurde."
       ],
-      "notes": "Niemals grpitems zum Aggregieren nutzen: er liefert nur die DISTINCT-Werte einer Spalte, er aggregiert NICHT. Die addcols-Add-Ketten-Alternative (Wertspalten von Datei B auf das Ergebnis von Datei A addieren) funktioniert NUR, wenn alle Eingaben identische Zeilenzahlen UND identische Schlüssel-Reihenfolge haben — abweichende Zeilenzahlen brechen laut ab, eine andere REIHENFOLGE scheitert STILL (falsch beschriftete Gesamtwerte); aggvalues ist der robuste, schlüsselbasierte Weg. Fill-Strategien: 0 ist summenneutral, Backfill nimmt den nächsten gültigen Wert, Forwardfill den vorherigen; Group-Spalten werden nie gefüllt."
+      "notes": "Niemals grpitems zum Aggregieren nutzen: er liefert nur die DISTINCT-Werte einer Spalte, er aggregiert NICHT. Die addcols-Add-Ketten-Alternative (Wertspalten von Datei B auf das Ergebnis von Datei A addieren) funktioniert NUR, wenn alle Eingaben identische Zeilenzahlen UND identische Schlüssel-Reihenfolge haben — abweichende Zeilenzahlen schieben das Update auf (nichts wird publiziert), eine andere REIHENFOLGE scheitert STILL (falsch beschriftete Gesamtwerte); aggvalues ist der robuste, schlüsselbasierte Weg. Fill-Strategien: 0 ist summenneutral, Backfill nimmt den nächsten gültigen Wert, Forwardfill den vorherigen; Group-Spalten werden nie gefüllt."
     },
     {
       "id": "points-from-table",

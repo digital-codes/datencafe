@@ -21,7 +21,7 @@ import {
 } from "@/services/agentTools";
 import { agentPrompts, type AgentPrompts } from "@/services/agentPrompts";
 import { useJournal } from "@/services/journal";
-import { useDesignOps, catalogLine } from "@/services/designOps";
+import { useDesignOps, catalogLine, designFingerprint } from "@/services/designOps";
 import { searchFilters } from "@/services/searchFilters";
 import { noteUrl, extractUrls } from "@/services/urlProvenance";
 import { DEVPROXY } from "@/services/GlobalDefs";
@@ -117,6 +117,62 @@ export function repeatGuard(
 }
 
 export type AgentRole = "user" | "assistant" | "system" | "tool";
+
+// pure write-progress guard (change add-agent-loop-guard): a write that
+// leaves the design fingerprint unchanged counts as no-op; past the limit
+// further writes are refused before executing, and a fingerprint that
+// re-appears after intermediate states (A->B->A oscillation) is a cycle —
+// the run stops honestly. Exported for tests. State objects mutate in
+// place, matching repeatGuard's style.
+
+export interface LoopGuardState {
+  noopWrites: number;
+  cycles: number;
+  memory: string[]; // recent changed fingerprints (bounded, oldest first)
+}
+
+export function writeGate(
+  g: LoopGuardState,
+  limits: { maxNoProgressWrites: number }
+): { allow: boolean; error?: string } {
+  if (g.noopWrites >= limits.maxNoProgressWrites) {
+    return {
+      allow: false,
+      error:
+        "repeated writes do not change the design — read getState, act on its state or finish your turn",
+    };
+  }
+  return { allow: true };
+}
+
+export function progressStep(
+  g: LoopGuardState,
+  before: string,
+  after: string,
+  limits: { maxStateCycles: number; memoryCap?: number }
+): { changed: boolean; noProgress: boolean; cycle: boolean } {
+  const cap = limits.memoryCap ?? 8;
+  if (before !== after) {
+    // real change: reset the no-op counter, remember the fingerprint
+    g.noopWrites = 0;
+    if (g.memory.length === 0) g.memory.push(before); // pre-run state counts as visited
+    const seen = g.memory.includes(after);
+    const idx = g.memory.indexOf(after);
+    if (idx !== -1) g.memory.splice(idx, 1);
+    g.memory.push(after);
+    if (g.memory.length > cap) g.memory.shift();
+    if (seen) {
+      // A->...->A oscillation
+      g.cycles++;
+      if (g.cycles >= limits.maxStateCycles) {
+        return { changed: true, noProgress: false, cycle: true };
+      }
+    }
+    return { changed: true, noProgress: false, cycle: false };
+  }
+  g.noopWrites++;
+  return { changed: false, noProgress: true, cycle: false };
+}
 
 export interface DatasetCard {
   title: string;
@@ -354,7 +410,12 @@ export const useAgent = defineStore("agent", {
       trace: TraceEntry[],
       prompt: AgentPrompts,
       writeState: { writeAllowed: boolean; planApproved: () => boolean; writes: { direct: number } },
-      repeatState?: { lastSig: string; count: number }
+      repeatState?: { lastSig: string; count: number },
+      loop?: {
+        state: LoopGuardState;
+        limits: { maxNoProgressWrites: number; maxStateCycles: number };
+        cycleStop: boolean;
+      }
     ): Promise<number> {
       let consec = 0;
       for (const c of extracted) {
@@ -374,8 +435,49 @@ export const useAgent = defineStore("agent", {
             continue;
           }
         }
+        if (isWrite && loop) {
+          const stale = writeGate(loop.state, loop.limits);
+          if (!stale.allow) {
+            trace.push({
+              tool: c.tool,
+              label: `${c.tool} — loop refused`,
+              detail: JSON.stringify(c.arguments).slice(0, 80),
+              ok: false,
+              at: Date.now(),
+            });
+            consec++;
+            continue;
+          }
+        }
+        const loopBefore = isWrite && loop
+          ? designFingerprint(useDesignOps().getState())
+          : "";
         const toolCtx: ToolContext = { actor: "agent", writeAllowed: canWrite };
         const outcome = await executeTool(c.tool, c.arguments, toolCtx);
+        let loopNote = "";
+        if (isWrite && loop && outcome.ok) {
+          const step = progressStep(
+            loop.state,
+            loopBefore,
+            designFingerprint(useDesignOps().getState()),
+            loop.limits
+          );
+          if (step.noProgress) {
+            loopNote =
+              " (NOTE: this write did not change the design — read getState before configuring again)";
+          }
+          if (step.cycle) {
+            loop.cycleStop = true;
+            trace.push({
+              tool: c.tool,
+              label: `${c.tool} — oscillation stop`,
+              detail: JSON.stringify(c.arguments).slice(0, 80),
+              ok: false,
+              at: Date.now(),
+            });
+            continue;
+          }
+        }
         consec = outcome.ok ? 0 : consec + 1;
         if (outcome.ok && isWrite) {
           this.statusDirty = true;
@@ -405,7 +507,7 @@ export const useAgent = defineStore("agent", {
         if (outcome.ok) {
           this.push({
             role: "tool",
-            content: JSON.stringify(outcome.result).slice(0, TOOL_RESULT_CAP),
+            content: JSON.stringify(outcome.result).slice(0, TOOL_RESULT_CAP) + loopNote,
             toolName: c.tool,
           } as Partial<ChatMessage> as any);
           const toolMsg: any = this.messages[this.messages.length - 1];
@@ -484,14 +586,27 @@ export const useAgent = defineStore("agent", {
 
     // catalog pre-warm (owner request 2026-12-12): the node type digest
     // rides the SYSTEM content of every request, so the FIRST query can be
-    // planned without inventory narration or a getCatalog round-trip
+    // planned without inventory narration or a getCatalog round-trip.
+    // Live finding 2026-12-19 (story-tpKa1 verification run): the buried
+    // fixed 24-entry slice hid the last catalog classes (selrows, selvalues,
+    // dfmath, bagofwords, randomgen, realtime) — the model planed them as
+    // "non-existent". Now the anchor carries EVERY class under a character
+    // budget (overflow drops from the END, never a fixed count; the fn: bound
+    // keeps 30 implemented classes around ~17k chars, far under the 30000-char
+    // tool cap and the anchor rides the SYSTEM content, not a tool result)
     catalogAnchor(prompt: AgentPrompts): string {
       try {
         const cat = useDesignOps().getCatalog();
         if (!cat.classnames.length) return "";
-        const lines = cat.classnames
-          .slice(0, 24)
-          .map((c) => catalogLine(c));
+        const anchorCap = 18000;
+        const lines: string[] = [];
+        let total = prompt.texts.catalogAnchor.length;
+        for (const c of cat.classnames) {
+          const line = catalogLine(c);
+          if (total + line.length + 1 > anchorCap) break;
+          lines.push(line);
+          total += line.length + 1;
+        }
         return `${prompt.texts.catalogAnchor}\n${lines.join("\n")}`;
       } catch {
         return "";
@@ -602,6 +717,18 @@ export const useAgent = defineStore("agent", {
                               // honest stop (the live test replay loop)
       let consecErrors = 0;
       const repeatState = { lastSig: "", count: 0 }; // read-repeat guard
+      // write-loop guard (change add-agent-loop-guard): fingerprints around
+      // writes; unchanged designs count, oscillations stop the run
+      const loopLimits = {
+        maxNoProgressWrites: Number(prompt.config.maxNoProgressWrites ?? 3),
+        maxStateCycles: Number(prompt.config.maxStateCycles ?? 1),
+      };
+      const loopState: LoopGuardState = { noopWrites: 0, cycles: 0, memory: [] };
+      const runLoop: {
+        state: LoopGuardState;
+        limits: { maxNoProgressWrites: number; maxStateCycles: number };
+        cycleStop: boolean;
+      } = { state: loopState, limits: loopLimits, cycleStop: false };
       const journal = useJournal();
       if (journal.entries.length !== this.lastJournalLen) {
         // manual or agent design changes since the last request
@@ -783,11 +910,58 @@ export const useAgent = defineStore("agent", {
                 continue;
               }
               const isWrite = WRITE_TOOLS.has(name);
+              if (isWrite) {
+                const stale = writeGate(runLoop.state, runLoop.limits);
+                if (!stale.allow) {
+                  pushTool(`ERROR: ${stale.error}`);
+                  consecErrors++;
+                  journal.lastError = stale.error ?? "";
+                  roundTrace.push({
+                    tool: name,
+                    label: `${name} — loop refused`,
+                    detail: JSON.stringify(args).slice(0, 80),
+                    ok: false,
+                    at: Date.now(),
+                  });
+                  continue;
+                }
+              }
+              const loopBefore = isWrite
+                ? designFingerprint(useDesignOps().getState())
+                : "";
+              let loopNote = "";
               const toolCtx: ToolContext = {
                 actor: "agent",
                 writeAllowed: isWrite ? (ctxWriteAllowed() && writeAllowedNow()) : true,
               };
               const outcome = await executeTool(name, args, toolCtx);
+              if (isWrite && outcome.ok) {
+                const step = progressStep(
+                  runLoop.state,
+                  loopBefore,
+                  designFingerprint(useDesignOps().getState()),
+                  runLoop.limits
+                );
+                if (step.noProgress) {
+                  loopNote =
+                    " (NOTE: this write did not change the design — read getState before configuring again)";
+                }
+                if (step.cycle) {
+                  runLoop.cycleStop = true;
+                  pushTool(
+                    "ERROR: design state oscillation detected (an earlier design state returned) — the run stops here."
+                  );
+                  roundTrace.push({
+                    tool: name,
+                    label: `${name} — oscillation stop`,
+                    detail: JSON.stringify(args).slice(0, 80),
+                    ok: false,
+                    at: Date.now(),
+                  });
+                  journal.lastError = "oscillating writes without design progress";
+                  continue;
+                }
+              }
               if (outcome.ok && isWrite && !this.planApproved) writes.direct++;
               if (outcome.ok && name === "addNode") {
                 const hint = recipeHintMessage(String((args as any).type ?? ""));
@@ -832,9 +1006,14 @@ export const useAgent = defineStore("agent", {
               journal.lastError = outcome.ok ? "" : outcome.error ?? "";
               pushTool(
                 outcome.ok
-                  ? JSON.stringify(outcome.result).slice(0, TOOL_RESULT_CAP)
+                  ? JSON.stringify(outcome.result).slice(0, TOOL_RESULT_CAP) + loopNote
                   : `ERROR: ${outcome.error}`
               );
+            }
+            if (runLoop.cycleStop) {
+              // honest early stop on oscillating writes (the loop guard)
+              this.push({ role: "assistant", content: prompt.texts.loopStop });
+              break;
             }
             if (consecErrors >= toolErrorCap) {
               // honest early stop: this failure loop (live test: repeated
@@ -864,9 +1043,14 @@ export const useAgent = defineStore("agent", {
                 planApproved: () => this.planApproved,
                 writes,
               },
-              repeatState
+              repeatState,
+              runLoop
             );
             consecErrors = trailingErrors;
+            if (runLoop.cycleStop) {
+              this.push({ role: "assistant", content: prompt.texts.loopStop });
+              break;
+            }
             if (consecErrors >= toolErrorCap) {
               this.push({ role: "assistant", content: prompt.texts.toolErrorStop });
               break;

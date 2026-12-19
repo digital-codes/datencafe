@@ -271,10 +271,11 @@ the agent pane keeps its current behavior.
 ### Requirement: Small-model run discipline
 The agent loop SHALL keep a run protocol-conformant and honest regardless of
 model size by enforcing, client-side, the documented compensations for small
-models: a bounded tool-call salvo per turn, a deterministic-read repeat
-guard, a consecutive tool-error stop, a pause-without-pollution on backend
-failure wrappers and relay busy answers, a user stop, fence-tolerant card and
-action envelopes, and automatic recipe context surfacing on trigger nodes.
+models: a bounded tool-call salvo per turn, a deterministic-read repeat guard,
+a write-progress guard against unchanged designs, oscillation (cycle) stop, a
+consecutive tool-error stop, a pause-without-pollution on backend failure
+wrappers and relay busy answers, a user stop, fence-tolerant card and action
+envelopes, and automatic recipe context surfacing on trigger nodes.
 
 #### Scenario: Tool salvo capped
 - **WHEN** a model turn carries more tool calls than the configured per-turn cap
@@ -316,6 +317,7 @@ action envelopes, and automatic recipe context surfacing on trigger nodes.
 - **WHEN** a trigger node (e.g. the dataset-descriptor node) is added
 - **THEN** its matching recipe is pushed as a hidden context message without requiring a model tool call
 
+
 ### Requirement: Bounded context and budget
 The assistant SHALL operate with a bounded read context (≤5 preview rows per
 node, a compact catalog digest) and SHALL bound each run with a conservative
@@ -342,13 +344,23 @@ The node catalog texts SHALL state each node class's real capability,
 including what it cannot do: `grpitems` SHALL be described as a
 distinct-value list helper with no aggregation, and `addcols` as a
 row-aligned two-input per-column combiner that cannot create constant or
-literal columns.
+literal columns. The catalog digest and NODE CATALOG anchor SHALL also carry
+each class's bounded `function` description so the catalog fits one tool
+result.
 
 #### Scenario: No invented aggregation capability
 - **WHEN** the catalog digest for `grpitems` or `addcols` is read
 - **THEN** it states the actual semantics (distinct values; row-aligned
   column combination) and their limits instead of implying aggregation or
   literal-column creation
+
+#### Scenario: Digest carries the function text
+- **WHEN** the `getCatalog` digest or the NODE CATALOG anchor is read
+- **THEN** each implemented class line includes its bounded `function`
+  description alongside the localized label/info and port kinds, and the
+  whole catalog still fits a single tool result without triggering repeat
+  re-reads
+
 
 ### Requirement: Multi-file totals recipe
 The curated recipe set SHALL include a recipe for totals across several
@@ -678,3 +690,82 @@ the url provenance rule in one line.
 - **WHEN** a search returns nothing for the user's topic
 - **THEN** the guidance directs the model to report that honestly and ask
   the user for a link, not to try an invented portal URL "just to help"
+
+### Requirement: Node function descriptions
+Every implemented node class in the node catalog SHALL carry an English
+`function` field describing the implementation in an operational pandas-like,
+SQL-like or NumPy-like style — inputs/outputs, options with defaults and
+constraints, and edge-case behaviour — derived from the actual class
+implementation with no invented capability. Classes that resist those styles
+SHALL be flagged in a dedicated review document. Classes with
+`implemented: false` SHALL NOT carry a `function` field.
+
+#### Scenario: Function text mirrors implementation
+- **WHEN** a `function` text for an implemented class (e.g. `selrows`,
+  `aggvalues`, `renamecols`) is read
+- **THEN** it states the class's real semantics (pandas/SQL/NumPy operational
+  form), its option ids with defaults, and its open limitations — consistent
+  with the class implementation, not the UI tooltip wording
+
+#### Scenario: Not-implemented classes carry no function text
+- **WHEN** a catalog entry with `implemented: false` is inspected
+- **THEN** it has no `function` field (empty or absent), and the per-class
+  review of expressibility is recorded in the review document rather than
+  invented here
+
+#### Scenario: Inexpressible classes are flagged for review
+- **WHEN** a class cannot be honestly described in the pandas/SQL-like style
+  (streaming, pure renderers, side-effecting loaders)
+- **THEN** a dedicated review document lists that class with the reason and the
+  closest faithful function text (or none), so the owner can decide the wording
+
+### Requirement: Prompts direct the model to the function descriptions
+The committed locale prompt files (en/de) SHALL instruct the assistant that the
+per-node `function` text (as delivered by the catalog digest) is the semantic
+source of truth for node behaviour and option usage, and that plans and
+configuration arguments SHALL be derived from it instead of guessed semantics.
+
+#### Scenario: Prompt wording references the function text
+- **WHEN** the en or de locale prompt set is inspected
+- **THEN** the system/stage or `getCatalog` wording names the `function`
+  description as the source for node semantics and option usage
+
+### Requirement: Recipes stay consistent with function descriptions
+The curated recipe set (en/de) SHALL not paraphrase node semantics in ways that
+contradict the class `function` texts; steps and notes describing node
+behaviour SHALL use the same facts (semantics, option defaults, limits), and
+the en/de step parity of every recipe SHALL be preserved.
+
+#### Scenario: Recipe wording matches function semantics
+- **WHEN** a recipe step or note restates what a node does (e.g. selvalues
+  distinct list, addrows stacking, linregress own-scatter rendering)
+- **THEN** the statement agrees with that node's `function` text, and the
+  recipe still has the same number of steps in both locales
+
+### Requirement: Write-progress and oscillation guards
+The agent loop SHALL detect write tool calls that do not change the design
+state: each write is surrounded by a cheap design fingerprint (node classes,
+configured option currents, edges — journal excluded), unchanged results count
+as no-progress, and a bounded count of such writes SHALL refuse further writes
+with an honest escalation note. Consecutive no-progress turns SHALL stop the
+run like the existing tool-error stop, and a fingerprint that re-appears after
+intermediate states (A→B→A oscillation) SHALL be refused and stop the run. The
+limits SHALL come from the agent config (locale JSON, identical en/de).
+
+#### Scenario: No-progress write refused
+- **WHEN** a `configureNode`/`addNode`/`connectNode` write completes with a
+  design fingerprint identical to the state before it, repeatedly up to the
+  configured limit
+- **THEN** the next write of that kind is refused with a note that the writes
+  are not changing the design, naming the ignored tool result
+
+#### Scenario: Oscillation stops the run
+- **WHEN** a design fingerprint recurs within the bounded per-run memory after
+  intermediate changed states
+- **THEN** the run stops honestly after the refusals instead of consuming the
+  remaining step budget
+
+#### Scenario: Real progress passes untouched
+- **WHEN** a write changes node options, topology or edges (fingerprint
+  differs)
+- **THEN** the run continues normally with no extra guard message

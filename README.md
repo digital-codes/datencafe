@@ -128,7 +128,7 @@ Probaly only DataFrames and scalars.
 
 ### Viz
 
-Charts render through the in-house ECharts adapter (line/bar/scatter from tile configs, histogram as binned bar series). Per-chart PNG export uses the ECharts canvas (`getDataURL`, pixelRatio 2). Maps run on Leaflet with raster tile configs and in-browser tile+overlay compositing for map export. [Plotly](https://plotly.com/javascript/) is fully removed (modernization phase 03). The word cloud display renders on its own canvas via the vendored wordcloud2.js code (see Icons/credits) and exports through the same canvas.
+Charts render through the in-house ECharts adapter (line/bar/scatter from tile configs, histogram as binned bar series). Per-chart PNG export uses the ECharts canvas (`getDataURL`, pixelRatio 2). Maps run on Leaflet with raster tile configs and in-browser tile+overlay compositing for map export. [Plotly](https://plotly.com/javascript/) is fully removed (modernization phase 03). The word cloud display renders on its own canvas via the vendored wordcloud2.js code (see Credits) and exports through the same canvas.
 
 
 ### Icons
@@ -136,12 +136,6 @@ Charts render through the in-house ECharts adapter (line/bar/scatter from tile c
 Basics: free [fontawesome](https://fontawesome.com/icons) icon set
 
 Individual SVGs and SVG-SPrites from [here](https://fontawesome.com/download)
-
-Vendored code credits: `src/vendor/wordcloud2.ts` contains the word cloud
-layout engine, adapted (ES-module wrap only) from
-[timdream/wordcloud2.js](https://github.com/timdream/wordcloud2.js) — ©
-2011–2019 Tim Guan-tin Chien and contributors, MIT license (the original
-license header is kept in the vendored file).
 
 If PNG icons needs, convert SVG like so (note: inkscape export is -e ?):
 
@@ -180,7 +174,10 @@ portals (CKAN keyword + hybrid Postgres vector/trigram search with facet
 filters and related-dataset modes) and edits
 the design through
 the app's validated node paths — with plans the learner approves, trace
-entries for every call and undoable steps. Setup (config.ini tiers, index
+entries for every call and undoable steps. Node semantics reach the
+assistant through per-node `function` texts in `src/assets/nodes/nodeTypes.json`
+— operational descriptions (pandas/SQL/NumPy notation; see
+`docs/node-function-review.md` for the expressibility review). Setup (config.ini tiers, index
 build, prompts) lives in [docs/agent-assistant.md](docs/agent-assistant.md)
 (modernization phase 08); curated procedures/skills (recipes + the roadmap
 to real MCP skills) in [docs/agent-skills.md](docs/agent-skills.md).
@@ -211,9 +208,17 @@ copied. Thank you to:
 - **Reciprocal Rank Fusion** (Cormack et al., SIGIR 2009) — considered
   and rejected for ranking (the weighted vector/trigram blend stays);
   credited as prior art.
+- Vendored code credits: `src/vendor/wordcloud2.ts` contains the word cloud
+  layout engine, adapted (ES-module wrap only) from
+  [timdream/wordcloud2.js](https://github.com/timdream/wordcloud2.js) — ©
+  2011–2019 Tim Guan-tin Chien and contributors, MIT license (the original
+  license header is kept in the vendored file).
 
-The project is distributed under [PSL-1.3](LICENSE), the same permissive
-license-with-AI-notice as [riski](https://github.com/digital-codes/riski).
+
+
+
+The project is distributed under [PSL-1.3](LICENSE), a permissive
+license-with-AI-notice.
 
 
 ## Development

@@ -8,6 +8,105 @@
 > update their state). Newest evidence/commands per item; keep entries
 > thorough enough to resume cold. Never report "done" with a stale list.
 
+## 15. Follow-up fixes from the node-function review (owner solutions,
+   2026-12-19)
+
+Source: the **Solution** lines in `docs/node-function-review.md` ("Code
+observations" 1-10). Nothing of this is implemented yet. Candidate packaging:
+one OpenSpec change for the catalog-info texts, one for the loader/error
+fixes; natural next session.
+
+- **1-3 — catalog info text corrections (en + de, nodeTypes.json)**:
+  randomgen drop the "(seed option)" claim; kmeanscluster drop the "adds a
+  cluster label column" claim; histoplot replace the "column ... bins
+  option" wording with the real `xaxis` select + automatic Freedman-Diaconis
+  binning (cap 50). Sync `docs/agent-assistant.md` if it repeats any claim;
+  recipes unaffected.
+- **4 — LoadGeo.ts:130 validity check**: inverted check
+  (`!(includes("type")) && data.type == "FeatureCollection"`) → standard
+  error handling (refuse non-FeatureCollection JSON with the alert + node
+  warning, matching LoadJson's URL-path refusal shape).
+- **5 — manual bridge fix (owner: "currently does not work at all")**: remove
+  the loader-side duplicate `URLOADPREFIX` emits (LoadCsv.ts:114,
+  LoadJson.ts:90, LoadText.ts:111, LoadGeo.ts:100) — `DcNode.fetchFile`
+  step 3 already emits `{id, url}` (DcNode.ts:382); verify the handler path
+  (`WorkFlow.vue openIframe`, `url == ""` guard misses `undefined`), ensure
+  the download link is actually clicked and show a hint to use the upload
+  feature on the node with the suggested bridge filename
+  (`bridgeName(nodeId, url)`).
+- **6 — LoadExcel upload `onerror`** (LoadExcel.ts:264-278): add the error
+  handler so a read error resolves visibly instead of a pending promise.
+- **7 — RealTime** (DECIDED no-op): leave as is — depends on the server
+  implementation.
+- **8 — DataInfo fill option** (DataInfo.ts:31-44, 79-82): store the
+  configured value in `.current` like every other class, and fill NAs with
+  the GIVEN value, not zero — owner clarified 2026-12-19: the value is the
+  fill value (4 → empty cells become 4), so compute must be
+  `df.fillNA(<configured number>)`. Keep `0` as the off/default state (the
+  current test is `value != "0"`, and stored designs rely on 0 = no fill);
+  widen/remove the current `min:"0" max:"1"` bounds for larger fill values;
+  "fix target column" per owner is otherwise uninterpreted — confirm during
+  apply (candidate meanings: the `.value`→`.current` target, or which
+  columns the stats target). NOTE: recipe `dataset-stats-table` (en/de) and
+  the `function` text of `datainfo` currently instruct `{fillna: 1}` → NA
+  becomes 0 — both must be updated to the fill-with-given-value semantics
+  in the same change.
+- **9 — LoadJson upload refusal**: `.geojson` uploads reject immediately with
+  the use-loadgeo hint (currently only the URL path refuses; upload path
+  LoadJson.ts:126-150).
+- **10 — delete unused class stubs**: `src/classes/ScalarMath.ts`,
+  `SelCell.ts`, `SelCols.ts`, `SetValue.ts` (SetValue has no catalog entry at
+  all) — check `SelCellByFeature.ts`/`SelCellByIndex.ts` (same 29-line stub
+  shape) for reachability before deleting; `mkClassList.py`/
+  `generateClassList.mjs` may reference them.
+- **Acceptance**: per-fix tests where seams exist (bridge emit shape,
+  LoadJson upload refusal, DataInfo current); `npx vue-tsc --noEmit` +
+  `npx vitest run` green; catalog info language synced de/en.
+
+## 16. Story rebuild story-tpKa1 with the live agent — DONE 2026-12-19
+
+- **Result**: `public/assets/stories/story-tpKa1-v2.json` saved and
+  round-trip verified (fresh page, design import: 22 nodes rebuild, every
+  node carries data; corrected 2026-12-19 evening: the first export was
+  incomplete — dangling N9 tableplot, missing aggregate-view charts and the
+  three legacy table views; completed and re-verified: all 405 aggregate
+  (Stadtteil,Jahr) sums match the arithmetic sum over the four CSVs exactly,
+  derived Fläche/Person checks (11015/605=18.21), selrows branch holds only
+  Innenstadt-Ost, the Stadtteily column is dropped, no dangling nodes). Functionally equivalent to the legacy story with
+  up-to-date nodes: 4 loaders -> addrows chain -> aggvalues (Stadtteil+Jahr
+  Group, Sum Personen/m/w, 405 key rows) -> tableplot/barplot/lineplot;
+  joindata (Stadtteil First, Jahr Second, inner) + dfmath derived
+  "Fläche/Person" (replaces the legacy addcols arithmetic, removed
+  meanwhile); grpitems -> selrows (Innenstadt-Ost) -> renamecols (Stadtteil
+  dropped) -> barplot/lineplot. Shared agent/operator build: agents built
+  the stack+agg+charts+join+branch shape; the correction round (join key
+  role, dfmath operands) was agent-applied; the 4th loader chain, the
+  Stadtteil drop and chart x-axes were applied operator-side via the sink
+  after the model stalled at its budget.
+- **Harness fixes shipped in this session**: loop guard
+  `add-agent-loop-guard` applied BEFORE the run (6/6; live run 0 false
+  positives) and the catalog anchor 24-entry slice replaced by an
+  18000-char budget-over-all-classes (`agent.ts catalogAnchor`) after the
+  model planned `selrows`/`dfmath` as "non-existent" (they were sliced
+  out). Full suite 474/6, vue-tsc clean.
+- **NEW harness gap (follow-up candidates, not yet specced)**:
+  (a) SALVO-CAP RECOVERY — multi-call salvos are silently capped ("skipped:
+  send ONE tool call per turn"); a small model never re-issues the dropped
+  configure steps, so builds silently starve downstream ("no options yet").
+  Candidate: actionable skip text + repeat-encouragement trace or a
+  build-stage enforcement; (b) mid-run topic drift (the model invented
+  portal datasets/URLs — the provenance gate + tool-error stop CONTAINED
+  it, but user-message fences "no portal search, no invented urls" were
+  needed; a stronger build-stage fence could go into the prompts);
+  (c) plan-card dependency on history trimming: the plan steps must be
+  re-quoted in the approval message once the plan text left the trimmed
+  history — candidates: keep the pending plan text pinned to the wire until
+  consumed.
+- **Environment left running for inspection**: vite dev :4601, php -S :9000
+  (deployment config.ini REMOTE deepinfra Qwen4-35B); login remote (user
+  role). Harness scripts in /tmp/opencode/storyagent*.mjs; state dumps +
+  report in /tmp/opencode/story3*.
+
 ## 1. Unused-declaration sweep, then land `noUnusedLocals/noUnusedParameters`
 
 - **What**: `npx vue-tsc --noEmit` with
@@ -274,6 +373,52 @@
   usability requirements. Residual: item 10 (device walk + dark glance).
 
 ## DONE records
+
+- **2026-12-19 — node `function` descriptions + loop guard + story-tpKa1-v2
+  (three delivers, archived)**:
+
+  1. OpenSpec `add-node-function-descriptions` (archived
+     `2026-12-19-add-node-function-descriptions`): 30 implemented classes in
+     nodeTypes.json carry English `function` texts (pandas/SQL/NumPy
+     operational style, verified against class implementations + popovers);
+     digest bound `boundCatalogFunction` (280) + `fn:` in getCatalog/anchor;
+     prompts en/de + recipes en/de aligned; docs/agent-assistant.md +
+     README + docs/node-function-review.md (owner Solutions recorded →
+     follow-ups = item 15). agent-assistant spec synced (Catalog fidelity
+     modified + 3 added requirements).
+  2. OpenSpec `add-agent-loop-guard` (archived
+     `2026-12-19-add-agent-loop-guard`): designFingerprint + writeGate/
+     progressStep in the agent loop; no-progress refusal (>3 unchanged-
+     design writes) + A→B→A oscillation stop; config
+     maxNoProgressWrites/maxStateCycles (prompts en/de = 3/1); agent-assistant
+     spec synced (Small-model run discipline modified + 1 added requirement).
+     Live verification run: 0 false positives.
+  3. Story rebuild of legacy story-tpKa1 with current nodes: committed as
+     `public/assets/stories/story-tpKa1.json` (owner replaced the broken
+     original with the corrected build, byte-identical to the session's
+     story-tpKa1-v2; 22 nodes/edges, no danglers; 405 aggregate sums ==
+     arithmetic sum over the 4 CSVs; dfmath Fläche/Person; selrows branch
+     w/ drop; details in item 16).
+  Harness fixes during the verification: catalog anchor budget (all classes,
+  18000 chars) replacing the stale 24-entry slice (model planned selrows/
+  dfmath as non-existent). Gates: vue-tsc clean, suite 474 passed / 6 skipped.
+
+
+- **2026-12-19 — node `function` descriptions for the agent catalog**:
+  implemented as OpenSpec change `add-node-function-descriptions` (apply
+  complete, owner review of `docs/node-function-review.md` pending before
+  archive — item 14). 30 implemented classes carry an English `function`
+  text in `src/assets/nodes/nodeTypes.json` (per-class verification against
+  class implementation + popover option descriptors); `boundCatalogFunction`
+  (280-char digest bound) + `catalogLine` carry `fn:` into the getCatalog
+  digest and NODE CATALOG anchor (anchor-size test cap 22000, actual ~13.7k);
+  prompts en/de direct the model to the fn: text; recipes en/de claims
+  corrected (pointmap options, randomgen tick-replacement/no seed, datainfo
+  stats-frame output, addrows no schema check, addcols defer-not-abort);
+  new tests/nodeTypesFunction.test.ts (schema + digest bounds);
+  tests/agentRecipes.test.ts "NO options" assertion updated to the corrected
+  wording. Docs: agent-assistant.md + README agent section + review doc.
+  Suite 465 passed / 6 skipped, vue-tsc clean.
 
 - **2026-12-19 — text NLP nodes (loadtext → bagofwords → wordcloud)**:
   shipped as OpenSpec change `add-text-nlp-nodes` (archived

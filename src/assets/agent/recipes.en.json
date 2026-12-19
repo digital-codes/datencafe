@@ -24,13 +24,13 @@
       "goal": "A line chart of generated random values plus a regression trend line — no dataset loading required.",
       "steps": [
         "addNode 'randomgen' — no input needed (generator).",
-        "getState randomgen: it has static options (cols, text, rows, period, run). A TREND needs both axes: configureNode {cols: 2, text: 0, rows: 30, period: 5, run: 1} — the generator then streams two numeric columns (COL1 as independent/x, COL2 as dependent/y). One column alone cannot produce a regression.",
+        "getState randomgen: it has static options (cols, text, rows, period, run). A TREND needs both axes: configureNode {cols: 2, text: 0, rows: 30, period: 5, run: 1} — the generator then publishes a fresh table every period seconds with two numeric columns (COL1 as independent/x, COL2 as dependent/y); each tick REPLACES the previous table. One column alone cannot produce a regression.",
         "addNode 'lineplot' and connectNode randomgen -> lineplot (port A) for the raw stream; axis options appear after data flows — getState, keep defaults.",
         "addNode 'linregress' — THIS is the trend-line node: it draws its own scatter of points with the regression line on top (it does not overlay an existing lineplot). connectNode randomgen -> linregress (port A).",
         "getState linregress after connect: xaxis/yaxis options select the independent/dependent column (defaults: last column as x, first as y); configure only if the pick is wrong, otherwise keep.",
         "Report: which nodes exist, which columns are x/y, and that the generator runs until run=0 (or the node is removed)."
       ],
-      "notes": "Use this when the user asks for demo/random data instead of searching portals. 'Trend line' maps to the linregress node — its chart is scatter POINTS plus the trend line; it requires >= 2 numeric columns (x over y) and stays blank otherwise. cols > 2 gives more parallel streams; filtering to other columns is possible via the axis options."
+      "notes": "Use this when the user asks for demo/random data instead of searching portals. 'Trend line' maps to the linregress node — its chart is scatter POINTS plus the trend line; it requires >= 2 numeric columns (x over y) and stays unconfigured (placeholder) otherwise. cols > 2 gives more parallel streams; filtering to other columns is possible via the axis options."
     },
     {
       "id": "dataset-stats-table",
@@ -39,12 +39,12 @@
       "goal": "A table showing the per-column statistics — datainfo computes them, tableplot renders them (datainfo has no own display and is ALWAYS used together with a table).",
       "steps": [
         "Load the dataset with loadcsv (or reuse an existing source) and read the real column names via getPreview/getState.",
-        "addNode 'datainfo' and connectNode the source -> datainfo (port A). datainfo is a pass-through: its OUTPUT is the statistics frame — it never shows anything itself.",
+        "addNode 'datainfo' and connectNode the source -> datainfo (port A). datainfo leaves the input untouched: its OUTPUT is the statistics frame (Type plus one statistics column per input column) — it never shows anything itself.",
         "addNode 'tableplot' and connectNode datainfo -> tableplot. This pairing is not optional: without the table the statistics stay invisible.",
         "If the dataset has NA values: getState datainfo shows the static 'fillna' option (0/1) — configureNode datainfo {fillna: 1} replaces NAs with 0 before the statistics run (NA prevents describe).",
         "Verify with getPreview on the tableplot node and report the per-column stats (or why they are NaN for non-numeric columns)."
       ],
-      "notes": "datainfo's output columns mirror the input columns; non-numeric columns get NaN statistic rows. Always add the table in the SAME plan — the two nodes form one unit."
+      "notes": "datainfo adds a leading Type label column and one statistics column per input column; non-numeric columns get NaN statistic rows. Always add the table in the SAME plan — the two nodes form one unit."
     },
     {
       "id": "geojson-wrapped-in-json",
@@ -56,7 +56,7 @@
         "Call peek_dataset on the candidate resource URL: if the sample text shows \"type\": \"FeatureCollection\" or \"features\" markers, the file is a GeoJSON FeatureCollection even if the extension is .json.",
         "If it IS a FeatureCollection: addNode 'loadgeo' (NEVER loadjson - the JSON loader refuses FeatureCollections with 'Use GeoJson loader') and configureNode {url: <resource>, license: <license id>, attribution: <source>}.",
         "loadgeo handles the details silently: file extension does not matter, CRS EPSG:25832 coordinates are transformed to WGS84, and more than 1000 features are truncated.",
-        "Connect the loadgeo output to 'pointmap' for the map display — pointmap renders automatically and has NO options to configure (popups come from the feature 'name' properties).",
+        "Connect the loadgeo output to 'pointmap' for the map display — pointmap renders automatically (popups come from the feature 'name' properties; the optional color/text1-3 selects only refine colours and popups).",
         "Report which loader was chosen and the FeatureCollection facts (feature fields, CRS handling, count at most 1000). For the map display follow the recipe 'show-geo-map'."
       ],
       "notes": "The extension is irrelevant - the content decides. A FeatureCollection routed to loadcsv/loadjson is a dead end (alert/refusal). Non-geo JSON goes to loadjson as usual. Map display: recipe 'show-geo-map'."
@@ -69,7 +69,7 @@
       "steps": [
         "Check the geo source: a 'loadgeo' node whose input was a FeatureCollection (storagetype FEATURESET). If the user's data is not loaded as geo yet, follow the recipe 'geojson-wrapped-in-json' first.",
         "addNode 'pointmap' and connectNode the geo source -> pointmap (port A).",
-        "Do NOT configure anything: pointmap has NO options — it renders the features automatically (polygons coloured by index, points as markers).",
+        "Do NOT configure anything: pointmap renders automatically (polygons coloured by index, points as markers); the optional color/text1-3 selects only refine colours and popup text.",
         "Verify with getState: the edge exists and the pointmap node shows a display context; report which feature property appears in the popups ('name' for polygons, 'NAME' for points).",
         "Keep the user INSIDE the app: never produce external HTML/Leaflet snippets, never mention non-existent nodes ('csvloader' does not exist — it is 'loadcsv'), never invent sample data like placeholder coordinates."
       ],
@@ -97,14 +97,14 @@
       "goal": "One table with one row per key combination holding the aggregated values (e.g. sums) across ALL stacked files.",
       "steps": [
         "Load EVERY file with its own 'loadcsv' node (one URL per file) and read the real columns via getPreview/getState on one loaded table — no column names invented.",
-        "Stack the tables bottom-up with 'addrows': addNode 'addrows', connectNode file1 -> addrows (port A) and file2 -> addrows (port B); for every further file connect the previous addrows -> next addrows (A) and the next file -> (B). All files MUST have identical column names and types.",
+        "Stack the tables bottom-up with 'addrows': addNode 'addrows', connectNode file1 -> addrows (port A) and file2 -> addrows (port B); for every further file connect the previous addrows -> next addrows (A) and the next file -> (B). All files must have identical column names and types — addrows does not verify this itself (no schema comparison).",
         "addNode 'aggvalues' and connectNode the LAST addrows -> aggvalues (port A).",
         "getState aggvalues: every column carries one role option — configureNode with the EXPLICIT roles, e.g. {Stadtteil: 'Group', Jahr: 'Group', Personen: 'Sum', ...}. Several Group columns are allowed (that is the GROUP BY key); numeric columns offer Sum/Count/Min/Max/Mean/Median, text columns only Group/Ignore. Every column is either a key, an aggregate, or dropped (Ignore).",
         "Missing values in aggregate columns follow the node 'fillna' option (0/Backfill/Forwardfill, default 0) — 0 for totals over sparse columns; Forwardfill/Backfill carry the previous/next valid value for longer missing runs.",
         "addNode 'tableplot' and connectNode aggvalues -> tableplot to show the totals table.",
         "Verify with getPreview on tableplot: compare one key combination's total against the summed source rows of the stacked table, then report what was built."
       ],
-      "notes": "Never use grpitems for aggregation: it only emits the DISTINCT values of one column, it does NOT aggregate. The addcols Add-chain alternative (adding file B's value columns onto file A's result) works ONLY when all inputs have identical row counts AND identical key order — different row counts abort loudly, a different ORDER fails SILENTLY (mislabelled totals); aggvalues is the robust keyed path. Fill strategies: 0 is sum-neutral, Backfill takes the next valid value, Forwardfill the previous; Group columns are never filled."
+      "notes": "Never use grpitems for aggregation: it only emits the DISTINCT values of one column, it does NOT aggregate. The addcols Add-chain alternative (adding file B's value columns onto file A's result) works ONLY when all inputs have identical row counts AND identical key order — different row counts defer the update (nothing is published), a different ORDER fails SILENTLY (mislabelled totals); aggvalues is the robust keyed path. Fill strategies: 0 is sum-neutral, Backfill takes the next valid value, Forwardfill the previous; Group columns are never filled."
     },
     {
       "id": "points-from-table",
