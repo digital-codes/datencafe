@@ -60,8 +60,10 @@ export default async (
     let data;
     switch (type) {
       case "json":
-        data = await r.json();
-        console.log("json loaded")
+        // raw bytes so the loader can decode (UTF-8 strict -> windows-1252
+        // fallback) before JSON.parse; r.json() would hardcode UTF-8 and
+        // lose the fallback
+        data = await r.arrayBuffer();
         break;
       case "xls":
         // https://stackoverflow.com/questions/56151816/how-to-load-and-parse-xlsx-file-using-fetch-api-and-xlsx-library
@@ -73,7 +75,10 @@ export default async (
         data = await r.arrayBuffer();
         break;
       case "csv":
-        data = await r.text();
+        // raw bytes so the loader can decode (UTF-8 strict -> windows-1252
+        // fallback — latin-1 portal CSVs carry umlaut column names);
+        // r.text() would hardcode UTF-8 and lose the fallback
+        data = await r.arrayBuffer();
         break;
     }
     // check if we had had a proxy access

@@ -478,8 +478,7 @@ describe("peek_dataset format detection + warning capture", () => {
     vi.stubGlobal("fetch", vi.fn(async () => ({
       ok: true, status: 200,
       headers: { get: () => "application/json" },
-      text: async () => fc,
-      json: async () => JSON.parse(fc),
+      arrayBuffer: async () => new TextEncoder().encode(fc).buffer,
     })));
     const { executeTool } = await import("@/services/agentTools");
     const out = (await executeTool("peek_dataset", { url: "https://example.org/stadtteile.json" }, { actor: "agent", writeAllowed: false })) as any;
@@ -494,8 +493,7 @@ describe("peek_dataset format detection + warning capture", () => {
     vi.stubGlobal("fetch", vi.fn(async () => ({
       ok: true, status: 200,
       headers: { get: () => "application/json" },
-      text: async () => JSON.stringify([{ a: 1, b: "x" }, { a: 2, b: "y" }]),
-      json: async () => [{ a: 1, b: "x" }, { a: 2, b: "y" }],
+      arrayBuffer: async () => new TextEncoder().encode(JSON.stringify([{ a: 1, b: "x" }, { a: 2, b: "y" }])).buffer,
     })));
     const { executeTool } = await import("@/services/agentTools");
     const out = (await executeTool("peek_dataset", { url: "https://example.org/data.json" }, { actor: "agent", writeAllowed: false })) as any;
@@ -507,8 +505,7 @@ describe("peek_dataset format detection + warning capture", () => {
     vi.stubGlobal("fetch", vi.fn(async () => ({
       ok: true, status: 200,
       headers: { get: () => "text/csv" },
-      text: async () => "Stadtteil,Jahr\nA,2014\n",
-      json: async () => { throw new Error("no json"); },
+      arrayBuffer: async () => new TextEncoder().encode("Stadtteil,Jahr\nA,2014\n").buffer,
     })));
     const { executeTool } = await import("@/services/agentTools");
     const out = (await executeTool("peek_dataset", { url: "https://example.org/x.csv" }, { actor: "agent", writeAllowed: false })) as any;
@@ -782,8 +779,7 @@ describe("URL provenance gate (agent loader urls)", () => {
     vi.stubGlobal("fetch", vi.fn(async () => ({
       ok: true, status: 200,
       headers: { get: () => "text/csv" },
-      text: async () => "Stadtteil,Jahr\nA,2014\n",
-      json: async () => { throw new Error("no json"); },
+      arrayBuffer: async () => new TextEncoder().encode("Stadtteil,Jahr\nA,2014\n").buffer,
     })));
     const peek = await executeTool("peek_dataset", { url: "https://example.org/peeked.csv" }, { actor: "agent", writeAllowed: false });
     expect(peek.ok).toBe(true);

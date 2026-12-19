@@ -155,6 +155,11 @@ The app loads external datasets in three steps (direct fetch → login+proxy →
 manual download/upload bridge with `datencafe-<nodeId>-<name>` naming), keeps
 its WebSocket realtime source configurable per node, and runs the same-origin
 PHP proxy with a JWT role claim (`user` / `dummy`) plus an SSRF guard.
+All file loaders decode text umlaut-safe: bytes are decoded strict-UTF-8
+first and fall back to windows-1252, so latin-1 portal CSVs/JSONs carry
+correct umlauts in column names and cell values (fixtures
+`public/data/sampleLatin1.csv`, `sampleLatin1.json`, `sampleLatin1-geo.json`
+mirror the `sampleText-1252.txt` pattern).
 Deployment details (basedir + access.ini setup, users.csv roles, key management, allow
 list, sandboxing decision) live in [docs/realtime-source.md](docs/realtime-source.md).
 

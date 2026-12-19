@@ -5,14 +5,14 @@
     "implemented": true,
     "thumb": "/img/widgets/CSVFile.png",
     "consent": false,
-    "function": "loadcsv(url, license?, attribution?): fetch the CSV (direct -> login proxy -> manual bridge), decode UTF-8, sniff the delimiter (comma/semicolon/tab, RFC quoting), take row 1 as column names, coerce number-looking data cells, drop all-empty rows. Output: a DataFrame with ALL columns, dtypes inferred (int32 when all integers, else float32/string). Same path for .csv upload.",
+    "function": "loadcsv(url, license?, attribution?): fetch the CSV (direct -> login proxy -> manual bridge), decode the bytes umlaut-safe (strict UTF-8, windows-1252 fallback — latin-1 column names/values arrive correct), sniff the delimiter (comma/semicolon/tab, RFC quoting), take row 1 as column names, coerce number-looking data cells, drop all-empty rows. Output: a DataFrame with ALL columns, dtypes inferred (int32 when all integers, else float32/string). Same path for .csv upload.",
     "en": {
       "label": "Load CSV file",
-      "info": "Loads a CSV by URL. Options (url, license, attribution). Output: the parsed table with ALL columns."
+      "info": "Loads a CSV by URL (latin-1/windows-1252 files decode umlaut-safe). Options (url, license, attribution). Output: the parsed table with ALL columns."
     },
     "de": {
       "label": "CSV Datei laden",
-      "info": "Lädt eine CSV per URL. Optionen (url, license, attribution). Ausgabe: die geparste Tabelle mit ALLEN Spalten."
+      "info": "Lädt eine CSV per URL (Latin-1-/Windows-1252-Dateien werden umlautsicher dekodiert). Optionen (url, license, attribution). Ausgabe: die geparste Tabelle mit ALLEN Spalten."
     },
     "expert": false,
     "exturl": true,
@@ -24,14 +24,14 @@
     "implemented": true,
     "thumb": "/img/widgets/JSONFile.png",
     "consent": false,
-    "function": "loadjson(url, license?, attribution?): fetch the JSON (direct -> login proxy -> manual bridge); objects with type==FeatureCollection are REFUSED (alert + node warning; use loadgeo). Otherwise the payload (array of row objects) becomes a DataFrame, columns from the object keys, dtypes inferred. Upload accepts .json/.geojson without that refusal check.",
+    "function": "loadjson(url, license?, attribution?): fetch the JSON (direct -> login proxy -> manual bridge), decode the bytes umlaut-safe (strict UTF-8, windows-1252 fallback); objects with type==FeatureCollection are REFUSED (alert + node warning; use loadgeo). Otherwise the payload (array of row objects) becomes a DataFrame, columns from the object keys, dtypes inferred. Upload accepts .json/.geojson without that refusal check.",
     "en": {
       "label": "Load JSON file",
-      "info": "Loads a JSON array of row objects as a table; REFUSES GeoJSON FeatureCollections (use loadgeo)."
+      "info": "Loads a JSON array of row objects as a table (latin-1 files decode umlaut-safe); REFUSES GeoJSON FeatureCollections (use loadgeo)."
     },
     "de": {
       "label": "JSON Datei laden",
-      "info": "Lädt ein JSON-Array aus Zeilenobjekten als Tabelle; lehnt GeoJSON-FeatureCollections ab (dafür loadgeo)."
+      "info": "Lädt ein JSON-Array aus Zeilenobjekten als Tabelle (Latin-1-Dateien umlautsicher); lehnt GeoJSON-FeatureCollections ab (dafür loadgeo)."
     },
     "expert": false,
     "exturl": true,
@@ -134,14 +134,14 @@
     "thumb": "/img/widgets/GEOFile.png",
     "consent": false,
     "out": "featureset",
-    "function": "loadgeo(url, license?, attribution?): fetch the JSON and store a GeoJSON FeatureCollection (output kind featureset). More than 1000 features are truncated (alert). Geodata declared in EPSG:25832 is transformed to WGS84 (point/linestring/polygon); other CRS values stay as-is. File extension is irrelevant; .json/.geojson upload supported.",
+    "function": "loadgeo(url, license?, attribution?): fetch the JSON and store a GeoJSON FeatureCollection (output kind featureset; bytes decode umlaut-safe — strict UTF-8, windows-1252 fallback). More than 1000 features are truncated (alert). Geodata declared in EPSG:25832 is transformed to WGS84 (point/linestring/polygon); other CRS values stay as-is. File extension is irrelevant; .json/.geojson upload supported.",
     "en": {
       "label": "Load GeoJSON file",
-      "info": "Loads a GeoJSON FeatureCollection (geometry + attribute columns); feeds pointmap/choropleth."
+      "info": "Loads a GeoJSON FeatureCollection (geometry + attribute columns; latin-1 files decode umlaut-safe); feeds pointmap/choropleth."
     },
     "de": {
       "label": "GeoJSON Datei laden",
-      "info": "Lädt eine GeoJSON-FeatureCollection (Geometrie + Attributspalten); füttert pointmap/choropleth."
+      "info": "Lädt eine GeoJSON-FeatureCollection (Geometrie + Attributspalten; Latin-1-Dateien werden umlautsicher dekodiert); füttert pointmap/choropleth."
     },
     "expert": false,
     "exturl": true,
@@ -217,7 +217,7 @@
     },
     "de": {
       "label": "Wortwolke",
-      "info": "Zeichnet die word/count-Eingabe (Spalten word + count, z. B. aus bagofwords) als Wortwolke, die den rechteckigen Bereich f\u00fcllt; Gr\u00f6\u00dfe skaliert mit der H\u00e4ufigkeit. NICHT konfigurierbar. Kein ausgehender Port."
+      "info": "Zeichnet die word/count-Eingabe (Spalten word + count, z. B. aus bagofwords) als Wortwolke, die den rechteckigen Bereich füllt; Größe skaliert mit der Häufigkeit. NICHT konfigurierbar. Kein ausgehender Port."
     },
     "expert": true,
     "exturl": false,
@@ -563,7 +563,7 @@
     },
     "de": {
       "label": "Wortsack (Bag of Words)",
-      "info": "Vereint die gewählte Textspalte zu einem Korpus, zählt Wortvorkommen (umlautsicher). Optionaler Stoppw\u00f6rter-Eingang B: ein Stoppwort pro Zeile. Ausgabe: word + count sortiert. Speist wordcloud."
+      "info": "Vereint die gewählte Textspalte zu einem Korpus, zählt Wortvorkommen (umlautsicher). Optionaler Stoppwörter-Eingang B: ein Stoppwort pro Zeile. Ausgabe: word + count sortiert. Speist wordcloud."
     },
     "expert": true,
     "exturl": false,

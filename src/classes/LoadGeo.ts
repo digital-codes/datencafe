@@ -3,6 +3,7 @@
 import { DcNode } from "./DcNode";
 import { NodeSpec } from "@/services/GlobalDefs";
 import { StorageTypes } from "@/services/GlobalDefs";
+import { decodeText } from "@/services/textDecode";
 
 import testFetch from "@/services/TestFetch";
 
@@ -100,7 +101,10 @@ export class LoadGeo extends DcNode {
       // (bridge signal owned by DcNode.fetchFile step 3 — no duplicate emit here)
       return;
     }
-    await this.saveContent(fetchResult.data)
+    // TestFetch hands back raw bytes (umlaut-safe decode, strict UTF-8 with
+    // windows-1252 fallback) — parse here like the upload path
+    const parsed = JSON.parse(decodeText(new Uint8Array(fetchResult.data)))
+    await this.saveContent(parsed)
   }
   // overwrite upload function
   async upload(files: any) {
@@ -113,16 +117,18 @@ export class LoadGeo extends DcNode {
       return;
     }
     const reader = new FileReader();
-    const content  = await new Promise((resolve, reject) => {
+    // bytes, not text: readAsText would hardcode UTF-8 and lose the
+    // windows-1252 fallback for latin-1 property names/values
+    const bytes = await new Promise<ArrayBuffer>((resolve, reject) => {
       reader.onload = () => {
-        resolve(reader.result);
+        resolve(reader.result as ArrayBuffer);
       };
       reader.onerror = reject;
 
-      reader.readAsText(files[0]);
+      reader.readAsArrayBuffer(files[0]);
     });
 
-    const json = JSON.parse(content as string)
+    const json = JSON.parse(decodeText(new Uint8Array(bytes)))
     await this.saveContent(json)
   }
   // save the stuff, if geojson

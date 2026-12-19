@@ -2,6 +2,7 @@
 
 import { DcNode } from "./DcNode"
 import { parseCsv } from "@/services/csvParse";
+import { decodeText, toBytes } from "@/services/textDecode";
 import { NodeSpec } from '@/services/GlobalDefs';
 import { StorageTypes } from "@/services/GlobalDefs";
 
@@ -113,7 +114,9 @@ export class LoadCsv extends DcNode {
       alert("URL cannot be loaded directly. Log in or load locally");
       // (bridge signal owned by DcNode.fetchFile step 3 — no duplicate emit here)
     } else {
-      const text = typeof fetchResult.data === "string" ? fetchResult.data : new TextDecoder().decode(fetchResult.data)
+      const text = typeof fetchResult.data === "string"
+        ? decodeText(toBytes(fetchResult.data))
+        : decodeText(new Uint8Array(fetchResult.data))
       this.df = this.csvFrame(text)
       this.df.print()
       DcNode.print(JSON.stringify(DcNode.dfd.ctypes(this.df)))
@@ -141,7 +144,9 @@ export class LoadCsv extends DcNode {
       alert("Not a CVS file?")
       return
     }
-    this.df = this.csvFrame(await file[0].text())
+    // bytes, not text: file.text() would hardcode UTF-8 and lose the
+    // windows-1252 fallback for latin-1 column names/values
+    this.df = this.csvFrame(decodeText(new Uint8Array(await file[0].arrayBuffer())))
     this.df.print()
     DcNode.print(JSON.stringify(DcNode.dfd.ctypes(this.df)))
     if (!await DcNode.providers.exists(this.id)) {

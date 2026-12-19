@@ -35,7 +35,11 @@ describe('geo node integration (LoadGeo chain)', () => {
   it('LoadGeo stores the parsed FeatureCollection from a fetched file', async () => {
     const spy = vi
       .spyOn(DcNode, 'fetchFile')
-      .mockResolvedValue({ success: true, data: SAMPLE_FC });
+      // byte contract: TestFetch hands raw bytes, LoadGeo decodes + parses
+      .mockResolvedValue({
+        success: true,
+        data: new TextEncoder().encode(JSON.stringify(SAMPLE_FC)).buffer as ArrayBuffer,
+      });
     const inst: any = new LoadGeo('L1', {});
     await inst.load('/data/test-points.geojson');
     // jsdom's location.href makes the local url "http:/data/..." — the tail

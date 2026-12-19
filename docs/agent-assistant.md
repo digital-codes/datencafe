@@ -660,6 +660,13 @@ instead of guessing. The configurability classes the `info` texts encode
 | `lineplot`, `barplot`, `scatterplot`, `histoplot`, `linregress`, `kmeanscluster`, `pointmap`, `addcols`, `renamecols`, `joindata`, `grpitems`, `aggvalues`, `bagofwords`, `selrows`, `selvalues` | A [B] | **only after data is connected** (built from the live schema — read `getState`) |
 | `tableplot`, `wordcloud`, `addrows` | A [B] | **none** — these render/stack as-is and cannot be configured |
 
+Encoding note (2026-12-19, loader UTF-8 normalization): all file loaders
+decode text umlaut-safe — bytes decode strict UTF-8 first and fall back to
+windows-1252 — so latin-1 portal files expose CORRECT umlaut column names
+through `getState`/`getPreview`/`peek_dataset`. Agents must copy column
+names from the live state exactly; mojibake (`Ã¶`-style) in older transcripts
+came from pre-normalization loads.
+
 Capability reminders for planning (2026-12-14, SQL-style catalog texts):
 `grpitems` emits the DISTINCT values of one column — it is the value-list
 helper for `selrows` port B, **not** an aggregation (`aggvalues` is the

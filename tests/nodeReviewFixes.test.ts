@@ -98,7 +98,11 @@ describe('LoadJson upload refuses .geojson', () => {
 
   it('.json upload still loads', async () => {
     const inst: any = new LoadJson('J2', {});
-    const file = { name: 'rows.json', text: async () => JSON.stringify([{ a: 1, b: 'x' }]) };
+    // byte contract: uploaders hand the loader raw bytes (UTF-8 here)
+    const file = {
+      name: 'rows.json',
+      arrayBuffer: async () => new TextEncoder().encode(JSON.stringify([{ a: 1, b: 'x' }])).buffer,
+    };
     await inst.upload([file]);
     expect(await providers.exists('J2')).toBe(true);
     const rows: any = await providers.getDataById('J2');

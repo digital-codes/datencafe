@@ -3,6 +3,7 @@
 import { DcNode } from "./DcNode";
 import { NodeSpec } from "@/services/GlobalDefs";
 import { StorageTypes } from "@/services/GlobalDefs";
+import { decodeText } from "@/services/textDecode";
 
 import testFetch from "@/services/TestFetch";
 
@@ -90,11 +91,19 @@ export class LoadJson extends DcNode {
       // (bridge signal owned by DcNode.fetchFile step 3 — no duplicate emit here)
       return;
     }
-    if ((Object.keys(fetchResult.data).includes("type")) && (fetchResult.data.type.toLowerCase() == "FeatureCollection".toLowerCase() )) {
+    // TestFetch hands back raw bytes (umlaut-safe decode, strict UTF-8 with
+    // windows-1252 fallback) — parse here like the upload path
+    const parsed = JSON.parse(decodeText(new Uint8Array(fetchResult.data)));
+    if ((Object.keys(parsed).includes("type")) && (parsed.type.toLowerCase() == "FeatureCollection".toLowerCase() )) {
       // node warning CAPTURED (owner rule 2026-12-13): surface it in the
       // provider meta so getState/getPreview/peek show it to the user AND
       // the agent (self-correct loop) — the alert alone was invisible to
-      // the loop and produced hallucinated post-build reports
+      // the loop and produced hallucinated post-build reports. The
+      // provider must exist for the capture (LoadGeo refusal pattern);
+      // at this point loadjson never registered it.
+      if (!(await DcNode.providers.exists(this.id ?? super.id))) {
+        await DcNode.providers.add(this.id ?? super.id, true);
+      }
       const wmeta = await DcNode.providers.getMeta(this.id ?? super.id)
       const idx = this.config.options.findIndex((o: any) => o.id == "url")
       wmeta.warning = "FeatureCollection refused — this is GeoJSON: use the loadgeo loader (GeoJSON-Loader), not loadjson"
@@ -104,7 +113,7 @@ export class LoadJson extends DcNode {
       alert("Use GeoJson loader");
       return;
     }
-    this.df = new DcNode.dfd.DataFrame(fetchResult.data)
+    this.df = new DcNode.dfd.DataFrame(parsed)
     this.df.print();
     if (!(await DcNode.providers.exists(super.id))) {
       // create item in pubstore if not exists
@@ -147,8 +156,9 @@ export class LoadJson extends DcNode {
       return;
     }
     try {
-      const text = await file[0].text()
-      const parsed = JSON.parse(text)
+      // bytes, not text: file.text() would hardcode UTF-8 and lose the
+      // windows-1252 fallback for latin-1 column names/values
+      const parsed = JSON.parse(decodeText(new Uint8Array(await file[0].arrayBuffer())))
       this.df = new DcNode.dfd.DataFrame(parsed)
       this.df.print();
       DcNode.print(JSON.stringify(DcNode.dfd.ctypes(this.df)));

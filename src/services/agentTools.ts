@@ -88,20 +88,33 @@ function seedCatalogueUrls(): void {
 // ------------------------------------------------------------- read stack
 
 // direct -> same-origin corsProxy (phase-05 pattern; the manual bridge is
-// a node-load concern, not a tool concern). Returns text or throws.
+// a node-load concern, not a tool concern). Returns umlaut-decoded text or
+// throws. TestFetch hands back raw bytes since the loader UTF-8 change.
 async function fetchText(url: string): Promise<string> {
+  const { decodeText, toBytes } = await import("@/services/textDecode");
   const direct = await testFetch(url, "csv");
-  if (direct.success) return direct.data as string;
+  if (direct.success) return decodeText(toBytes(direct.data as ArrayBuffer));
   const proxied = await testFetch(url, "csv", true);
-  if (proxied.success) return proxied.data as string;
+  if (proxied.success) return decodeText(toBytes(proxied.data as ArrayBuffer));
   throw new Error(`fetch failed for ${url}`);
 }
 
+// umlaut-safe byte decode + JSON.parse; a broken payload throws exactly
+// like the former r.json() path did (success:false -> fall through)
+async function parseJson(data: ArrayBuffer | Uint8Array | string): Promise<any> {
+  const { decodeText, toBytes } = await import("@/services/textDecode");
+  return JSON.parse(decodeText(toBytes(data)));
+}
+
 async function fetchJson(url: string): Promise<any> {
-  const direct = await testFetch(url, "json");
-  if (direct.success) return direct.data;
-  const proxied = await testFetch(url, "json", true);
-  if (proxied.success) return proxied.data;
+  try {
+    const direct = await testFetch(url, "json");
+    if (direct.success) return await parseJson(direct.data as ArrayBuffer);
+  } catch { /* same as a failed fetch: fall through to the proxied try */ }
+  try {
+    const proxied = await testFetch(url, "json", true);
+    if (proxied.success) return await parseJson(proxied.data as ArrayBuffer);
+  } catch { /* fall through */ }
   throw new Error(`fetch failed for ${url}`);
 }
 

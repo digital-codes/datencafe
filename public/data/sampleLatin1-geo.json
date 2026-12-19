@@ -1,0 +1,9 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {"type": "Feature", "geometry": {"type": "Point", "coordinates": [6.958, 50.941]},
+     "properties": {"Städte": "Köln", "Größe": 73.15, "Anmerkung": "Größte Stadt in NRW"}},
+    {"type": "Feature", "geometry": {"type": "Point", "coordinates": [6.773, 51.224]},
+     "properties": {"Städte": "Düsseldorf", "Größe": 61.6, "Anmerkung": "Hauptstadt von NRW"}}
+  ]
+}

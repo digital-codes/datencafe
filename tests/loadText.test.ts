@@ -44,6 +44,11 @@ describe('decodeText (text loader encoding fallback)', () => {
     expect(decodeText(bytes)).toBe('tête à tête \u2013 café');
     expect(decodeText(bytes)).not.toContain('\u00e3'); // no Ã¢-style mojibake
   });
+
+  it('strips a UTF-8 BOM on the strict path, keeps line structure verbatim', () => {
+    const bomPrefixed = new Uint8Array([0xef, 0xbb, 0xbf, ...new TextEncoder().encode('Stadt,Grö\r\nZe,2\n')]);
+    expect(decodeText(bomPrefixed)).toBe('Stadt,Grö\r\nZe,2\n'); // leading BOM gone, bytes else verbatim
+  });
 });
 
 async function makeLoader(nodeId: string) {
