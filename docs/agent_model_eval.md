@@ -64,9 +64,9 @@ and Qwen4-35B-A3B per the owner's call.
 ## Per-model notes
 
 - **Qwen4-35B-A3B** — cleanest run of the batch. Built the exact target
-  shape in one build round after the chip (loadcsv url ✓, selrows
-  columns=Stadtteil filter=Nordweststadt ✓, renamecols drop ✓, barplot
-  numeric axis ✓), invariants held. toolSupport probe: text (extraction
+  shape in one build round after the chip (loadcsv url ok, selrows
+  columns=Stadtteil filter=Nordweststadt ok, renamecols drop ok, barplot
+  numeric axis ok), invariants held. toolSupport probe: text (extraction
   layers carried it).
 - **DeepSeek-V4-Flash** — also fully green, two valid variants did cost one
   extra nudge (a tableplot statistics detour it removed itself later —

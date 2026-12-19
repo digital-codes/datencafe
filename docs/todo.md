@@ -8,6 +8,57 @@
 > update their state). Newest evidence/commands per item; keep entries
 > thorough enough to resume cold. Never report "done" with a stale list.
 
+## 18. [REMOTE-TEST] mistral-5 evaluation (DONE 2026-12-19, follow-ups open)
+
+- **Result**: both mistral candidates (mistral-5-0-nano, mistral-5-flash)
+  tested against the REMOTE baseline `Qwen/Qwen4-35B-A3B` along the owner's
+  three dimensions (recipes / node explanations de+en / story-shaped
+  builds). Full record: `docs/model-eval-remote-test-2026-12-19.md`; all
+  logs, transcripts and design captures in `/tmp/opencode/modeltest/`.
+  Headline: explanations (nano: all 34 classes, zero hallucinated names)
+  and plan/recipe phases are strong; BUILD-stage discipline is the weak
+  side on the live wire (stalls/narration, flash wrong filter value in the
+  harness); baseline Qwen harness 3/3 again.
+- **Deployment blocker documented**: mistral-5 needs a FOUR-part relay
+  adaptation (temperature-3051 retry, typed-block content normalization,
+  message-order sanitizer incl. salvo `[skipped]` flush + `prefix: true`,
+  tool-schema reset of the php empty-map round-trip `properties: []`). The
+  eval diff was applied to `public/php/agentChat.php` and REVERTED after the
+  tests per owner instruction; reference copy with all parts:
+  `/tmp/opencode/modeltest/backup/agentChat.php.eval-final.php`.
+  `config.ini` + `users.csv` restored byte-identical (sha256 verified).
+- **Owner decision pending**: keep the adapted relay as the `[REMOTE-TEST]`
+  tier implementation (role `test`) or leave mistral out until its build
+  discipline improves (item 16a/16b interactions got hard evidence).
+- **Note**: a minted role-`test` JWT (720 min, 2026-12-19 ~21:00 UTC+1)
+  stays valid temporarily; harmless after revert (maps into the REMOTE
+  branch). Regenerate via `/tmp/opencode/modeltest/mkToken.php` if needed.
+
+## 19. add-loader-utf8-normalization — DONE 2026-12-19 (applied + archived)
+
+- **What**: all file loaders assert umlaut-safe UTF-8 on column names and
+  cell values — bytes path via the existing `decodeText` (strict UTF-8 ->
+  windows-1252 fallback), TestFetch byte contract for `csv`/`json`, upload
+  paths switched to arrayBuffer; LoadExcel asserted unchanged.
+- **Applied + archived**: all 14 tasks; archived as
+  `openspec/changes/archive/2026-12-19-add-loader-utf8-normalization`;
+  main spec synced (data-engine gained "Loader text acquisition is
+  umlaut-safe UTF-8 normalization" with 4 scenarios; validate --specs
+  14 passed / 0 failed). Docs crosscheck clean: nodeTypes
+  function/info texts (de/en), agent-assistant encoding note, README
+  loader section name the new behavior; no stale decode claims left.
+- **Fixed on the way** (inside the change): the loadjson URL-refusal
+  captured warning never persisted (provider not registered before the
+  capture) — now mirrors the LoadGeo refusal pattern, spec-consistent.
+- **Gates**: vue-tsc clean; full vitest 499 passed / 7 skipped (log
+  /tmp/opencode/modeltest/vitest-utf8-gate.log); npm audit 0. Live-app
+  smoke: peek_dataset on `public/data/sampleLatin1.csv` (raw cp1252)
+  returns umlaut-correct columns/cells.
+- **New fixtures**: `public/data/sampleLatin1{.csv,.json,-geo.json}` (raw
+  windows-1252 bytes, mirror of sampleText-1252.txt). New tests:
+  tests/loaderUtf8.test.ts (9), tests/testFetchBytes.test.ts (3),
+  BOM case in tests/loadText.test.ts.
+
 ## 16. Story rebuild story-tpKa1 with the live agent — DONE 2026-12-19
 
 - **Result**: `public/assets/stories/story-tpKa1-v2.json` saved and
@@ -39,7 +90,10 @@
   send ONE tool call per turn"); a small model never re-issues the dropped
   configure steps, so builds silently starve downstream ("no options yet").
   Candidate: actionable skip text + repeat-encouragement trace or a
-  build-stage enforcement; (b) mid-run topic drift (the model invented
+  build-stage enforcement; NEW EVIDENCE 2026-12-19: mistral-5 sends recalls
+  correctly AFTER seeing `[skipped]` tool results (item 18 relay sanitizer),
+  and nano peeked all four CSVs unprompted once the skip text existed —
+  the skip text itself is the recovery mechanism the candidate proposes. (b) mid-run topic drift (the model invented
   portal datasets/URLs — the provenance gate + tool-error stop CONTAINED
   it, but user-message fences "no portal search, no invented urls" were
   needed; a stronger build-stage fence could go into the prompts);

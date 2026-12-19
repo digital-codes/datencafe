@@ -18,6 +18,15 @@
 //   AGENT_API_KEY    optional bearer (hosted endpoints)
 //   AGENT_TEST_MODEL optional; otherwise capability-probe pick
 //   AGENT_API_TEST_FORCE=1  run even when the probe is inconclusive
+//   AGENT_API_NO_TEMPERATURE=1  omit the temperature field upstream
+//                    (required for reasoning models that derive sampling
+//                    from reasoning_effort — mistral-5-* answers HTTP 400
+//                    "temperature is controlled by reasoning_effort ...").
+//                    The production relay would need the same rule.
+// Upstream answers whose message.content is an ARRAY of typed blocks
+// (mistral-5-*: thinking + text parts) are normalized to the client
+// contract — concatenated text blocks, thinking dropped — because the
+// production client assumes a plain string everywhere.
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 
@@ -155,7 +164,8 @@ async function discover(): Promise<void> {
 }
 
 // upstream chat/completions call (what the php relay does); returns the raw
-// provider JSON. Thrown errors carry `.status` for the probe.
+// provider JSON. Thrown errors carry `.status` for the probe. Blocks-style
+// content (mistral-5 reasoning models) is normalized to the string contract.
 async function upstreamChat(
   body: Record<string, unknown>,
   timeoutMs = 240000
@@ -163,7 +173,9 @@ async function upstreamChat(
   const r = await realFetch(`${BASE}${v1}/chat/completions`, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...AUTH },
-    body: JSON.stringify({ temperature: 0.4, ...body }),
+    body: JSON.stringify(
+      process.env.AGENT_API_NO_TEMPERATURE ? body : { temperature: 0.4, ...body }
+    ),
     signal: AbortSignal.timeout(timeoutMs),
   });
   if (!r.ok) {
@@ -172,7 +184,21 @@ async function upstreamChat(
     (err as any).status = r.status;
     throw err;
   }
-  return await r.json();
+  const d = await r.json();
+  normalizeMessageContent(d);
+  return d;
+}
+
+// relay-boundary adaptation for typed-block content: join the text blocks
+// into the string the client expects and drop the thinking blocks
+export function normalizeMessageContent(d: any): void {
+  const msg = d?.choices?.[0]?.message;
+  if (msg && Array.isArray(msg.content)) {
+    msg.content = msg.content
+      .filter((b: any) => b?.type === "text")
+      .map((b: any) => String(b.text ?? ""))
+      .join("\n");
+  }
 }
 
 // relay-side mirror of the client's transient-wrapper check (agentChat.php
@@ -185,6 +211,66 @@ function wrappedFailure(content: unknown): boolean {
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 // ---------------------------------------------------------- relay stub
+// relay-side mirror of the mistral message-order sanitizer (agentChat.php
+// mistralSanitizeMessages): two hard 400s observed live — (a) orphaned tool
+// results after history trimming, (b) client salvo-cap keeps the assistant's
+// full tool_calls array but appends results only for the executed call
+// (HTTP 400 code 3230) → the client then degrades to text mode. Opt-in via
+// AGENT_API_SANITIZE.
+function sanitizeMessages(messages: Array<Record<string, unknown>>): Array<Record<string, unknown>> {
+  const out: Array<Record<string, unknown>> = [];
+  let pending: string[] = []; // unanswered tool_call ids of the last assistant message
+  for (const m of messages) {
+    const role = String(m.role ?? "");
+    if (role === "assistant") {
+      for (const c of (Array.isArray(m.tool_calls) ? m.tool_calls : []) as Array<Record<string, unknown>>) {
+        const id = String(c?.id ?? "");
+        if (id) pending.push(id);
+      }
+      out.push(m);
+      continue;
+    }
+    if (role === "tool") {
+      const prev = out.length ? out[out.length - 1] : null;
+      const orphan =
+        !prev ||
+        (String(prev.role ?? "") !== "tool" &&
+          !(String(prev.role ?? "") === "assistant" && Array.isArray(prev.tool_calls) && prev.tool_calls.length > 0));
+      if (orphan) continue; // tool result without a callkeeping turn
+      const id = String(m.tool_call_id ?? "");
+      pending = pending.filter((p) => p !== id);
+      out.push(m);
+      continue;
+    }
+    // system/user arriving while calls are unanswered: flush synthetic
+    // results first (mistral requires one response per call id)
+    for (const id of pending) {
+      out.push({
+        role: "tool",
+        tool_call_id: id,
+        content: "[skipped] this tool call was not executed (one tool call per turn is processed); ask again in the next turn",
+      });
+    }
+    pending = [];
+    out.push(m);
+  }
+  // wire ends while calls are unanswered: flush their synthetic results
+  for (const id of pending) {
+    out.push({
+      role: "tool",
+      tool_call_id: id,
+      content: "[skipped] this tool call was not executed (one tool call per turn is processed); ask again in the next turn",
+    });
+  }
+  // trailing plain assistant message (no pending calls): continuation
+  // prefill so a follow-up model turn stays valid (mistral provider flag)
+  const last = out.length ? out[out.length - 1] : null;
+  if (last && String(last.role ?? "") === "assistant" && !Array.isArray(last.tool_calls) && String(last.content ?? "") !== "") {
+    (last as Record<string, unknown>).prefix = true;
+  }
+  return out;
+}
+
 async function relayStub(url: string | URL | Request, init?: RequestInit): Promise<any> {
   const u = typeof url === "string" ? url : url instanceof URL ? url.href : url.url;
   const method = String(init?.method ?? "GET").toUpperCase();
@@ -195,9 +281,14 @@ async function relayStub(url: string | URL | Request, init?: RequestInit): Promi
     const body = JSON.parse(String(init?.body ?? "{}"));
     const payload: Record<string, unknown> = {
       model,
-      temperature: body.temperature ?? 0.4,
-      messages: body.messages,
+      messages:
+        process.env.AGENT_API_SANITIZE && Array.isArray(body.messages)
+          ? sanitizeMessages(body.messages)
+          : body.messages,
     };
+    if (!process.env.AGENT_API_NO_TEMPERATURE) {
+      payload.temperature = body.temperature ?? 0.4;
+    }
     if (Array.isArray(body.tools)) payload.tools = body.tools;
     // relay contract: ONE bounded retry (3 s pause) on 5xx and on a
     // 200-wrapped model failure; the wrapped text passes through after the
