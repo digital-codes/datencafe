@@ -625,9 +625,9 @@ instead of guessing. The configurability classes the `info` texts encode
 
 | class | input ports | options |
 |---|---|---|
-| `loadcsv`, `loadjson`, `loadgeo`, `loadexcel`, `randomgen`, `realtime`, `datainfo` | none / A | **immediately** (static options, e.g. url, cols, run) |
-| `lineplot`, `barplot`, `scatterplot`, `histoplot`, `linregress`, `kmeanscluster`, `pointmap`, `addcols`, `renamecols`, `joindata`, `grpitems`, `aggvalues`, `selrows`, `selvalues` | A [B] | **only after data is connected** (built from the live schema — read `getState`) |
-| `tableplot`, `addrows` | A [B] | **none** — these render/stack as-is and cannot be configured |
+| `loadcsv`, `loadjson`, `loadgeo`, `loadexcel`, `loadtext`, `randomgen`, `realtime`, `datainfo` | none / A | **immediately** (static options, e.g. url, cols, run) |
+| `lineplot`, `barplot`, `scatterplot`, `histoplot`, `linregress`, `kmeanscluster`, `pointmap`, `addcols`, `renamecols`, `joindata`, `grpitems`, `aggvalues`, `bagofwords`, `selrows`, `selvalues` | A [B] | **only after data is connected** (built from the live schema — read `getState`) |
+| `tableplot`, `wordcloud`, `addrows` | A [B] | **none** — these render/stack as-is and cannot be configured |
 
 Capability reminders for planning (2026-12-14, SQL-style catalog texts):
 `grpitems` emits the DISTINCT values of one column — it is the value-list
@@ -638,6 +638,16 @@ option with `0`/`Backfill`/`Forwardfill` — default `0` — that fills missing
 values in every aggregate column before the aggregate). `addcols` is a
 row-aligned two-input combiner: both inputs required, row counts must match
 exactly, no join key, and it cannot create constant/literal columns.
+
+Text-pipeline reminders (2026-12-19, 0.8): `loadtext` loads a plain .txt
+file (URL or upload) as a single `line` string column — empty/whitespace
+lines are dropped and non-UTF-8 files (latin-1/windows-1252) are decoded
+automatically. `bagofwords` joins the selected text column into ONE corpus
+and publishes `word`+`count` sorted descending; its **port B is an optional
+stopword input** (one stopword per row of the first column, case-insensitive,
+umlaut-safe) — recomputes on either port's republish. `wordcloud` renders
+that word/count frame on a rectangular pane canvas with PNG export and takes
+no options.
 
 Empty `options` in `getState` after connecting data means "not
 configurable"; `configureNode` refuses such attempts naming the fact.

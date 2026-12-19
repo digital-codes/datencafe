@@ -2102,13 +2102,13 @@ designOps.register({
     // input ports per class (mirror the class constructors — same values
     // the drag-edge/port validation works with); generators have none
     const INPUT_PORTS: Record<string, string[]> = {
-      loadcsv: [], loadjson: [], loadgeo: [], loadexcel: [],
+      loadcsv: [], loadjson: [], loadgeo: [], loadexcel: [], loadtext: [],
       randomgen: [], realtime: [],
-      datainfo: ["A"], tableplot: ["A"], lineplot: ["A"], barplot: ["A"],
+      datainfo: ["A"], tableplot: ["A"], wordcloud: ["A"], lineplot: ["A"], barplot: ["A"],
       scatterplot: ["A"], histoplot: ["A"], linregress: ["A"],
       kmeanscluster: ["A"], pointmap: ["A"],
       addrows: ["A", "B"], addcols: ["A", "B"], joindata: ["A", "B"],
-      renamecols: ["A"], grpitems: ["A"], aggvalues: ["A"], selrows: ["A", "B"], selvalues: ["A"],
+      renamecols: ["A"], grpitems: ["A"], aggvalues: ["A"], bagofwords: ["A", "B"], selrows: ["A", "B"], selvalues: ["A"],
       geocreate: ["A", "B"], gpcopy: ["A"], gpmerge: ["A", "B"],
     };
     const lang = userStore.getLang();

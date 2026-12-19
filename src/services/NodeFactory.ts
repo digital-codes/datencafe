@@ -5,10 +5,12 @@ import { LinePlot } from "@/classes/LinePlot";
 import { DataInfo } from "@/classes/DataInfo";
 import { BarPlot } from "@/classes/BarPlot";
 import { TablePlot } from "@/classes/TablePlot";
+import { WordCloud } from "@/classes/WordCloud";
 import { ScatterPlot } from "@/classes/ScatterPlot";
 import { HistoPlot } from "@/classes/HistoPlot";
 import { KmeansCluster } from "@/classes/KmeansCluster";
 import { LinRegress } from "@/classes/LinRegress";
+import { LoadText } from "@/classes/LoadText";
 import { LoadExcel } from "@/classes/LoadExcel";
 import { LoadCsv } from "@/classes/LoadCsv";
 import { LoadJson } from "@/classes/LoadJson";
@@ -25,6 +27,7 @@ import { AddCols } from "@/classes/AddCols";
 import { RenameCols } from "@/classes/RenameCols";
 import { GrpItems } from "@/classes/GrpItems";
 import { AggValues } from "@/classes/AggValues";
+import { BagOfWords } from "@/classes/BagOfWords";
 import { PointMap } from "@/classes/PointMap";
 import { GeoCreate } from "@/classes/GeoCreate";
 import { GpCopy } from "@/classes/GpCopy";
@@ -46,6 +49,8 @@ export const nodeFactory = async (id: string, type: any) => {
       return await new BarPlot(id, type);
     case "tableplot":
       return await new TablePlot(id, type);
+    case "wordcloud":
+      return await new WordCloud(id, type);
     case "scatterplot":
       return await new ScatterPlot(id, type);
     case "histoplot":
@@ -74,6 +79,8 @@ export const nodeFactory = async (id: string, type: any) => {
       return await new GrpItems(id, type);
     case "aggvalues":
       return await new AggValues(id, type);
+    case "bagofwords":
+      return await new BagOfWords(id, type);
     case "selcell":
       return await new SelCell(id, type);
     case "selcols":
@@ -92,6 +99,8 @@ export const nodeFactory = async (id: string, type: any) => {
       return await new LoadJson(id, type);
     case "loadgeo":
       return await new LoadGeo(id, type);
+    case "loadtext":
+      return await new LoadText(id, type);
     case "loadexcel":
       return await new LoadExcel(id, type);
 

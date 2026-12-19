@@ -29,6 +29,9 @@ const loaderVisible = ref(true)
 
 onActivated(() => {
   console.log("WP Activated");
+  // keep-alive re-entry (e.g. after the print/PDF trip): announce so canvas
+  // display nodes (wordcloud) re-render with current theme tokens
+  window.dispatchEvent(new Event("dc-work-activated"));
   // called on initial mount
   // and every time it is re-inserted from the cache
 });

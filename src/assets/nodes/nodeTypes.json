@@ -35,6 +35,24 @@
     "exturl": true,
     "backend": false
   },
+  "loadtext": {
+    "name": "loadtext",
+    "group": "source",
+    "implemented": true,
+    "thumb": "/img/widgets/TextFile.png",
+    "consent": false,
+    "en": {
+      "label": "Load text file",
+      "info": "Loads a plain text file (.txt) as one line column (URL or upload). Empty lines are dropped; umlauts from latin-1/windows-1252 files convert to correct UTF-8 automatically."
+    },
+    "de": {
+      "label": "Textdatei laden",
+      "info": "Lädt eine Textdatei (.txt) als Zeilenspalte (URL oder Upload). Leerzeilen fallen weg; Umlaute aus Latin-1-/Windows-1252-Dateien werden automatisch korrekt nach UTF-8 übernommen."
+    },
+    "expert": false,
+    "exturl": true,
+    "backend": false
+  },
   "geocreate": {
     "name": "geocreate",
     "group": "processing",
@@ -173,6 +191,24 @@
       "info": "Tabellenanzeige der eingehenden Daten unverändert. NICHT konfigurierbar. Kein ausgehender Port."
     },
     "expert": false,
+    "exturl": false,
+    "backend": false
+  },
+  "wordcloud": {
+    "name": "wordcloud",
+    "group": "display",
+    "implemented": true,
+    "thumb": "/img/widgets/WordCloud.png",
+    "consent": false,
+    "en": {
+      "label": "Word cloud",
+      "info": "Draws the word/count input (columns word + count, e.g. from bagofwords) as a word cloud filling the rectangular pane; sizes scale with counts. NOT configurable. No outgoing port."
+    },
+    "de": {
+      "label": "Wortwolke",
+      "info": "Zeichnet die word/count-Eingabe (Spalten word + count, z. B. aus bagofwords) als Wortwolke, die den rechteckigen Bereich f\u00fcllt; Gr\u00f6\u00dfe skaliert mit der H\u00e4ufigkeit. NICHT konfigurierbar. Kein ausgehender Port."
+    },
+    "expert": true,
     "exturl": false,
     "backend": false
   },
@@ -480,6 +516,29 @@
     "de": {
       "label": "Werte aggregieren (GROUP BY)",
       "info": "SQL: SELECT <Group keys>, AGG(values) FROM A GROUP BY keys. Optionen je Spalte: Group | Ignore | Sum | Count | Min | Max | Mean | Median (Aggregate nur Numerics), dazu fillna = 0 | Backfill | Forwardfill. Ausgabe: eine Zeile je Schlüsselkombination."
+    },
+    "expert": true,
+    "exturl": false,
+    "backend": false
+  },
+  "bagofwords": {
+    "name": "bagofwords",
+    "group": "processing",
+    "implemented": true,
+    "thumb": "/img/widgets/BagOfWords.png",
+    "consent": false,
+    "out": "dataframe",
+    "in": {
+      "A": "dataframe",
+      "B": "dataframe"
+    },
+    "en": {
+      "label": "Bag of words",
+      "info": "Joins the selected text column into one corpus, counts word occurrences (umlaut-safe, punctuation splits). Optional stopword input B: one stopword per row. Output: word + count sorted. Feeds wordcloud."
+    },
+    "de": {
+      "label": "Wortsack (Bag of Words)",
+      "info": "Vereint die gewählte Textspalte zu einem Korpus, zählt Wortvorkommen (umlautsicher). Optionaler Stoppw\u00f6rter-Eingang B: ein Stoppwort pro Zeile. Ausgabe: word + count sortiert. Speist wordcloud."
     },
     "expert": true,
     "exturl": false,

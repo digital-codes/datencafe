@@ -275,6 +275,34 @@
 
 ## DONE records
 
+- **2026-12-19 — text NLP nodes (loadtext → bagofwords → wordcloud)**:
+  shipped as OpenSpec change `add-text-nlp-nodes` (archived
+  `openspec/changes/archive/2026-12-19-add-text-nlp-nodes`). `LoadText`
+  (TextFile.png, URL bytes via new TestFetch `text` type + upload .txt):
+  one `line` column, non-empty lines only, umlaut-safe decode (strict
+  UTF-8 → windows-1252 fallback, `src/services/textDecode.ts`); `BagOfWords`
+  (one corpus join, unicode-letter tokenizer, word+count desc, **optional
+  port B stopwords** one-per-row, same normalization, recomputes on either
+  republish); `WordCloud` display (vendored MIT wordcloud2.js @ commit
+  bce0709, ES-module wrap only, `src/vendor/wordcloud2.ts`; polar-rectangle
+  shape callback; gridSize 9 + per-word theme palette for owner
+  gap/contrast round; dark-mode + keep-alive-print-trip re-draws via body
+  MutationObserver, pane ResizeObserver, WorkPage `onActivated`
+  `dc-work-activated`; PNG export from canvas). Specs synced: data-engine
+  +4 requirements (text loader, encoding fallback, bag of words, stopword
+  input), visualization +2 (word cloud display, image export). Docs synced:
+  README (Text Pipeline node list, wordcloud2 attribution, Viz section),
+  agent-assistant (capability table + text-pipeline reminders). Tests:
+  tests/loadText / bagOfWords / wordCloud (26 new); suite 460 passed /
+  6 skipped, vue-tsc clean, npm audit 0. Live CDP evidence: 11/11 smoke
+  PASS incl. URL loads of sampleText.txt (UTF-8) + sampleText-1252.txt
+  (umlauts, no mojibake), stopword live filter
+  (/tmp/opencode/textnlp-*.png, textnlp-results.json,
+  textnlp-stopword-results.json, textnlp-pdfround.mjs dark/keep-alive
+  checks). Fixtures: public/data/sampleText-1252.txt on purpose (README
+  documents it); stopword lists are the owner's staged
+  stopwords_en.txt/stopwords_de.txt. Residual: none on this change; node
+  icons not re-painted hi-res (pre-existing item 12 unaffected).
 - **2026-12-19 — story-PDF table styling + DataInfo median/deciles + dev-HMR
   workspace reset**: shipped as OpenSpec change `improve-pdf-table-and-datainfo-stats`
   (archived `openspec/changes/archive/2026-12-19-improve-pdf-table-and-datainfo-stats`).

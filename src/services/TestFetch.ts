@@ -67,6 +67,11 @@ export default async (
         // https://stackoverflow.com/questions/56151816/how-to-load-and-parse-xlsx-file-using-fetch-api-and-xlsx-library
         data = await r.arrayBuffer();
         break;
+      case "text":
+        // raw bytes so the loader can decode (UTF-8 strict -> windows-1252
+        // fallback); r.text() would hardcode UTF-8 and lose the fallback
+        data = await r.arrayBuffer();
+        break;
       case "csv":
         data = await r.text();
         break;

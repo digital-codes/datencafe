@@ -63,6 +63,21 @@ To date (April 2023, tag 0.3x), the following elements are considered to be impl
     * Start download via link (cord workaround) 
     * Save local
 
+  * Text Pipeline (0.8)
+    * Load text file (URL or `.txt` upload) — one `line` column, one row per
+      non-empty line; empty/whitespace-only lines are dropped; decoding is
+      umlaut-safe: UTF-8 first, windows-1252/latin-1 fallback
+      (`public/data/sampleText.txt`, `public/data/sampleText-1252.txt`)
+    * Bag of words (bag of words) — joins the selected text column into ONE
+      corpus, counts case-insensitive umlaut-safe tokens, publishes
+      `word` + `count` sorted by count; optional stopword input (port B):
+      one stopword per row removes matching tokens
+      (`public/data/stopwords_en.txt` / `public/data/stopwords_de.txt` are
+      ready-made stopword lists for the input)
+    * Word cloud — draws the bag-of-words result on a rectangular pane
+      canvas, word size scales with the count, PNG export like other
+      display nodes
+
   * Single Item Operations
     * Statistics (Describe)
     * Select Columns
@@ -113,7 +128,7 @@ Probaly only DataFrames and scalars.
 
 ### Viz
 
-Charts render through the in-house ECharts adapter (line/bar/scatter from tile configs, histogram as binned bar series). Per-chart PNG export uses the ECharts canvas (`getDataURL`, pixelRatio 2). Maps run on Leaflet with raster tile configs and in-browser tile+overlay compositing for map export. [Plotly](https://plotly.com/javascript/) is fully removed (modernization phase 03).
+Charts render through the in-house ECharts adapter (line/bar/scatter from tile configs, histogram as binned bar series). Per-chart PNG export uses the ECharts canvas (`getDataURL`, pixelRatio 2). Maps run on Leaflet with raster tile configs and in-browser tile+overlay compositing for map export. [Plotly](https://plotly.com/javascript/) is fully removed (modernization phase 03). The word cloud display renders on its own canvas via the vendored wordcloud2.js code (see Icons/credits) and exports through the same canvas.
 
 
 ### Icons
@@ -121,6 +136,12 @@ Charts render through the in-house ECharts adapter (line/bar/scatter from tile c
 Basics: free [fontawesome](https://fontawesome.com/icons) icon set
 
 Individual SVGs and SVG-SPrites from [here](https://fontawesome.com/download)
+
+Vendored code credits: `src/vendor/wordcloud2.ts` contains the word cloud
+layout engine, adapted (ES-module wrap only) from
+[timdream/wordcloud2.js](https://github.com/timdream/wordcloud2.js) — ©
+2011–2019 Tim Guan-tin Chien and contributors, MIT license (the original
+license header is kept in the vendored file).
 
 If PNG icons needs, convert SVG like so (note: inkscape export is -e ?):
 
