@@ -136,8 +136,9 @@ export class LoadExcel extends DcNode {
           corsRequired = true;
         } else {
           alert("URL cannot be loaded directly. Log in or load locally");
-          // emit iframe download signal for url 
-          await super.messaging.emit(DcNode.signals.URLOADPREFIX, url)
+          // bridge signal with the {id, url} object payload (fetchFile is not
+          // used on this path — the manual-bridge handler needs both fields)
+          await super.messaging.emit(DcNode.signals.URLOADPREFIX, { id: this.id ?? super.id, url });
           return;
         }
       }
@@ -267,14 +268,23 @@ export class LoadExcel extends DcNode {
     // 2026-12-17, todo item 2)
     fileReader.readAsArrayBuffer(file[0]);
 
-    // Wait for the file to finish loading
-    const buffer = await new Promise((resolve) => {
+    // Wait for the file to finish loading; a READ ERROR surfaces visibly
+    // (owner review obs. 6 — the missing onerror left the promise pending
+    // forever, the node silent)
+    const buffer = await new Promise((resolve, reject) => {
       fileReader.onload = (event) => {
-        if (!event.target) throw new Error("onload error");
+        if (!event.target) {
+          reject(new Error("onload error"));
+          return;
+        }
         resolve(event.target.result);
       };
+      fileReader.onerror = () => {
+        alert("Excel upload: file could not be read (read error).");
+        reject(new Error("File read error"));
+      };
     }).catch((error) => {
-      throw new Error("Load failed");
+      throw error instanceof Error ? error : new Error("Load failed");
     });
 
     if (!buffer) {

@@ -41,7 +41,7 @@
         "Load the dataset with loadcsv (or reuse an existing source) and read the real column names via getPreview/getState.",
         "addNode 'datainfo' and connectNode the source -> datainfo (port A). datainfo leaves the input untouched: its OUTPUT is the statistics frame (Type plus one statistics column per input column) — it never shows anything itself.",
         "addNode 'tableplot' and connectNode datainfo -> tableplot. This pairing is not optional: without the table the statistics stay invisible.",
-        "If the dataset has NA values: getState datainfo shows the static 'fillna' option (0/1) — configureNode datainfo {fillna: 1} replaces NAs with 0 before the statistics run (NA prevents describe).",
+        "If the dataset has NA values: getState datainfo shows the static 'fillna' option — it holds the FILL VALUE (0 = off/default): configureNode datainfo {fillna: 4} replaces NA cells with exactly 4 before the statistics run (NA prevents describe; any non-zero number works).",
         "Verify with getPreview on the tableplot node and report the per-column stats (or why they are NaN for non-numeric columns)."
       ],
       "notes": "datainfo adds a leading Type label column and one statistics column per input column; non-numeric columns get NaN statistic rows. Always add the table in the SAME plan — the two nodes form one unit."

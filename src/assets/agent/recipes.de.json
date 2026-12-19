@@ -41,7 +41,7 @@
         "Lade den Datensatz mit loadcsv (oder nutze eine vorhandene Quelle) und lies die ECHTEN Spaltennamen über getPreview/getState.",
         "addNode 'datainfo' und connectNode der Quelle -> datainfo (Port A). datainfo lässt die Eingabe unverändert: seine AUSGABE ist die Statistik-Tabelle (Type plus eine Statistikspalte je Eingabespalte) — er zeigt selbst nichts an.",
         "addNode 'tableplot' und connectNode datainfo -> tableplot. Diese Paarung ist Pflicht: ohne die Tabelle bleibt die Statistik unsichtbar.",
-        "Wenn der Datensatz NA-Werte hat: getState datainfo zeigt die statische Option 'fillna' (0/1) — configureNode datainfo {fillna: 1} ersetzt NAs vor der Statistik durch 0 (NA verhindert describe).",
+        "Wenn der Datensatz NA-Werte hat: getState datainfo zeigt die statische Option 'fillna' — sie hält den FÜLLWERT (0 = aus/Standard): configureNode datainfo {fillna: 4} ersetzt NA-Zellen vor der Statistik durch genau 4 (NA verhindert describe; jede von 0 verschiedene Zahl geht).",
         "Prüfe mit getPreview am tableplot-Knoten und melde die Spalten-Statistiken (oder warum sie für nicht-numerische Spalten NaN sind)."
       ],
       "notes": "datainfo ergänzt eine führende Type-Beschriftungsspalte und je Eingabespalte eine Statistikspalte; nicht-numerische Spalten erhalten NaN-Statistikzeilen. Die Tabelle immer im selben Plan miterzeugen — beide Knoten bilden eine Einheit."

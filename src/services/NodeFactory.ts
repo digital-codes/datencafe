@@ -15,12 +15,9 @@ import { LoadExcel } from "@/classes/LoadExcel";
 import { LoadCsv } from "@/classes/LoadCsv";
 import { LoadJson } from "@/classes/LoadJson";
 import { LoadGeo } from "@/classes/LoadGeo";
-import { SelCell } from "@/classes/SelCell";
-import { SelCols } from "@/classes/SelCols";
 import { SelRows } from "@/classes/SelRows";
 import { SelValues } from "@/classes/SelValues";
 import { JoinData } from "@/classes/JoinData";
-import { ScalarMath } from "@/classes/ScalarMath";
 import { DfOps } from "@/classes/DfMath";
 import { AddRows } from "@/classes/AddRows";
 import { AddCols } from "@/classes/AddCols";
@@ -81,16 +78,10 @@ export const nodeFactory = async (id: string, type: any) => {
       return await new AggValues(id, type);
     case "bagofwords":
       return await new BagOfWords(id, type);
-    case "selcell":
-      return await new SelCell(id, type);
-    case "selcols":
-      return await new SelCols(id, type);
     case "selrows":
       return await new SelRows(id, type);
     case "selvalues":
       return await new SelValues(id, type);
-    case "scalarmath":
-      return await new ScalarMath(id, type);
     case "dfmath":
       return await new DfOps(id, type);
     case "loadcsv":

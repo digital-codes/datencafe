@@ -8,61 +8,6 @@
 > update their state). Newest evidence/commands per item; keep entries
 > thorough enough to resume cold. Never report "done" with a stale list.
 
-## 15. Follow-up fixes from the node-function review (owner solutions,
-   2026-12-19)
-
-Source: the **Solution** lines in `docs/node-function-review.md` ("Code
-observations" 1-10). Nothing of this is implemented yet. Candidate packaging:
-one OpenSpec change for the catalog-info texts, one for the loader/error
-fixes; natural next session.
-
-- **1-3 — catalog info text corrections (en + de, nodeTypes.json)**:
-  randomgen drop the "(seed option)" claim; kmeanscluster drop the "adds a
-  cluster label column" claim; histoplot replace the "column ... bins
-  option" wording with the real `xaxis` select + automatic Freedman-Diaconis
-  binning (cap 50). Sync `docs/agent-assistant.md` if it repeats any claim;
-  recipes unaffected.
-- **4 — LoadGeo.ts:130 validity check**: inverted check
-  (`!(includes("type")) && data.type == "FeatureCollection"`) → standard
-  error handling (refuse non-FeatureCollection JSON with the alert + node
-  warning, matching LoadJson's URL-path refusal shape).
-- **5 — manual bridge fix (owner: "currently does not work at all")**: remove
-  the loader-side duplicate `URLOADPREFIX` emits (LoadCsv.ts:114,
-  LoadJson.ts:90, LoadText.ts:111, LoadGeo.ts:100) — `DcNode.fetchFile`
-  step 3 already emits `{id, url}` (DcNode.ts:382); verify the handler path
-  (`WorkFlow.vue openIframe`, `url == ""` guard misses `undefined`), ensure
-  the download link is actually clicked and show a hint to use the upload
-  feature on the node with the suggested bridge filename
-  (`bridgeName(nodeId, url)`).
-- **6 — LoadExcel upload `onerror`** (LoadExcel.ts:264-278): add the error
-  handler so a read error resolves visibly instead of a pending promise.
-- **7 — RealTime** (DECIDED no-op): leave as is — depends on the server
-  implementation.
-- **8 — DataInfo fill option** (DataInfo.ts:31-44, 79-82): store the
-  configured value in `.current` like every other class, and fill NAs with
-  the GIVEN value, not zero — owner clarified 2026-12-19: the value is the
-  fill value (4 → empty cells become 4), so compute must be
-  `df.fillNA(<configured number>)`. Keep `0` as the off/default state (the
-  current test is `value != "0"`, and stored designs rely on 0 = no fill);
-  widen/remove the current `min:"0" max:"1"` bounds for larger fill values;
-  "fix target column" per owner is otherwise uninterpreted — confirm during
-  apply (candidate meanings: the `.value`→`.current` target, or which
-  columns the stats target). NOTE: recipe `dataset-stats-table` (en/de) and
-  the `function` text of `datainfo` currently instruct `{fillna: 1}` → NA
-  becomes 0 — both must be updated to the fill-with-given-value semantics
-  in the same change.
-- **9 — LoadJson upload refusal**: `.geojson` uploads reject immediately with
-  the use-loadgeo hint (currently only the URL path refuses; upload path
-  LoadJson.ts:126-150).
-- **10 — delete unused class stubs**: `src/classes/ScalarMath.ts`,
-  `SelCell.ts`, `SelCols.ts`, `SetValue.ts` (SetValue has no catalog entry at
-  all) — check `SelCellByFeature.ts`/`SelCellByIndex.ts` (same 29-line stub
-  shape) for reachability before deleting; `mkClassList.py`/
-  `generateClassList.mjs` may reference them.
-- **Acceptance**: per-fix tests where seams exist (bridge emit shape,
-  LoadJson upload refusal, DataInfo current); `npx vue-tsc --noEmit` +
-  `npx vitest run` green; catalog info language synced de/en.
-
 ## 16. Story rebuild story-tpKa1 with the live agent — DONE 2026-12-19
 
 - **Result**: `public/assets/stories/story-tpKa1-v2.json` saved and
@@ -107,6 +52,24 @@ fixes; natural next session.
   role). Harness scripts in /tmp/opencode/storyagent*.mjs; state dumps +
   report in /tmp/opencode/story3*.
 
+## 17. Revisit the DataInfo fillna settings (owner, follow-up of
+   apply-node-review-fixes)
+
+- **What**: the fill option now holds the FILL VALUE (configured 4 -> NA
+  cells become 4; 0 = off/default; popover `.value` + agent-seam `.current`
+  kept in sync by the dual-field write in `DataInfo.configure`). The owner
+  wants to revisit these settings later — candidate angles: min/max or
+  sanity guidance for large/negative fill values, whether the popover
+  prefill should echo the `.current` on re-open, NA handling for text
+  columns (currently untouched NaN rows), and whether the NA-blocks-describe
+  catch-path alert should become a captured node warning like the loaders.
+- **Pointers**: `src/classes/DataInfo.ts` (cfg block, configure dual write,
+  fill gate in `updated`), spec requirement "DataInfo fill value semantics"
+  in `openspec/specs/data-engine/spec.md`, tests `tests/nodeReviewFixes.test.ts`
+  (fill-value block), recipe `dataset-stats-table` en/de.
+- **Acceptance**: an owner decision recorded; follow-up change only if a
+  specific behaviour changes.
+
 ## 1. Unused-declaration sweep, then land `noUnusedLocals/noUnusedParameters`
 
 - **What**: `npx vue-tsc --noEmit` with
@@ -149,75 +112,6 @@ fixes; natural next session.
   keep the first failing run's log, bisect the file pair that races.
 - **Acceptance**: either a deterministic test (fake timers/await) or a
   documented reproduce command and a skipped-tracked issue.
-
-## 5. Small-model quality is the agent bottleneck (ops, ongoing)
-
-- **What** (phase-08 handover item 1, updated): CPU-tier models
-  (nemotron-mini/granite-4b) are not good enough for the tool loop; the
-  client repair/extraction layers are finished but cannot compensate.
-  Practical paths: tool-capable local models (Mistral Small, bigger
-  granite/qwen with tool templates) or the hosted IONOS endpoint.
-- **Scope**: model selection is operator/ops; code work only when a
-  candidate fails on a specific protocol gap (that gap becomes a new
-  todo item with evidence).
-
-## 6. Live-test plan-card UX + expert review mode with a tool-capable model
-
-- **What** (phase-08 handover item 3): plan cards and the two
-  review-mode refinements (`UserStore.expert` per-step review) are
-  implemented but never exercised live. First thing to test once a
-  tool-capable model is configured (see item 5).
-- **Acceptance**: one live session documented in phase notes; follow-up
-  issues registered here.
-
-## 7. Agent recipes knowledge layer — grow only when verified live
-
-- **What** (phase-08 handover item 7, partly started 2026-12-12): the
-  curated de/en recipe JSON behind `list_recipes`/`get_recipe` is a
-  knowledge layer on the tool loop — add more recipes only when the
-  previous ones are verified live. Recipe `points-from-table` now
-  documents the xlsxreader strip semantics (2026-12-17,
-  `align-loadexcel-empty-strip`).
-- **Acceptance** per new recipe: live session evidence + equal en/de
-  step counts (`tests/agentRecipes.test.ts`).
-
-## 8. Security debt parked in split-06 (tfjs-node chain)
-
-- **REMAINING after the 2026-12-17 audit: nothing actionable — item
-  resolved.** The audit condition of the parked item is satisfied:
-  @tensorflow/tfjs (+ the dfconverters github dep whose tf/-node chain
-  carried critical `tar`, high `@mapbox/node-pre-gyp`, `adm-zip`)
-  was already dropped in split-06 (see the archived change's task 1.5);
-  re-verified 2026-12-17: zero tensorflow/tfjs artifacts in package.json,
-  package-lock.json, node_modules and rg tfjs-src (Kmeans/LinRegress ML
-  nodes compute with own implementations over dflib/echarts imports);
-  `npm audit` on the current tree reports **0 vulnerabilities**.
-- **What stays parked deliberately** (not tfjs-related, tracking only):
-  `jose@^4` (v4 line, JWT lib), `marked@^4` (v4 line, now print-path
-  parsing of model output), and the vendored tarballs (xlsxreader in-house,
-  SheetJS only as transitive leftover). If a future audit pass wants a
-  hardening item, upgrading those two majors is the natural candidate —
-  register as a new item at that point.
-
-## 9. dataPipes upstream: proper theme API (follow-up of
-   fix-pdf-pagination-and-dark-mode)
-
-- **What**: dark-mode flow-canvas theming currently buys into the pinned
-  dataPipes@0.2.2 internals: `src/services/flowTheme.ts` writes the
-  instance's runtime colour fields (`textColor`, `selectColor` — created
-  with `defineProperty(..., writable: true)` in the dist) behind a shape
-  guard that degrades to the light look if the internals change. A proper
-  upstream API would replace the guarded writes.
-- **How to resume**: in the dataPipes repo add a public
-  `setTheme(palette)` / constructor options (at least
-  `textColor`/`selectColor`, ideally `bgColor`/`borderColor` too), publish
-  a patch/minor release, bump the datencafe pin
-  (`semver:~0.2.2`), then simplify `flowTheme.ts` + the
-  `PipelineCanvas.applyTheme` passthrough to the plain call (keep the
-  light-export toggle in `WorkFlow.exportPngLight`).
-- **Acceptance**: canvas dark mode + light exports behave as before;
-  `flowTheme.test.ts` guard tests become the upstream API tests or are
-  dropped with the shim.
 
 ## 10b. iOS max-width media queries dead on the old iPhone (mystery)
 
@@ -373,6 +267,55 @@ fixes; natural next session.
   usability requirements. Residual: item 10 (device walk + dark glance).
 
 ## DONE records
+
+- **2026-12-19 — node-review follow-up fixes (todo item 15) implemented**:
+  OpenSpec change `apply-node-review-fixes` applied; per-observation status
+  marks live in `docs/node-function-review.md` ([FIXED] 1-6/8-10, [NO-OP] 7).
+  Archived as `openspec/changes/archive/2026-12-19-apply-node-review-fixes`
+(main specs synced: data-engine DataInfo-fill + loader-failure contracts,
+dataset-io single-bridge-signal contract, geo-nodes LoadGeo refusal; follow-up
+revisit registered as item 17). Details: catalog info texts corrected (randomgen/kmeanscluster/histoplot/
+  datainfo en+de + the datainfo fn text); LoadGeo standard validity check
+  (refuses non-FeatureCollections visibly with a captured warning, both URL
+  and upload paths); loader duplicate IFRAME emits removed (fetchFile owns
+  the signal; LoadExcel's own path now emits the correct {id, url} object);
+  bridge handler payload guard `bridgePayloadOk` + upload hint naming the
+  node and the `datencafe-<nodeId>-<name>` suggestion; LoadExcel upload
+  FileReader onerror surfaces read errors; LoadJson refuses .geojson uploads
+  with the loadgeo hint + captured warning; DataInfo fill option = the FILL
+  VALUE (configured 4 fills NA cells with 4; 0 = off; popover + agent-seam
+  fields kept in sync); dead stubs deleted (ScalarMath/SelCell/SelCols/
+  SetValue/SelCellByFeature/SelCellByIndex + NodeFactory cases). Recipe
+  dataset-stats-table en/de re-teaches {fillna: 4}; specs delta covers
+  data-engine (DataInfo fill semantics + loader failures visible),
+  dataset-io (single bridge signal, payload guard, upload hint) and geo-nodes
+  (LoadGeo refusal). Tests: tests/nodeReviewFixes.test.ts (13). Gates:
+  vue-tsc clean, full suite green. Live bridge smoke pending: next
+  serverless session (download hint shown + upload routes back).
+
+
+- **2026-12-19 — todos 5/6/8/9 closed (owner call)**:
+
+  5. Small-model bottleneck: RESOLVED via the hosted REMOTE tier — the
+     story-tpKa1 rebuild ran end-to-end on the deployment config's
+     deepinfra Qwen4-35B-A3B (multi-round plan/build with recipes + fn:
+     descriptions + loop guard). Remaining protocol learnings live in item
+     16a-c (salvo-cap recovery, drift fence, plan pin); local CPU models
+     stay insufficient — ops choice, revisit only with a protocol-gap
+     evidence item.
+  6. Plan-card UX: verified live in the story run (plan cards presented →
+     chip-gated approval → multi-round build executed; typed-ok inertness
+     holds in unit tests). NOT exercised: the UserStore.expert per-step
+     review chip — unit-tested only; fold its first live pass into the
+     next agent session.
+  8. Security debt (tfjs-node chain): resolved by the 2026-12-17 audit
+     (zero tf artifacts, npm audit 0); nothing actionable.
+  9. dataPipes theme API: owner decision — keep the guarded flowTheme
+     field-writes; the pin moved to datapipes ~0.4.0 (canvas resolution,
+     4a67695) and dark-mode + light exports re-verified there
+     (flowTheme.test.ts guard tests green in the 474/6 run). No upstream
+     setTheme API needed.
+
 
 - **2026-12-19 — node `function` descriptions + loop guard + story-tpKa1-v2
   (three delivers, archived)**:

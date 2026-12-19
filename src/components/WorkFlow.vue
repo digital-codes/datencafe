@@ -15,6 +15,7 @@ import { StorageTypes } from "@/services/GlobalDefs";
 // pipeline graph mapping + design-json flow shim
 import {
   bridgeName,
+  bridgePayloadOk,
   parseBridgeName,
 } from "@/services/dataBridge";
 import {
@@ -2394,16 +2395,27 @@ const iframeDownload = ref("");
 
 const openIframe = async (url: string, nodeId = "") => {
   console.log("Bridge download for", nodeId, url);
-  if (url == "") {
+  if (!bridgePayloadOk({ id: nodeId, url })) {
+    // malformed payload (historical bare-string double-emits): ignore it
+    // instead of clicking an undefined href — the object emit from
+    // DcNode.fetchFile step 3 is the one that counts
     showIframe.value = false;
   } else {
     // tag the download with the requesting node so the bridge upload is
     // routed back automatically (datencafe-<nodeId>-<name>)
-    iframeDownload.value = nodeId ? bridgeName(nodeId, url) : "";
+    const suggested = bridgeName(nodeId, url);
+    iframeDownload.value = nodeId ? suggested : "";
     iframeUrl.value = url;
     showIframe.value = true;
     await DelayTimer(200);
     linkIframe.value.click();
+    // upload hint (owner review obs. 5): the download alone left users
+    // without the "what now" — name the node and the routed filename
+    if (nodeId) {
+      alert(
+        `Bridge: download started. The file was suggested as "${suggested}" — upload it via node ${nodeId} (its upload/input) and the pipeline resumes automatically.`
+      );
+    }
   }
   await DelayTimer(500);
   return;

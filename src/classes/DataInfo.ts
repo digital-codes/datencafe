@@ -28,7 +28,9 @@ export class DataInfo extends DcNode {
     // may result in "undefined" ...
     const ports: string[] = ["A"]
     const edges: string[] = ["d"]
-    // fill na option
+    // fill na option — value = the FILL VALUE (owner review obs. 8, clarified
+    // 2026-12-19: a configured 4 fills NA cells with 4); 0 stays the off/
+    // default state. min/max clamps removed so any number can be used.
     const cfg = {
       pop: "value",
       options: [
@@ -36,9 +38,7 @@ export class DataInfo extends DcNode {
           id: "fillna",
           type: "number",
           label: "FILL",
-          value: "0",
-          min:"0",
-          max:"1"
+          value: "0"
         },
       ]
     }
@@ -56,7 +56,11 @@ export class DataInfo extends DcNode {
     // we know the config structure here, so can just use the index
     const config = this.config
     for (let i = 0; i < options.length; i++) {
+      // dual-field write: the value popover reads `.value` while the agent
+      // seam (mapCurrents) writes `.current` — keep both in sync so state,
+      // agent configuration and design export agree (owner review obs. 8)
       config.options[i].value = options[i]
+      config.options[i].current = options[i]
     }
     // update
     this.config = config // update config
@@ -75,10 +79,13 @@ export class DataInfo extends DcNode {
     DcNode.print(src + " updated " + this.id + ": " + String(this.updCnt))
     const dt = await DcNode.providers.getDataById(src)
     const df = await new DcNode.dfd.DataFrame(dt)
-    // check fillna
-    if (this.config.options[0].value != "0") {
-      // NA values prevent describe!
-      df.fillNA(0)
+    // check fillna: the configured value IS the fill value (0 = off)
+    const fillOpt = this.config.options[0]
+    const fillValue = Number(fillOpt.current !== undefined && fillOpt.current !== "" ? fillOpt.current : fillOpt.value ?? "0")
+    if (Number.isFinite(fillValue) && fillValue !== 0) {
+      // NA values prevent describe — fill with the configured value (owner
+      // clarification 2026-12-19: a given 4 means empty cells become 4)
+      df.fillNA(fillValue)
     }
     // simple plot is missing row dlabels
     //df.describe().plot(divId).table()
@@ -116,7 +123,7 @@ export class DataInfo extends DcNode {
       await DelayTimer(20)
       await this.messaging.emit(DcNode.signals.UPDPREFIX as string + this.id)
     } catch (e) {
-      alert("Try to set 'FILL' option")
+      alert("Description failed — check the FILL option (fill value, 0 = off)")
       return
     }
 

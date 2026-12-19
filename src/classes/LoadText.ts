@@ -108,7 +108,7 @@ export class LoadText extends DcNode {
     const fetchResult = await DcNode.fetchFile(url, "text", this.id)
     if (!fetchResult.success) {
       alert("URL cannot be loaded directly. Log in or load locally");
-      await super.messaging.emit(DcNode.signals.URLOADPREFIX, url)
+      // (bridge signal owned by DcNode.fetchFile step 3 — no duplicate emit here)
     } else {
       // bytes on purpose: the text-level fetch would hardcode UTF-8 and
       // never reach the windows-1252 fallback

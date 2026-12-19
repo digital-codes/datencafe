@@ -172,14 +172,14 @@
     "implemented": true,
     "thumb": "/img/widgets/DataInfo.png",
     "consent": false,
-    "function": "datainfo(A): statistics frame, input data untouched. Output: column Type = [count, mean, std, median, min, max, 10%, 25%, 75%, 90%] plus one column per input column — numeric columns get count/mean/std/median/quantiles (linear interpolation), non-numeric columns get NaN rows. Option fillna (default 0): any non-0 value first replaces NAs with 0 (NA values block describe).",
+    "function": "datainfo(A): statistics frame, input data untouched. Output: column Type = [count, mean, std, median, min, max, 10%, 25%, 75%, 90%] plus one column per input column — numeric columns get count/mean/std/median/quantiles (linear interpolation), non-numeric columns get NaN rows. Option fillna (default 0) = the FILL VALUE: any non-0 number replaces NA cells with exactly that number before describe (0 = off, no fill).",
     "en": {
       "label": "Date description",
-      "info": "Pass-through: builds a describe-statistics view (count, mean, std, median, min, max and the 10/25/75/90 percentiles per numeric column). Data itself unchanged."
+      "info": "Statistics frame, input data unchanged: column Type holds [count, mean, std, median, min, max, 10/25/75/90 percentiles] and each input column gets one statistics column. Fill option = the fill VALUE (0 = off): NA cells in numeric columns are replaced with that number before describe."
     },
     "de": {
       "label": "Datenbeschreibung",
-      "info": "Durchreich-Knoten: ergänzt eine Beschreibungs-Statistik (count, mean, std, median, min, max und die 10/25/75/90-Perzentile je numerischer Spalte). Die Daten selbst bleiben unverändert."
+      "info": "Statistik-Tabelle, Eingabedaten unverändert: Spalte Type hält [count, mean, std, median, min, max, 10/25/75/90-Perzentile], je Eingabespalte kommt eine Statistikspalte dazu. Fill-Option = der FÜLLWERT (0 = aus): NA-Zellen numerischer Spalten werden vor describe durch diesen Wert ersetzt."
     },
     "expert": false,
     "exturl": false,
@@ -289,11 +289,11 @@
     "function": "histoplot(A): histogram of ONE numeric column. Option xaxis (select, default = LAST column) falls back to the first numeric column when a text column is chosen (the correction is written back into the option). Bin count is computed, not configured: Freedman-Diaconis with Sturges fallback, capped at 50. No output port.",
     "en": {
       "label": "Histogram",
-      "info": "Histogram of ONE numeric column (column option), binned by the bins option. No outgoing port."
+      "info": "Histogram of ONE numeric column: option xaxis (default LAST column, falls back to the first numeric column); the bin count is computed automatically (Freedman-Diaconis, capped 50). No output port."
     },
     "de": {
       "label": "Histogramm",
-      "info": "Histogramm über EINE numerische Spalte (Option column), Bins über die Option bins. Kein ausgehender Port."
+      "info": "Histogramm über EINE numerische Spalte: Option xaxis (Standard = letzte Spalte, weicht auf die erste numerische Spalte aus); die Bin-Anzahl wird automatisch berechnet (Freedman-Diaconis, gedeckelt bei 50). Kein ausgehender Port."
     },
     "expert": true,
     "exturl": false,
@@ -327,11 +327,11 @@
     "function": "kmeanscluster(A): k-means on the two numeric option columns, drawn as a scatter. Options xaxis/yaxis (defaults LAST/FIRST column, numeric fallback keeps y != x) and clusters k (default 3, range 2-5). Initial centroids are k random points, Euclidean distance, a FIXED 10 iterations (no convergence loop). Renders per-cluster point series plus black diamond centroids. Nothing is published — the data gains no cluster column. No output port.",
     "en": {
       "label": "Clustering (K-Means)",
-      "info": "k-means clustering on numeric columns (k + column options); adds a cluster label column. No outgoing port."
+      "info": "k-means clustering on two numeric option columns (xaxis/yaxis, k = 2-5, default 3), drawn as a scatter with centroids. Nothing is published - the data gains no cluster column. No outgoing port."
     },
     "de": {
       "label": "Klassifzierung (K-Means)",
-      "info": "k-Means-Clustering über numerische Spalten (k- und Spaltenoptionen); ergänzt eine Cluster-Label-Spalte. Kein ausgehender Port."
+      "info": "k-Means-Clustering über zwei numerische Optionsspalten (xaxis/yaxis, k = 2-5, Standard 3), gezeichnet als Streudiagramm mit Zentroiden. Nichts wird publiziert - die Daten erhalten keine Cluster-Spalte. Kein ausgehender Port."
     },
     "expert": true,
     "exturl": false,
@@ -815,11 +815,11 @@
     "function": "randomgen: synthetic data source, no input. Options: cols = numeric columns 1-5 (default 1), text = text columns 0-1 (default 1), rows 1-30 (default 10), period seconds 1-60 (default 5), run 0/1 (default 0). With run=1 it publishes a fresh table every period seconds: COL1..COLn random floats 0-100 and TCOL1..TCOLm random 5-character strings; each tick REPLACES the whole output. run=0 stops and clears it. No seed option (not reproducible).",
     "en": {
       "label": "Random Data Generator",
-      "info": "Random data generator (seed option) - small synthetic tables for demos. No incoming port."
+      "info": "Random data generator (no seed, not reproducible) - small synthetic tables, each tick REPLACES the whole output. No incoming port."
     },
     "de": {
       "label": "Zufallsdaten Generator",
-      "info": "Zufalls-Datengenerator (Seed-Option) - kleine synthetische Tabellen für Demos. Kein eingehender Port."
+      "info": "Zufalls-Datengenerator (kein Seed, nicht reproduzierbar) - kleine synthetische Tabellen; jeder Tick ERSETZT die Gesamtausgabe. Kein eingehender Port."
     },
     "expert": false,
     "exturl": false,

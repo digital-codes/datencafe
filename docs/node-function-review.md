@@ -68,43 +68,44 @@ observable contract and the residual behaviour is listed below.
 
 ## Code observations surfaced while verifying the texts
 
-(Owner review 2026-12-19: each observation carries the owner's decided
-**Solution**; the actionable ones are registered in `docs/todo.md` as
-follow-up work and are NOT part of this documentation change.)
+(Owner review 2026-12-19; the recorded **Solution**s were implemented in
+OpenSpec change `apply-node-review-fixes`. Status per observation:
+[FIXED] = implemented in code, [INFO-TEXT] = catalog claim corrected,
+[NO-OP] = owner decision to leave as is.)
 
-1. `randomgen` catalog info claims a "(seed option)" — no such option exists.
+1. `randomgen` catalog info claims a "(seed option)" — no such option exists. [FIXED: INFO-TEXT]
    - **Solution** (owner): remove seed option.
-2. `kmeanscluster` info claims it "adds a cluster label column" — nothing is
+2. `kmeanscluster` info claims it "adds a cluster label column" — nothing is [FIXED: INFO-TEXT]
    published; the node is draw-only.
    - **Solution** (owner): remove claim.
-3. `histoplot` info mentions a "column" option and a "bins" option — actual
+3. `histoplot` info mentions a "column" option and a "bins" option — actual [FIXED: INFO-TEXT]
    option is `xaxis` (with numeric fallback) and binning is automatic.
    - **Solution** (owner): remove mention.
-4. `LoadGeo.ts:130` validity check is inverted; the "No Geo Feature
+4. `LoadGeo.ts:130` validity check is inverted; the "No Geo Feature [FIXED]
    Collection" alert is unreachable, a missing `type` throws instead.
    - **Solution** (owner): convert to standard error handling.
-5. Loader failure paths double-emit the manual-bridge IFRAME signal (bare url
+5. Loader failure paths double-emit the manual-bridge IFRAME signal (bare url [FIXED]
    string after fetchFile's `{id, url}` payload).
    - **Solution** (owner): it currently does not work at all. Fix the
      duplicate signal and insert correct id and url values; make sure the
      download is actually clicked AND a hint is displayed to use the upload
      feature on the node with the suggested file id.
-6. `LoadExcel` upload `FileReader` has no `onerror` — a read error never
+6. `LoadExcel` upload `FileReader` has no `onerror` — a read error never [FIXED]
    resolves.
    - **Solution** (owner): add error handler.
-7. `RealTime` rows/keys are static and shared across instances.
+7. `RealTime` rows/keys are static and shared across instances. [NO-OP]
    - **Solution** (owner): leave as is — RealTime depends on the server
      implementation.
-8. `DataInfo` writes the configured fill value into `.value` (not `.current`);
+8. `DataInfo` writes the configured fill value into `.value` (not `.current`); [FIXED: fill-value semantics]
    any non-`0` bit triggers the same zero-fill.
    - **Solution** (owner): fix to take the actual non-0 value if given; fix
      target column. Owner clarification (2026-12-19): the configured value IS
      the value to fill in — a given 4 means empty cells are filled with 4.
-9. `LoadJson` upload accepts `.geojson` without the URL path's
+9. `LoadJson` upload accepts `.geojson` without the URL path's [FIXED]
    FeatureCollection refusal.
    - **Solution** (owner): a `.geojson` type should be rejected immediately
      with the use-geojson-loader hint (as per format detection).
-10. TS stubs `ScalarMath.ts` / `SelCell.ts` / `SelCols.ts` / `SetValue.ts`
+10. TS stubs `ScalarMath.ts` / `SelCell.ts` / `SelCols.ts` / `SetValue.ts` [FIXED: stubs deleted]
     exist but are not catalog entries (`SetValue` has no nodeTypes entry at
     all); the 14 `implemented: false` catalog classes carry no `function`.
     - **Solution** (owner): delete unused classes.

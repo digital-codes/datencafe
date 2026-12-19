@@ -87,7 +87,7 @@ export class LoadJson extends DcNode {
     const fetchResult = await DcNode.fetchFile(url, "json", this.id)
     if (!fetchResult.success) {
       alert("URL cannot be loaded directly. Log in or load locally");
-      await super.messaging.emit(DcNode.signals.URLOADPREFIX, url)
+      // (bridge signal owned by DcNode.fetchFile step 3 — no duplicate emit here)
       return;
     }
     if ((Object.keys(fetchResult.data).includes("type")) && (fetchResult.data.type.toLowerCase() == "FeatureCollection".toLowerCase() )) {
@@ -128,7 +128,21 @@ export class LoadJson extends DcNode {
       throw new Error("Invalid upload");
     }
     const name = file[0].name;
-    if (!(name.endsWith(".json") || name.endsWith(".geojson"))) {
+    if (name.endsWith(".geojson")) {
+      // owner review obs. 9: the URL path refuses FeatureCollections, the
+      // upload path must equally refuse geo packages (same hint, no publish)
+      alert("Use GeoJson loader");
+      console.warn("loadjson upload: .geojson refused -> loadgeo (warning captured in meta)");
+      try {
+        const wmeta = await DcNode.providers.getMeta(this.id ?? super.id)
+        wmeta.warning = "FeatureCollection refused — this is GeoJSON: use the loadgeo loader (GeoJSON-Loader), not loadjson"
+        await DcNode.providers.setMeta(this.id ?? super.id, wmeta)
+      } catch {
+        /* provider not registered yet */
+      }
+      return;
+    }
+    if (!name.endsWith(".json")) {
       alert("Not a JSON/GeoJSON file?");
       return;
     }

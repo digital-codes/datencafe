@@ -111,7 +111,7 @@ export class LoadCsv extends DcNode {
     const fetchResult = await DcNode.fetchFile(url, "csv", this.id)
     if (!fetchResult.success) {
       alert("URL cannot be loaded directly. Log in or load locally");
-      await super.messaging.emit(DcNode.signals.URLOADPREFIX, url)
+      // (bridge signal owned by DcNode.fetchFile step 3 — no duplicate emit here)
     } else {
       const text = typeof fetchResult.data === "string" ? fetchResult.data : new TextDecoder().decode(fetchResult.data)
       this.df = this.csvFrame(text)

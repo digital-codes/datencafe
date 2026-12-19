@@ -27,3 +27,18 @@ export function parseBridgeName(name: string): { nodeId: string; rest: string } 
   if (!m) return null;
   return { nodeId: m[1], rest: m[2] };
 }
+
+// payload guard for the bridge handler (owner review obs. 5): the bridge
+// signal must carry an object payload {id, url} with a usable url — earlier
+// loaders double-emitted a bare url string, and the handler's `url == ""`
+// check let `undefined` through to a garbage download click. Exported for
+// tests.
+export function bridgePayloadOk(
+  payload: unknown
+): payload is { id: string; url: string } {
+  if (payload === null || typeof payload !== "object") return false;
+  const p = payload as Record<string, unknown>;
+  if (typeof p.url !== "string" || p.url.trim() === "") return false;
+  if (typeof p.id !== "string" || p.id.trim() === "") return false;
+  return true;
+}

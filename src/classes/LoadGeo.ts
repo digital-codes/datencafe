@@ -97,7 +97,7 @@ export class LoadGeo extends DcNode {
     const fetchResult = await DcNode.fetchFile(url, "json", this.id)
     if (!fetchResult.success) {
       alert("URL cannot be loaded directly. Log in or load locally");
-      await super.messaging.emit(DcNode.signals.URLOADPREFIX, url)
+      // (bridge signal owned by DcNode.fetchFile step 3 — no duplicate emit here)
       return;
     }
     await this.saveContent(fetchResult.data)
@@ -127,15 +127,33 @@ export class LoadGeo extends DcNode {
   }
   // save the stuff, if geojson
   async saveContent (data:any) {
-    if (!(Object.keys(data).includes("type")) && (data.type.toLowerCase() == "FeatureCollection".toLowerCase())) {
+    // standard validity check (owner review obs. 4): refuse anything that is
+    // not a GeoJSON FeatureCollection — the old inverted check was dead code
+    // (missing 'type' crashed with a TypeError, other types slipped through)
+    const isFc = Object.keys(data ?? {}).includes("type")
+      && String(data.type).toLowerCase() === "featurecollection";
+    if (!isFc || !Array.isArray(data.features)) {
+      console.warn("loadgeo: refused — not a GeoJSON FeatureCollection");
       alert("No Geo Feature Collection");
+      try {
+        // captured node warning: visible to getState/getPreview/peek AND the
+        // agent loop (same pattern as the loadjson refusal)
+        if (!(await DcNode.providers.exists(this.id ?? super.id))) {
+          await DcNode.providers.add(this.id ?? super.id, true);
+        }
+        const wmeta = await DcNode.providers.getMeta(this.id ?? super.id)
+        wmeta.warning = "No Geo Feature Collection — use loadgeo only for GeoJSON FeatureCollections"
+        await DcNode.providers.setMeta(this.id ?? super.id, wmeta)
+      } catch {
+        /* provider unavailable: the alert already surfaced it */
+      }
       return;
     }
     if (!(await DcNode.providers.exists(this.id))) {
       // create item in pubstore if not exists
       await DcNode.providers.add(this.id, true); // file loaders are root nodes
     }
-    // Check number of features and truncate to first 50
+    // features beyond the cap are truncated (stale "first 50" comment gone)
     const features = data.features;
     const maxFeatures = 1000;
     if (features.length > maxFeatures) {
