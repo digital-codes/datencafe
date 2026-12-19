@@ -25,7 +25,9 @@
   tool-schema reset of the php empty-map round-trip `properties: []`). The
   eval diff was applied to `public/php/agentChat.php` and REVERTED after the
   tests per owner instruction; reference copy with all parts:
-  `/tmp/opencode/modeltest/backup/agentChat.php.eval-final.php`.
+  `/tmp/opencode/modeltest/backup/agentChat.php.eval-final.php`; durable
+  in-repo copy with the five-part header note:
+  `tools/agentChatRemoteTest.php`.
   `config.ini` + `users.csv` restored byte-identical (sha256 verified).
 - **Owner decision pending**: keep the adapted relay as the `[REMOTE-TEST]`
   tier implementation (role `test`) or leave mistral out until its build

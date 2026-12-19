@@ -38,7 +38,8 @@ never saw them):
 An eval relay adaptation stack (documented, applied to
 `public/php/agentChat.php` for this test, REVERTED afterwards per owner
 instruction — reference copy kept at
-`/tmp/opencode/modeltest/backup/agentChat.php.eval-final.php`; diff re-appliable):
+`/tmp/opencode/modeltest/backup/agentChat.php.eval-final.php` (durable copy:
+`tools/agentChatRemoteTest.php`, header note lists all five parts); diff re-appliable):
 
 - `[REMOTE-TEST]` tier wiring: `role: "test"` routes to the section
   (users.csv `name,bcrypt,test` or a minted role-test token — used here),
@@ -170,6 +171,7 @@ content normalization so the pane never sees it.
   -msgs.json, -report.json, -export.json, PNGs (tag = nano/flash/qwen/nano2/flash2)
 - Relay reference (eval adaptation stack, reverted from the repo):
   /tmp/opencode/modeltest/backup/agentChat.php.eval-final.php
+  (durable copy: tools/agentChatRemoteTest.php)
 - Mistral API probes (temperature/3051, content blocks, salvo 3230, trailing
   assistant 3230, tool schema 3260 diagnosis): /tmp/opencode/modeltest/runall.log
   context + agent.log excerpts (debug-enabled), badge/model evidence in
