@@ -44,18 +44,22 @@ head  = lines[i+2 .. data0-1] all of which start with ';'  // 2 rows observed
   former `?service=file` CSV streaming is removed (explicit service-list
   error); `?service=data` keeps the danfo-agnostic preview envelope; the
   head helper feeds ONLY the json service now.
-- Response (danfo shape — `DataFrame({data, columns})` constructor):
-  `{"status":"ok","format":"genesis-json","code","language","title",
-  "columns":[…],"data":[[…]…],"rows":N,"attribution","loaderNote"}`
+- Response = a bare RECORD ARRAY (one object per row, column names as
+  keys, dflib `DataFrame(parsed)` ingests it natively — the app's
+  DataFrame class (dflib) does NOT take an envelope object; verified
+  live + in node with the repo's exact dflib 0.2.0):
+  `[{"Zeile": "1991", "Bundesländer (Baden-Württemberg)": "243370", …}]`
 - `genesisCall()`/gate/flock unchanged (add-proxy-domain-gate layer).
 
 ## Client wiring
 
 - `get_genesis_data` sets `loaderUrl`/`url` to
   `…/genesisData.php?service=json&name=<code>&language=<de|en>`; the
-  `loadjson` node ingests danfo-shape JSON with zero loader changes
-  (danfo accepts `{data, columns}`; `LoadJson` already refuses GeoJSON
-  to the right loader).
+  `loadjson` node ingests the record array with zero loader changes
+  (`LoadJson` does `DataFrame(parsed)` — dflib's record input; `LoadJson`
+  already refuses GeoJSON to the right loader). Metadata (title/
+  attribution) rides the `data` service answer; the loadjson options set
+  attribution client-side as with every other loader.
 - Prompts: `get_genesis_data` description says "matching loader node
   (json)" instead of naming `loadcsv`; provenance wording unchanged.
 
@@ -70,15 +74,18 @@ wording; `config.ini.example` needs no change.
 1. Harness: `php -l` on the touched files; live probes for both table
    shapes through the local php server.
 2. Live smoke (local php -S + minted dev JWT):
-   - `82111-0010` `service=json` → `"rows":35`, 17 columns
-     (`Zeile` + `Bundesländer (Baden-Württemberg)` …
-     `Bundesländer (Thüringen)`), numeric value strings, no stray
-     Länder label row in `data`.
-   - `61111-0001` `service=json` → `"rows":35`, 3 columns
-     (`Zeile`, `Verbraucherpreisindex (2020=100)`, `Veränderung zum
-     Vorjahr (in (%))`), first data row `["1991","61,9","."]`.
-   - `service=file` → explicit service-list error (retired); 401/400
-     paths still enforced.
+   - `82111-0010` `service=json` → bare record array, 35 records × 17
+     keys (`Zeile` + `Bundesländer (Baden-Württemberg)` …
+     `Bundesländer (Thüringen)`), Thüringen 1991 = 17185 (owner's
+     missing column, now its own column), no label-row pollution.
+   - Ingestion = the app's own dflib 0.2.0 constructs
+     `DataFrame(records)` on both payloads (node): 35×17 / 35×3, dtypes
+     string (decimal-comma strings — same semantics as the CSV path
+     had), Thüringen column present.
+   - `61111-0001` `service=json` → 35 records × 3 keys, first
+     record `1991 / 61,9 / .`, last `2025 / 121,9 / +2,2`.
+   - `service=file` → explicit service-list error (405 open-gate for
+     GET, 400 named list for POST); 401/400 paths still enforced.
 3. Browser E2E (vite dev + playwright app runtime): `peek_dataset` on
    the json loader URL → `format: json`, columns = 17, 3 sample rows;
    `configureNode` provenance acceptance unchanged.

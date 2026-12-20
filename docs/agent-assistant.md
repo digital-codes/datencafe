@@ -59,14 +59,25 @@ retired its GET/SOAP methods 2025-07-15). Four GET `?service=` modes:
 - `data` (JWT): one table by exact code via `data/table` — the answer
   wraps the whole table as CSV text in `Object.Content`, parsed to a
   bounded preview (≤3 rows × ≤8 columns) plus counts and a same-origin
-  `loaderUrl` for the `loadcsv` node.
+  `loaderUrl` for the `loadjson` node.
 - `meta` (JWT): `metadata/statistic` passthrough.
-- `file` (open, GET): unzips the `data/tablefile` ZIP attachment,
-  strips the 6 flat-file head lines (line 5 column header + line 6
-  caption merge into ONE header row; footer notes cut) and streams the
-  clean CSV — the loader never needs a token; the destination data is
-  public and the code/language params are whitelisted. Deliberately
-  open like every other public CSV resource.
+- `json` (open, GET, the ONLY file-emitting service): normalizes the
+  `data/tablefile` ZIP flat file with a DATA-DRIVEN head algorithm and
+  answers a bare RECORD ARRAY (one object per row, column names as keys
+  — the loader payload `DataFrame(parsed)` record input takes) —
+  the standard `loadjson` node ingests it directly; the former CSV
+  `service=file` was retired (owner decision "nur json für genesis"; a
+  `file` call answers an explicit service-list error). Flat files are
+  NOT uniform: wide-Merkmal tables (82111-0010) repeat the variable name
+  in every names cell (`Bundesländer` ×16) and carry the real column
+  labels in an extra `;`-led row; the parser detects the `;`-led head
+  run by structure (any length), prefixes the labels with the one
+  distinct category value (`Bundesländer (Baden-Württemberg)` …
+  `Bundesländer (Thüringen)`), keeps the label row OUT of the data and
+  suffixes duplicate headers deterministically — narrow tables
+  (61111-0001) keep today's merged headers. Verdict on the remembered
+  alternative: the API has no per-column label JSON and no `flatcsv`
+  format (verified: Code 24), so the bridge is the normalizer.
 
 **No disk cache (add-proxy-domain-gate):** every gated call downloads
 live, serialized under flock (the destatis policy terminates >3

@@ -183,8 +183,8 @@ entries for every call and undoable steps. Beyond the open-data portals
 it searches the official GENESIS-Online database of the Statistische
 Bundesamt live (anonymous term search over tables/statistics; a
 `get_genesis_data` call fetches one table through a server-gated bridge
-into a bounded preview plus a same-origin CSV URL that the standard
-`loadcsv` node ingests — no catalog import, registration credentials
+into a bounded preview plus a same-origin JSON loader URL that the
+standard `loadjson` node ingests — no catalog import, registration credentials
 stay server-side in the deployment `config.ini`). Node semantics reach the
 assistant through per-node `function` texts in `src/assets/nodes/nodeTypes.json`
 — operational descriptions (pandas/SQL/NumPy notation; see

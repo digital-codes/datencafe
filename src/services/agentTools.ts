@@ -681,10 +681,11 @@ export function buildTools(): Tool[] {
       },
     },
     {
-      // GENESIS data path (add-genesis-live-search): the table code from a
-      // destatis search resolves through the same-origin JWT-gated bridge
-      // into a bounded preview + a SAME-ORIGIN loaderUrl the loadcsv node
-      // ingests byte-for-byte (the url key seeds provenance via
+      // GENESIS data path (add-genesis-live-search; add-genesis-json-out):
+      // the table code from a destatis search resolves through the
+      // same-origin JWT-gated bridge into a bounded preview + a SAME-ORIGIN
+      // loaderUrl (service=json — danfo {data,columns} shape) the loadjson
+      // node ingests (the url key seeds provenance via
       // noteResultUrls; loaderUrl is an explicit alias beside it)
       name: "get_genesis_data",
       description: "",

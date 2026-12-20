@@ -40,11 +40,12 @@ client ingests it with the EXISTING `loadjson` node instead of
 - **New `?service=json` REPLACES `?service=file`** (owner decision
   2026-12-20: JSON only for genesis): the open CSV loader variant and
   its `text/csv` streaming are REMOVED. `service=json` (open too —
-  public derived data, strict param whitelist) answers danfo-shape JSON
-  `{"data": [[…]…], "columns": [Name, …], "attribution", "title",
-  "code", "language", "rows", "format": "genesis-json"}`, normalized
-  from the same parse. `loadjson` ingests it without any loader change
-  (danfo accepts `{data, columns}` natively).
+  public derived data, strict param whitelist) answers a BARE RECORD
+  ARRAY (one object per row, column names as keys — the app's
+  DataFrame class is dflib, which ingests records natively with zero
+  loader changes; an envelope object such as danfo's `{data, columns}`
+  would mis-parse as a column map). `loadjson` ingests it without any
+  loader change.
 - **`get_genesis_data` hands the loaderUrl as the `service=json`
   variant** (its preview keeps working as today); the agent prompt
   texts drop the "loadcsv node" wording for "the matching loader node

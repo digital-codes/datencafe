@@ -21,11 +21,12 @@ a head row with exactly ONE distinct non-empty value beyond the label
 column is a Merkmal/category row whose value PREFIXES the labels of the
 last head row, and the names+captions merge covers the remaining two-row
 shapes. The loader variant `?service=json` (open, like the retired
-`file` variant) answers danfo-shape JSON `{"data": [[…]…], "columns":
-[Name, …], "attribution", "title", "code", "language", "rows",
-"format": "genesis-json"}` normalized from the same parse; the CSV
-loader variant `service=file` is retired — json is the bridge's only
-file-emitting service.
+`file` variant) answers a bare RECORD ARRAY of row objects
+(`[{"Zeile": "1991", "Bundesländer (Baden-Württemberg)": …, …}]`,
+dflib `DataFrame(parsed)` ingests it natively with zero loader
+changes — the app's DataFrame class (dflib) does NOT take an envelope
+object); the CSV loader variant `service=file` is retired — json is
+the bridge's only file-emitting service.
 
 #### Scenario: Preview plus loader URL
 
@@ -46,19 +47,20 @@ file-emitting service.
 - **THEN** the normalized output carries ONE column per value with
   header `Bundesländer (Baden-Württemberg)` … `Bundesländer
   (Thüringen)`, the `Zeile` label column first, the label row is NOT a
-  data row, and `rows` counts only real periods
-- **AND** the `service=json` answer has `"rows": 35` and the Länder as
-  16 distinct columns, so a line over the years yields one series per
-  Bundesland
+  data row, and rows count only real periods
+- **AND** the `service=json` answer arrives as 35 record objects so a
+  line over the years yields one series per Bundesland
 
 #### Scenario: Loader ingestion without new node types
 
 - **WHEN** a `loadjson` node is configured with the returned loader URL
-- **THEN** the standard load stack ingests it (danfo-shaped
-  `{data, columns}`, `DcNode.fetchFile` pattern) — no new node class and
-  no loader change
-- **AND** the CSV loader variant `service=file` answers an explicit
-  error (service list: find, data, meta, json — no csv streaming)
+- **THEN** the standard load stack ingests it (bare record array,
+  `DcNode.fetchFile` pattern, `DataFrame(parsed)` record input) — no new
+  node class and no loader change
+- **AND** a wide-Merkmal table arrives as 17 named columns with
+  `Thüringen` as its own column (live-verified 35 rows, all 16 Länder
+  as `Bundesländer (…)`), and the CSV loader variant `service=file`
+  answers an explicit service-list error
 
 #### Scenario: Live download on every gated call
 

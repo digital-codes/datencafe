@@ -16,12 +16,12 @@ const { useDesignOps } = await import("@/services/designOps");
 
 const ctx = { actor: "agent" as const, writeAllowed: true };
 
-// fake design-ops sink (agentTools.test.ts pattern): only loadcsv matters
+// fake design-ops sink (agentTools.test.ts pattern): loadcsv/loadjson matter
 function makeSink(calls: string[]) {
   return {
     async addNode(type: string) {
       calls.push("addNode:" + type);
-      return type === "loadcsv" ? "N1" : null;
+      return type === "loadcsv" || type === "loadjson" ? "N1" : null;
     },
     async configureNode(id: string, currents: Record<string, unknown>) {
       calls.push(`configureNode:${id}:${JSON.stringify(Object.keys(currents))}`);
@@ -68,7 +68,7 @@ function stubFetch(handler: (url: string, init?: RequestInit) => Promise<Respons
 }
 
 const restBase = "https://genesis.destatis.de/genesisWS/rest/2020/find/find";
-const loaderUrl = "http://localhost/php/genesisData.php?service=file&name=61111-0001&language=de";
+const loaderUrl = "http://localhost/php/genesisData.php?service=json&name=61111-0001&language=de";
 
 beforeEach(() => {
   initTools();
@@ -198,7 +198,6 @@ describe("get_genesis_data tool", () => {
           attribution: "© Statistisches Bundesamt (Destatis), 2026",
           loaderUrl,
           url: loaderUrl,
-          cached: false,
           statusNote: "",
         }),
         { status: 200 }
@@ -245,7 +244,7 @@ describe("loader provenance for the genesis bridge url", () => {
     const calls: string[] = [];
     useDesignOps().register(makeSink(calls) as any);
     noteUrl(loaderUrl, "search"); // what the tool result seeding does
-    const added = await executeTool("addNode", { type: "loadcsv" }, ctx);
+    const added = await executeTool("addNode", { type: "loadjson" }, ctx);
     expect(added.ok).toBe(true);
     const conf = await executeTool("configureNode", { id: "N1", currents: { url: loaderUrl } }, ctx);
     expect(conf.ok).toBe(true);
@@ -255,10 +254,10 @@ describe("loader provenance for the genesis bridge url", () => {
   it("still refuses an invented genesis loader url that was never returned", async () => {
     const calls: string[] = [];
     useDesignOps().register(makeSink(calls) as any);
-    await executeTool("addNode", { type: "loadcsv" }, ctx);
+    await executeTool("addNode", { type: "loadjson" }, ctx);
     const conf = await executeTool(
       "configureNode",
-      { id: "N1", currents: { url: "http://localhost/php/genesisData.php?service=file&name=99999-9999&language=de" } },
+      { id: "N1", currents: { url: "http://localhost/php/genesisData.php?service=json&name=99999-9999&language=de" } },
       ctx
     );
     expect(conf.ok).toBe(false);
