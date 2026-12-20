@@ -20,11 +20,12 @@ the `Tabelle:` line), every intervening `;`-led row belongs to the head,
 a head row with exactly ONE distinct non-empty value beyond the label
 column is a Merkmal/category row whose value PREFIXES the labels of the
 last head row, and the names+captions merge covers the remaining two-row
-shapes. The loader variant `?service=json` (open like `service=file`)
-answers danfo-shape JSON `{"data": [[…]…], "columns": [Name, …],
-"attribution", "title", "code", "language", "rows", "format":
-"genesis-json"}` normalized from the same parse; the CSV variant stays
-byte-identical for tables without a wide Merkmal.
+shapes. The loader variant `?service=json` (open, like the retired
+`file` variant) answers danfo-shape JSON `{"data": [[…]…], "columns":
+[Name, …], "attribution", "title", "code", "language", "rows",
+"format": "genesis-json"}` normalized from the same parse; the CSV
+loader variant `service=file` is retired — json is the bridge's only
+file-emitting service.
 
 #### Scenario: Preview plus loader URL
 
@@ -56,9 +57,8 @@ byte-identical for tables without a wide Merkmal.
 - **THEN** the standard load stack ingests it (danfo-shaped
   `{data, columns}`, `DcNode.fetchFile` pattern) — no new node class and
   no loader change
-- **AND** the CSV variant stays available for tables without a wide
-  Merkmal, byte-identical to the previous head-strip (61111-0001 sha
-  unchanged)
+- **AND** the CSV loader variant `service=file` answers an explicit
+  error (service list: find, data, meta, json — no csv streaming)
 
 #### Scenario: Live download on every gated call
 

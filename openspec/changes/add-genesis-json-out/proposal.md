@@ -29,16 +29,18 @@ client ingests it with the EXISTING `loadjson` node instead of
 
 ## What changes
 
-- **`genesisData.php` generalizes the head handling** (one shared
-  helper for csv + json): rows split at the first data line (first cell
-  non-empty after the `Tabelle:` line), `;`-led head rows collected; a
-  head row with exactly ONE distinct non-empty value beyond the label
-  column is a category/Merkmal row and prefixes the labels from the
-  last head row (`Bundesländer (Baden-Württemberg)`); otherwise the
-  names+captions merge stays as today (61111 shape, byte-identical
-  output). The label row is part of the head, never a data row.
-- **New `?service=json`** (open like `file` — public derived data,
-  strict param whitelist): answers danfo-shape JSON
+- **`genesisData.php` generalizes the head handling** (one helper
+  feeding the json output): rows split at the first data line (first
+  cell non-empty after the `Tabelle:` line), `;`-led head rows
+  collected; a head row with exactly ONE distinct non-empty value beyond
+  the label column is a category/Merkmal row and prefixes the labels
+  from the last head row (`Bundesländer (Baden-Württemberg)`); otherwise
+  the names+captions merge stays as today (61111 shape). The label row
+  is part of the head, never a data row.
+- **New `?service=json` REPLACES `?service=file`** (owner decision
+  2026-12-20: JSON only for genesis): the open CSV loader variant and
+  its `text/csv` streaming are REMOVED. `service=json` (open too —
+  public derived data, strict param whitelist) answers danfo-shape JSON
   `{"data": [[…]…], "columns": [Name, …], "attribution", "title",
   "code", "language", "rows", "format": "genesis-json"}`, normalized
   from the same parse. `loadjson` ingests it without any loader change
@@ -52,15 +54,15 @@ client ingests it with the EXISTING `loadjson` node instead of
 
 ## Impact
 
-- `public/php/genesisData.php` (shared head helper + json service),
-  `src/services/agentTools.ts` (loaderUrl scheme + tool description),
-  `src/assets/agent/prompts.{de,en}.json`, docs. No new node, no
-  loader/danfo change, no config keys.
+- `public/php/genesisData.php` (shared head helper + json service,
+  file/csv service retired), `src/services/agentTools.ts` (loaderUrl
+  scheme + tool description), `src/assets/agent/prompts.{de,en}.json`,
+  docs. No new node, no loader/danfo change, no config keys.
 - Spec deltas: dataset-search (the genesis data path gains the json
-  service + the generalized head rule; the "6 head lines" scenario is
-  superseded).
-- Narrow tables (61111-0001) keep byte-identical CSV output (sha256
-  pinned in the live smoke); wide tables gain 17 clean columns.
+  service + the generalized head rule; the CSV `file` variant and the
+  "6 head lines" scenario are retired).
+- Wide tables gain 17 clean columns; all JSON shapes are verified live
+  in the smoke.
 
 ## Out of scope
 

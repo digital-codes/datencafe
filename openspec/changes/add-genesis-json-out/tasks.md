@@ -6,9 +6,9 @@
 
 ## 1. Bridge
 
-- [ ] 1.1 `public/php/genesisData.php`: replace `genesisCleanFlatfile()` with the data-driven head algorithm (data rows = first non-empty-col0 line after `Tabelle:`; `;`-led head rows collected; Merkmal/category row = a head row with exactly ONE distinct non-empty value beyond col0 → header `M (label)`; else names+captions merge; data-driven row count replaces the fixed 6-line rule) — shared return shape `{header, rows}` for csv + json.
-- [ ] 1.2 New `?service=json` (open like `file`): params `name`, `language` (strict whitelist); runs data/tablefile (datencsv) through the helper and answers danfo shape `{"status":"ok","format":"genesis-json","code","language","title","columns","data","rows","attribution"}`; CSV `file` output keeps byte-compat for narrow tables.
-- [ ] 1.3 Header comment + docblock updates: service list gains `json`, the "6 head lines" wording retires (data-driven), wide-Merkmal note.
+- [ ] 1.1 `public/php/genesisData.php`: replace `genesisCleanFlatfile()` with the data-driven head algorithm (data rows = first non-empty-col0 line after `Tabelle:`; `;`-led head rows collected; Merkmal/category row = a head row with exactly ONE distinct non-empty value beyond col0 → header `M (label)`; else names+captions merge; data-driven row count replaces the fixed 6-line rule) — one helper feeding the json service.
+- [ ] 1.2 `?service=json` REPLACES `?service=file` (owner decision: JSON only for genesis): params `name`, `language` (strict whitelist), open (no JWT) like the retired file service; answers danfo shape `{"status":"ok","format":"genesis-json","code","language","title","columns","data","rows","attribution"}`; the `file` case answers the explicit service-list error, its CSV streaming helper is removed.
+- [ ] 1.3 Header comment + docblock updates: service list `find|data|meta|json`, the "6 head lines"/"flat-file strip" wording retires (data-driven, json only), wide-Merkmal note.
 
 ## 2. Client
 
@@ -17,10 +17,10 @@
 
 ## 3. Docs
 
-- [ ] 3.1 `docs/agent-assistant.md`: bridge `json` service (open, danfo shape) + wide-Merkmal note (82111-0010 anatomy); retire the fixed-6-lines sentence.
+- [ ] 3.1 `docs/agent-assistant.md`: bridge `json` service (open, danfo shape, the ONLY file-emitting service; `file`/CSV retired) + wide-Merkmal note (82111-0010 anatomy); retire the fixed-6-lines sentence.
 
 ## 4. Verification
 
 - [ ] 4.1 `php -l` on touched php files; `npx vitest run`; `npx tsc -p tsconfig.json --noEmit`; `npm run build`.
-- [ ] 4.2 Live smoke (local php -S + dev JWT): 82111-0010 file → header `Zeile;Bundesländer (Baden-Württemberg);…`, 35 rows, no label-row pollution; 82111-0010 json → rows=35, 17 columns, numeric rows; 61111-0001 file → sha256 == 40cd8455… (narrow regression pin); json loader ingestion via the app runtime (`peek_dataset`) → format json + 17 columns; 401/400 paths still enforced.
+- [ ] 4.2 Live smoke (local php -S + dev JWT): 82111-0010 json → rows=35, 17 columns (`Zeile` + 16 `Bundesländer (…)`), numeric rows; 61111-0001 json → rows=35, 3 columns, first row `["1991","61,9","."]`; `service=file` → explicit service-list error; json loader ingestion via the app runtime (`peek_dataset`) → format json + 17 columns; 401/400 paths still enforced.
 - [ ] 4.3 Commit to the topic branch (no push — the user pushes), tick tasks; archive after the verification list is green.

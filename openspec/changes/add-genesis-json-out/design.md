@@ -14,7 +14,7 @@
 Conclusion: no API-side JSON-with-columns exists for arbitrary tables;
 the bridge must normalize.
 
-## Head algorithm (shared by csv + json, one helper)
+## Head algorithm (feeding the json service, one helper)
 
 ```
 lines = split(csv)
@@ -37,15 +37,16 @@ head  = lines[i+2 .. data0-1] all of which start with ';'  // 2 rows observed
 
 ## Service surface
 
-- `?service=json` joins `find|data|meta` (JWT) — NO: it is OPEN like
-  `?service=file` (the loader's direct GET carries no Authorization;
-  same doctrine: public derived destatis data, strict `code`/`language`
-  whitelist, no proxy surface). Params: `name`, `language`.
+- `?service=json` is the ONLY file-emitting service (owner decision
+  2026-12-20: JSON only for genesis) and is OPEN (the loader's direct
+  GET carries no Authorization; same doctrine: public derived destatis
+  data, strict `code`/`language` whitelist, no proxy surface). The
+  former `?service=file` CSV streaming is removed (explicit service-list
+  error); `?service=data` keeps the danfo-agnostic preview envelope; the
+  head helper feeds ONLY the json service now.
 - Response (danfo shape — `DataFrame({data, columns})` constructor):
   `{"status":"ok","format":"genesis-json","code","language","title",
   "columns":[…],"data":[[…]…],"rows":N,"attribution","loaderNote"}`
-- `?service=file` keeps the CSV output from the SAME helper — for
-  narrow tables byte-identical (regression-pinned by sha in the smoke).
 - `genesisCall()`/gate/flock unchanged (add-proxy-domain-gate layer).
 
 ## Client wiring
@@ -69,12 +70,15 @@ wording; `config.ini.example` needs no change.
 1. Harness: `php -l` on the touched files; live probes for both table
    shapes through the local php server.
 2. Live smoke (local php -S + minted dev JWT):
-   - `82111-0010` `service=file` → header `Zeile;Bundesländer
-     (Baden-Württemberg);…;Bundesländer (Thüringen)`, 35 data rows, no
-     stray Länder label row; `service=json` → `"rows":35`,
-     `"columns"` length 17, `data` rows numeric strings.
-   - `61111-0001` `service=file` → sha256 EQUAL to the previous
-     deployment reference (`40cd8455…`) — narrow-shape regression pin.
+   - `82111-0010` `service=json` → `"rows":35`, 17 columns
+     (`Zeile` + `Bundesländer (Baden-Württemberg)` …
+     `Bundesländer (Thüringen)`), numeric value strings, no stray
+     Länder label row in `data`.
+   - `61111-0001` `service=json` → `"rows":35`, 3 columns
+     (`Zeile`, `Verbraucherpreisindex (2020=100)`, `Veränderung zum
+     Vorjahr (in (%))`), first data row `["1991","61,9","."]`.
+   - `service=file` → explicit service-list error (retired); 401/400
+     paths still enforced.
 3. Browser E2E (vite dev + playwright app runtime): `peek_dataset` on
    the json loader URL → `format: json`, columns = 17, 3 sample rows;
    `configureNode` provenance acceptance unchanged.
