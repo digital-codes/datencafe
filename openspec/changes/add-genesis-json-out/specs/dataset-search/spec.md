@@ -50,7 +50,7 @@ byte-identical for tables without a wide Merkmal.
   16 distinct columns, so a line over the years yields one series per
   Bundesland
 
-#### Scenario: JSON loader ingestion without new node types
+#### Scenario: Loader ingestion without new node types
 
 - **WHEN** a `loadjson` node is configured with the returned loader URL
 - **THEN** the standard load stack ingests it (danfo-shaped
@@ -59,6 +59,13 @@ byte-identical for tables without a wide Merkmal.
 - **AND** the CSV variant stays available for tables without a wide
   Merkmal, byte-identical to the previous head-strip (61111-0001 sha
   unchanged)
+
+#### Scenario: Live download on every gated call
+
+- **WHEN** the same table code is requested twice
+- **THEN** both calls run a real destatis download serialized under
+  flock (the second waits at most 20 s or answers 503 "beschäftigt")
+- **AND** no `genesis_cache` directory is created or read
 
 #### Scenario: Anonymous caller on the gated path
 
