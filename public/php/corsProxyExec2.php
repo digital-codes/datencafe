@@ -157,6 +157,27 @@ if (!$verdict['ok']) {
     exit($verdict['msg']);
 }
 
+// domain gate (add-proxy-domain-gate): deny file first (403, deny beats
+// the allow-list), then the optional protected-domain mechanism — its
+// credentials attach as HTTP headers; a configured-but-broken mechanism
+// fails CLOSED (500 config error, no credential-less outbound request)
+$targetHost = (string) ($verdict['host'] ?? '');
+if (deniesHost(proxyDenyList(), $targetHost)) {
+    http_response_code(403);
+    exit('domain denied: ' . $targetHost);
+}
+$mechanism = domainMechanismFor($targetHost);
+$extraHeaders = [];
+if ($mechanism !== null) {
+    $cred = domainCredentials($mechanism);
+    if (!$cred['ok']) {
+        http_response_code(500);
+        header('Content-Type: application/json');
+        exit(json_encode(['error' => $cred['msg']]));
+    }
+    $extraHeaders = $cred['headers'];
+}
+
 // Get the content type of the requested resource
 //$mime_type = mime_content_type($url);
 
@@ -172,6 +193,11 @@ if ($fetchMode == 2) {
     curl_setopt($ch, CURLOPT_PROTOCOLS, CURLPROTO_HTTP | CURLPROTO_HTTPS);
     curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 10);
     curl_setopt($ch, CURLOPT_TIMEOUT, 30);
+    if ($extraHeaders !== []) {
+        // mechanism credentials for the protected target domain (the
+        // relay previously sent no custom headers at all)
+        curl_setopt($ch, CURLOPT_HTTPHEADER, $extraHeaders);
+    }
     $content = curl_exec($ch);
     curl_close($ch);
     // Output the content

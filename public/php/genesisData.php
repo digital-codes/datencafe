@@ -1,13 +1,19 @@
 <?php
 declare(strict_types=1);
 
-// genesisData.php (add-genesis-live-search): read-only bridge to the
-// GENESIS-Online RESTful/JSON API of the Statistische Bundesamt
-// (https://genesis.destatis.de/genesisWS/rest/2020 — POST-only,
-// x-www-form-urlencoded bodies; the credentials ride as HTTP HEADERS
-// username/password on every gated service, find/find is open).
-// The deployment config.ini [GENESIS] section (username/password, optional
-// api/cachedir/csvttl) never leaves the server.
+// genesisData.php (add-genesis-live-search, domain-gate + cache removal):
+// read-only bridge to the GENESIS-Online RESTful/JSON API of the
+// Statistische Bundesamt (https://genesis.destatis.de/genesisWS/rest/2020
+// — POST-only, x-www-form-urlencoded bodies; the credentials ride as HTTP
+// HEADERS username/password on every gated service, find/find is open).
+// The target host runs through the shared domain gate (proxyGuard.php):
+// a basedir/blacklist.txt entry refuses the bridge, and a config.ini
+// [DOMAINS] entry (e.g. "genesis.destatis.de = userpass:GENESIS") feeds
+// the credential section — a host WITHOUT a [DOMAINS] entry keeps the
+// previous direct [GENESIS] read, a configured-but-broken mechanism fails
+// closed (500 config error). NO disk cache: every gated call downloads
+// live (serialized under flock because the destatis policy terminates
+// >3 parallel requests).
 //
 // Services (GET ?service=..., JSON body like agentSearch):
 //   find  (JWT): anonymous passthrough to find/find — {term, category,
@@ -17,20 +23,17 @@ declare(strict_types=1);
 //   data  (JWT): {code (e.g. 61241-0001), language?} — calls data/table
 //          (default datencsv: Object.Content carries the whole table as
 //          CSV text) and answers a bounded preview + counts + loaderUrl
-//          + attribution; the live download is serialized (flock) and the
-//          preview cache rides the CSV cache (csvttl seconds, default
-//          86400) because the server policy (logincheck text) terminates
-//          >3 parallel / >15-min requests.
+//          + attribution.
 //   meta  (JWT): {code, language?} — passthrough to metadata/statistic.
 //   file  (NO JWT): GET-only loader bridge ?service=file&name=<code>&
 //          language=de|en — unzips the data/tablefile ZIP attachment,
 //          strips the 6 flat-file head lines (line 5 column header +
 //          line 6 caption merge into one header row) and serves a clean
 //          CSV (text/csv, CORS *). Deliberately open like every other
-//          public CSV resource: it streams only cached PUBLIC destatis
-//          data, contains no credentials, and the code/language params
-//          are strictly whitelisted (no proxy/SSRF surface). A cache
-//          miss without configured credentials answers 503.
+//          public CSV resource: it streams only PUBLIC destatis data,
+//          contains no credentials, and the code/language params are
+//          strictly whitelisted (no proxy/SSRF surface). Without
+//          configured credentials a live download answers 503.
 // Answers: {status:'ok', ...} or {status:'error', error:'<de message>'};
 // the gated services require the standard JWT (agentSearch pattern).
 
@@ -55,6 +58,8 @@ use Lcobucci\JWT\Validation\Constraint\SignedWith;
 require 'vendor/autoload.php';
 
 require_once __DIR__ . '/accessLib.php';
+// shared domain gate (add-proxy-domain-gate)
+require_once __DIR__ . '/proxyGuard.php';
 
 function genesisOut(array $payload, int $code = 200): void
 {
@@ -83,8 +88,24 @@ $GENESIS = is_array($INI['GENESIS'] ?? null) ? $INI['GENESIS'] : [];
 $API = preg_replace('#/$#', '', (string) ($GENESIS['api'] ?? 'https://genesis.destatis.de/genesisWS/rest/2020'));
 $GUSER = (string) ($GENESIS['username'] ?? '');
 $GPASS = (string) ($GENESIS['password'] ?? '');
-$CACHE_DIR = rtrim((string) ($GENESIS['cachedir'] ?? ''), '/') ?: (accessBasedir() . 'genesis_cache');
-$CSV_TTL = max(0, (int) ($GENESIS['csvttl'] ?? 86400));
+
+// domain gate (add-proxy-domain-gate): the API host deny-checks, then
+// optionally resolves a [DOMAINS] mechanism. No mechanism -> the direct
+// [GENESIS] read stays (the previous credential path); a configured
+// mechanism rides its resolved headers.
+$GHOST = strtolower((string) (parse_url($API, PHP_URL_HOST) ?: 'genesis.destatis.de'));
+if (deniesHost(proxyDenyList(), $GHOST)) {
+    genesisError('domain denied: ' . $GHOST, 403);
+}
+$GMECH = domainMechanismFor($GHOST);
+$GCRED = null;
+if ($GMECH !== null) {
+    $cred = domainCredentials($GMECH);
+    if (!$cred['ok']) {
+        genesisError('GENESIS-Domain-Konfiguration: ' . $cred['msg'], 500);
+    }
+    $GCRED = $cred['headers'];
+}
 
 // ---- request + param validation (strict whitelist, no proxy surface)
 
@@ -141,11 +162,11 @@ $body = $method === 'POST' ? (json_decode((string) file_get_contents('php://inpu
 // requests per account — serialize the data/meta/file fetches with a lock
 function genesisLock(): array
 {
-    global $CACHE_DIR;
-    if (!is_dir($CACHE_DIR) && !@mkdir($CACHE_DIR, 0775, true) && !is_dir($CACHE_DIR)) {
-        genesisError('Cache-Verzeichnis nicht anlegbar: ' . $CACHE_DIR, 500);
+    $path = accessBasedir() . 'genesis.lock';
+    $fh = fopen($path, 'c');
+    if ($fh === false) {
+        genesisError('Sperrdatei nicht anlegbar: ' . $path, 500);
     }
-    $fh = fopen($CACHE_DIR . '/.lock', 'c');
     $deadline = microtime(true) + 20.0;
     while (!flock($fh, LOCK_EX | LOCK_NB)) {
         if (microtime(true) > $deadline) {
@@ -164,19 +185,24 @@ function genesisUnlock(array $lock): void
     }
 }
 
-// POST urlencoded to destatis; header credentials only where granted
+// POST urlencoded to destatis; the mechanism headers ([DOMAINS]) take
+// precedence, the direct [GENESIS] read stays as the legacy path
 function genesisCall(string $path, array $form, bool $withCreds): array
 {
-    global $API, $GUSER, $GPASS;
+    global $API, $GUSER, $GPASS, $GCRED;
     $url = $API . $path;
     $ch = curl_init($url);
     $headers = ['Content-Type: application/x-www-form-urlencoded'];
     if ($withCreds) {
-        if ($GUSER === '' || $GPASS === '') {
-            genesisError('GENESIS-Konto nicht konfiguriert: [GENESIS] username/password in der Deployment-Config (config.ini) setzen — ohne Server nur die anonyme Suche', 503);
+        if ($GCRED !== null) {
+            $headers = array_merge($headers, $GCRED);
+        } else {
+            if ($GUSER === '' || $GPASS === '') {
+                genesisError('GENESIS-Konto nicht konfiguriert: [GENESIS] username/password in der Deployment-Config (config.ini) setzen — ohne Server nur die anonyme Suche', 503);
+            }
+            $headers[] = 'username: ' . $GUSER;
+            $headers[] = 'password: ' . $GPASS;
         }
-        $headers[] = 'username: ' . $GUSER;
-        $headers[] = 'password: ' . $GPASS;
     }
     curl_setopt_array($ch, [
         CURLOPT_POST => true,
@@ -212,12 +238,6 @@ function genesisCodeValid(string $code): void
     if (!preg_match('/^[0-9]{5}(?:-[0-9]{4,6})?$/', $code)) {
         genesisError('ungültiger Tabellen-Code "' . $code . '" (erwartet z.B. 61241-0001)', 400);
     }
-}
-
-function genesisCachePath(string $code, string $language): string
-{
-    global $CACHE_DIR;
-    return $CACHE_DIR . '/flat_' . preg_replace('/[^0-9]/', '_', $code) . '_' . $language . '.csv';
 }
 
 // unzip the one flat-file CSV out of the tablefile attachment
@@ -314,37 +334,22 @@ switch ($service) {
         genesisCodeValid($code);
         $fh = genesisLock()[0];
         try {
-            $cache = genesisCachePath($code, $language);
-            $cached = is_file($cache) && ($CSV_TTL === 0 || (time() - (int) filemtime($cache)) < $CSV_TTL);
-            if (!$cached) {
-                if ($GUSER === '' || $GPASS === '') {
-                    genesisError('GENESIS-Konto nicht konfiguriert: [GENESIS] username/password in der Deployment-Config (config.ini) setzen — ohne Server nur die anonyme Suche', 503);
-                }
-                $call = genesisCall('/data/table', [
-                    'name' => $code, 'area' => 'all',
-                    'compress' => 'false', 'transpose' => 'false', 'job' => 'false', 'language' => $language,
-                ], true);
-                $env = json_decode($call['body'], true);
-                if (!is_array($env)) genesisError('GENESIS-Tabelle antwortete ohne JSON', 502);
-                genesisStatusCheck($env);
-                $csv = (string) ($env['Object']['Content'] ?? '');
-                if ($csv === '') genesisError('die Tabelle enthält keine Daten (Object.Content leer)', 502);
-                @file_put_contents($cache, genesisCleanFlatfile($csv));
-                @file_put_contents($cache . '.meta', (string) json_encode([
-                    'code' => $code, 'language' => $language, 'code_status' => $env['Status'] ?? [],
-                    'copyright' => (string) ($env['Copyright'] ?? ''), 'fetched' => date('c'),
-                    'title' => (string) ($env['Object']['Structure']['Head']['Content'] ?? ''),
-                ], JSON_UNESCAPED_UNICODE));
-            } else {
-                $env = json_decode((string) @file_get_contents($cache . '.meta'), true) ?: [];
+            if ($GCRED === null && ($GUSER === '' || $GPASS === '')) {
+                genesisError('GENESIS-Konto nicht konfiguriert: [GENESIS] username/password in der Deployment-Config (config.ini) setzen — ohne Server nur die anonyme Suche', 503);
             }
+            $call = genesisCall('/data/table', [
+                'name' => $code, 'area' => 'all',
+                'compress' => 'false', 'transpose' => 'false', 'job' => 'false', 'language' => $language,
+            ], true);
+            $env = json_decode($call['body'], true);
+            if (!is_array($env)) genesisError('GENESIS-Tabelle antwortete ohne JSON', 502);
+            genesisStatusCheck($env);
+            $csv = (string) ($env['Object']['Content'] ?? '');
+            if ($csv === '') genesisError('die Tabelle enthält keine Daten (Object.Content leer)', 502);
+            $clean = genesisCleanFlatfile($csv);
         } finally {
             genesisUnlock([$fh]);
         }
-        // response fields always come from the sidecar (same keys for the
-        // fresh-download and the cached path)
-        $meta = json_decode((string) @file_get_contents($cache . '.meta'), true) ?: [];
-        $clean = (string) file_get_contents($cache);
         $lines = preg_split('/\r\n|\r|\n/', trim($clean)) ?: [];
         $header = str_getcsv((string) ($lines[0] ?? ''), ';');
         $rows = array_slice($lines, 1);
@@ -356,51 +361,39 @@ switch ($service) {
             'status' => 'ok',
             'code' => $code,
             'language' => $language,
-            'title' => (string) ($meta['title'] ?? ''),
+            'title' => (string) ($env['Object']['Structure']['Head']['Content'] ?? ''),
             'rows' => count($rows),
             'columns' => array_slice($header, 0, 12),
             'rowSample' => $preview,
-            'attribution' => (string) ($meta['copyright'] ?? '© Statistisches Bundesamt (Destatis), ' . date('Y')),
+            'attribution' => (string) ($env['Copyright'] ?? '© Statistisches Bundesamt (Destatis), ' . date('Y')),
             'loaderUrl' => $base . '/genesisData.php?service=file&name=' . rawurlencode($code) . '&language=' . $language,
             'url' => $base . '/genesisData.php?service=file&name=' . rawurlencode($code) . '&language=' . $language,
-            'cached' => $cached,
-            'statusNote' => (string) ($meta['code_status']['Content'] ?? ''),
+            'statusNote' => (string) ($env['Status']['Content'] ?? ''),
         ]);
 
     case 'file':
         if ($method !== 'GET') genesisError('nur GET', 405);
         $code = trim((string) ($_GET['name'] ?? ''));
         genesisCodeValid($code);
-        $cache = genesisCachePath($code, $language);
-        $cached = is_file($cache) && ($CSV_TTL === 0 || (time() - (int) filemtime($cache)) < $CSV_TTL);
-        if (!$cached) {
-            [$fh] = genesisLock();
-            try {
-                $cached = is_file($cache) && ($CSV_TTL === 0 || (time() - (int) filemtime($cache)) < $CSV_TTL);
-                if (!$cached) {
-                    $call = genesisCall('/data/tablefile', [
-                        'name' => $code, 'area' => 'all', 'compress' => 'false', 'transpose' => 'false',
-                        'contents' => 'false', 'format' => 'datencsv', 'quality' => 'upToDate', 'language' => $language,
-                    ], true);
-                    if ($call['ctype'] === '') genesisError('GENESIS-Download leer antwortet', 502);
-                    if (str_contains($call['ctype'], 'application/json')) {
-                        $env = json_decode($call['body'], true);
-                        genesisError('GENESIS-Download abgelehnt: ' . ($env['Content'] ?? $env['Status']['Content'] ?? 'unbekannt'), 502);
-                    }
-                    $csv = genesisCleanFlatfile(genesisFlatfileFromZip($call['body']));
-                    @file_put_contents($cache, $csv);
-                    @file_put_contents($cache . '.meta', (string) json_encode([
-                        'code' => $code, 'language' => $language, 'copyright' => '', 'fetched' => date('c'), 'title' => '',
-                    ], JSON_UNESCAPED_UNICODE));
-                }
-            } finally {
-                genesisUnlock([$fh]);
+        $fh = genesisLock()[0];
+        try {
+            $call = genesisCall('/data/tablefile', [
+                'name' => $code, 'area' => 'all', 'compress' => 'false', 'transpose' => 'false',
+                'contents' => 'false', 'format' => 'datencsv', 'quality' => 'upToDate', 'language' => $language,
+            ], true);
+            if ($call['ctype'] === '') genesisError('GENESIS-Download leer antwortet', 502);
+            if (str_contains($call['ctype'], 'application/json')) {
+                $env = json_decode($call['body'], true);
+                genesisError('GENESIS-Download abgelehnt: ' . ($env['Content'] ?? $env['Status']['Content'] ?? 'unbekannt'), 502);
             }
+            $csv = genesisCleanFlatfile(genesisFlatfileFromZip($call['body']));
+        } finally {
+            genesisUnlock([$fh]);
         }
         header('Content-Type: text/csv; charset=UTF-8');
         header('Content-Disposition: inline; filename="genesis-' . $code . '_' . $language . '.csv"');
-        header('Content-Length: ' . (string) filesize($cache));
-        exit((string) file_get_contents($cache));
+        header('Content-Length: ' . (string) strlen($csv));
+        exit($csv);
 
     default:
         genesisError('unbekannter Dienst: ' . $service . ' (erlaubt: find, data, meta, file)', 400);

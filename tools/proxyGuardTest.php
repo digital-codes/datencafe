@@ -55,4 +55,68 @@ expectVerdict('https://notexample.com/x',       false, 403, 'prefix lookalike re
 $bad = ['allowed_hosts' => ['*']];
 expectVerdict('http://10.0.0.1/x',              false, 403, 'allow-list cannot override private refusal', $bad);
 
+// ====================================================================
+// domain gate (add-proxy-domain-gate): deny file + [DOMAINS] mechanisms
+// ====================================================================
+
+// temp deny file (exact + dot subdomain + comments + scheme tolerance)
+$denyFile = tempnam(sys_get_temp_dir(), 'gd');
+file_put_contents($denyFile, "# deny list\nexample.org\n.bad.io\n# comment line\n\nhttps://strip-scheme.io/path\n", LOCK_EX);
+$deny = proxyDenyList($denyFile, '/tmp/');
+expect(count($deny) === 3, 'deny file parsed: host, .sub, scheme/path entry stripped (count ' . count($deny) . ')');
+expect(deniesHost($deny, 'example.org'), 'deny exact hit');
+expect(deniesHost($deny, 'sub.bad.io'), 'deny dot-subdomain hit');
+expect(!deniesHost($deny, 'example.com'), 'deny miss on lookalike');
+expect(proxyDenyList('/tmp/no-such-blacklist-' . getmypid()) === [], 'absent deny file = empty list (deny side opt-in)');
+
+// verdict-style checks stay intact: deny beats the allow-list, and a
+// non-listed host still verifies under the pinned list
+expectVerdict('https://example.org/x', true, 200, 'verdict itself still ok (deny acts at the relay layer)');
+
+// [DOMAINS] mechanism resolution (override ini, no real config read —
+// the override array replaces the FULL config: [DOMAINS] + sections)
+$cfg = [
+    'DOMAINS' => [
+        'genesis.destatis.de' => 'userpass:GENESIS',
+        'api.example.org' => 'bearer:TOK',
+        'y.io' => 'userpass',
+        'z.io' => 'userpass:EMPTY',
+        't.io' => 'bearer:EMPTY',
+    ],
+    'GENESIS' => ['username' => 'u1', 'password' => 'p1'],
+    'TOK' => ['token' => 'abc'],
+    'EMPTY' => [],
+];
+$userpass = domainMechanismFor('genesis.destatis.de', $cfg);
+expect($userpass !== null && $userpass['mechanism'] === 'userpass' && $userpass['section'] === 'GENESIS', 'userpass mechanism resolved');
+$cred = domainCredentials($userpass, $cfg);
+expect($cred['ok'] && $cred['headers'] === ['username: u1', 'password: p1'], 'userpass credentials attach as headers');
+$bearer = domainMechanismFor('api.example.org', $cfg);
+$bc = domainCredentials($bearer, $cfg);
+expect($bc['ok'] && $bc['headers'] === ['Authorization: Bearer abc'], 'bearer mechanism attaches the token header');
+expect(domainMechanismFor('other.example.net', $cfg) === null, 'unlisted host resolves no mechanism (relay as before)');
+$dotMech = domainMechanismFor('subs.destatis.de', ['DOMAINS' => ['.destatis.de' => 'userpass:GENESIS']]);
+expect($dotMech !== null && $dotMech['host'] === 'subs.destatis.de', 'leading-dot [DOMAINS] entry covers subdomains');
+// fail-closed: unknown mechanism, malformed value, incomplete section
+$unk = domainMechanismFor('x.io', ['DOMAINS' => ['x.io' => 'magic:SEC']]);
+$unkC = domainCredentials($unk);
+expect(!$unkC['ok'] && $unkC['code'] === 500 && str_contains($unkC['msg'], 'unknown credential mechanism'), 'unknown mechanism fails closed (500)');
+$mal = domainMechanismFor('y.io', $cfg);
+expect($mal['malformed'] === true && !domainCredentials($mal, $cfg)['ok'], 'malformed entry (no section) fails closed');
+$inc = domainCredentials(domainMechanismFor('z.io', $cfg), $cfg);
+expect(!$inc['ok'] && str_contains($inc['msg'], 'incomplete'), 'incomplete userpass section fails closed');
+$incT = domainCredentials(domainMechanismFor('t.io', $cfg), $cfg);
+expect(!$incT['ok'] && str_contains($incT['msg'], 'incomplete'), 'incomplete bearer section fails closed');
+
+@unlink($denyFile);
+
+function expect(bool $cond, string $label): void
+{
+    printf("%-58s %s\n", $label, $cond ? 'PASS' : 'FAIL');
+    if (!$cond) {
+        fwrite(STDERR, "failed: $label\n");
+        exit(1);
+    }
+}
+
 echo "all guard matrix cases passed\n";

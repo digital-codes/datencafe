@@ -62,22 +62,37 @@ retired its GET/SOAP methods 2025-07-15). Four GET `?service=` modes:
   `loaderUrl` for the `loadcsv` node.
 - `meta` (JWT): `metadata/statistic` passthrough.
 - `file` (open, GET): unzips the `data/tablefile` ZIP attachment,
-  strips the 6 flat-file head lines (title/statistic/region + column
-  header + caption merge into ONE header row; footer notes cut), and
-  streams the clean CSV — the loader never needs a token; the
-  destination data is public and the code/language params are
-  whitelisted. Deliberately open like every other public CSV resource.
+  strips the 6 flat-file head lines (line 5 column header + line 6
+  caption merge into ONE header row; footer notes cut) and streams the
+  clean CSV — the loader never needs a token; the destination data is
+  public and the code/language params are whitelisted. Deliberately
+  open like every other public CSV resource.
+
+**No disk cache (add-proxy-domain-gate):** every gated call downloads
+live, serialized under flock (the destatis policy terminates >3
+parallel requests; concurrent callers wait at most 20 s, then 503
+"beschäftigt"). The former `genesis_cache` directory and the
+`cachedir`/`csvttl` config keys are gone.
 
 Credentials live ONLY in deployment `config.ini` `[GENESIS]`
 (username/password — they ride as HTTP headers to destatis and never
 reach any browser; without the section the anonymous search still works
 and the gated calls answer the explicit
-"GENESIS-Konto nicht konfiguriert …" error). Downloads are serialized
-(flock) because the destatis policy terminates >3 parallel requests, and
-cached per table+language under `<basedir>/genesis_cache` (TTL
-`csvttl`, default 24 h). Live-verified shapes (header transport, envelope
-forms, flat-file layout, no paging/total) are recorded in the change
-archive `2026-12-20-add-genesis-live-search/design.md`.
+"GENESIS-Konto nicht konfiguriert …" error).
+
+**Domain gate:** both relays (`corsProxyExec2.php` and this bridge)
+resolve their target through `proxyGuard.php`. `basedir/blacklist.txt`
+(one hostname per line, `#` comments, leading dot = subdomains — only
+when the file exists) refuses a host with 403 BEFORE any outbound
+request; `config.ini [DOMAINS]` maps `host = mechanism:section`
+(`userpass:GENESIS` = the username/password headers of the `[GENESIS]`
+section — the destatis transport shape; `bearer:SECTION` = an
+`Authorization: Bearer` header from a `token` key) and unknown or
+incomplete mechanisms fail closed with a 500 config error. A host
+without an entry relays exactly as before. Live-verified API shapes
+(header transport, envelope forms, flat-file layout, no paging/total)
+are recorded in the archive
+`2026-12-20-add-genesis-live-search/design.md`.
 
 ## No-login in-browser engine: tested and removed (2026-12-18)
 
