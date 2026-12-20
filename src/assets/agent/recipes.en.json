@@ -104,7 +104,7 @@
         "addNode 'tableplot' and connectNode aggvalues -> tableplot to show the totals table.",
         "Verify with getPreview on tableplot: compare one key combination's total against the summed source rows of the stacked table, then report what was built."
       ],
-      "notes": "Never use grpitems for aggregation: it only emits the DISTINCT values of one column, it does NOT aggregate. The addcols Add-chain alternative (adding file B's value columns onto file A's result) works ONLY when all inputs have identical row counts AND identical key order — different row counts defer the update (nothing is published), a different ORDER fails SILENTLY (mislabelled totals); aggvalues is the robust keyed path. Fill strategies: 0 is sum-neutral, Backfill takes the next valid value, Forwardfill the previous; Group columns are never filled."
+      "notes": "Never use grpitems for aggregation: it only emits the DISTINCT values of one column, it does NOT aggregate. Totals over schema-identical files belong on the addrows stack + aggvalues (the robust keyed path). Row-wise column combination is the joindata INDEX mode (identical row counts AND identical key order required — differing row counts defer the update, a different ORDER fails silently with mislabelled columns); keyed row matching is the joindata KEYS mode. Element-wise arithmetic is dfmath. Fill strategies: 0 is sum-neutral, Backfill takes the next valid value, Forwardfill the previous; Group columns are never filled. A per-source label column (loadcsv label option, value = file-name stem) makes stacked frames groupable: set it on every loader, then addrows, then aggvalues with the label as Group."
     },
     {
       "id": "points-from-table",

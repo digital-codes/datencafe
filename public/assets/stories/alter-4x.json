@@ -102,9 +102,9 @@
         "visuals": {
           "shape": "roundrect",
           "border": "#000",
-          "icon": "/img/widgets/MergeData.png"
+          "icon": "/img/widgets/Concatenate.png"
         },
-        "classname": "addcols"
+        "classname": "addrows"
       },
       {
         "id": "N16",
@@ -115,9 +115,9 @@
         "visuals": {
           "shape": "roundrect",
           "border": "#000",
-          "icon": "/img/widgets/MergeData.png"
+          "icon": "/img/widgets/Concatenate.png"
         },
-        "classname": "addcols"
+        "classname": "addrows"
       },
       {
         "id": "N17",
@@ -128,9 +128,9 @@
         "visuals": {
           "shape": "roundrect",
           "border": "#000",
-          "icon": "/img/widgets/MergeData.png"
+          "icon": "/img/widgets/Concatenate.png"
         },
-        "classname": "addcols"
+        "classname": "addrows"
       },
       {
         "id": "N18",
@@ -334,7 +334,7 @@
     {
       "id": "N15",
       "name": "N15",
-      "classname": "addcols",
+      "classname": "addrows",
       "sigs": [
         {
           "signal": "UPD-N7",
@@ -347,30 +347,14 @@
       ],
       "config": {
         "pop": "mixed",
-        "options": [
-          {
-            "id": "op",
-            "type": "string",
-            "label": "Operation",
-            "select": true,
-            "value": [
-              "Join",
-              "Append",
-              "Add",
-              "Sub",
-              "Mul",
-              "Div"
-            ],
-            "current": "Add"
-          }
-        ]
+        "options": []
       },
       "specs": []
     },
     {
       "id": "N16",
       "name": "N16",
-      "classname": "addcols",
+      "classname": "addrows",
       "sigs": [
         {
           "signal": "UPD-N1",
@@ -383,30 +367,14 @@
       ],
       "config": {
         "pop": "mixed",
-        "options": [
-          {
-            "id": "op",
-            "type": "string",
-            "label": "Operation",
-            "select": true,
-            "value": [
-              "Join",
-              "Append",
-              "Add",
-              "Sub",
-              "Mul",
-              "Div"
-            ],
-            "current": "Add"
-          }
-        ]
+        "options": []
       },
       "specs": []
     },
     {
       "id": "N17",
       "name": "N17",
-      "classname": "addcols",
+      "classname": "addrows",
       "sigs": [
         {
           "signal": "UPD-N8",
@@ -419,23 +387,7 @@
       ],
       "config": {
         "pop": "mixed",
-        "options": [
-          {
-            "id": "op",
-            "type": "string",
-            "label": "Operation",
-            "select": true,
-            "value": [
-              "Join",
-              "Append",
-              "Add",
-              "Sub",
-              "Mul",
-              "Div"
-            ],
-            "current": "Add"
-          }
-        ]
+        "options": []
       },
       "specs": []
     },
@@ -29055,7 +29007,7 @@
     "link": "",
     "tags": [],
     "category": "",
-    "text": "",
+    "text": "\n",
     "agentTasks": []
   }
 }

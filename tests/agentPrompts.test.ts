@@ -22,7 +22,7 @@ describe("agent prompts contract", () => {
     for (const locale of ["en", "de"] as const) {
       const p = agentPrompts(locale);
       expect(p.system.length).toBeGreaterThan(50);
-      for (const stage of ["search", "scope", "plan", "build", "review"]) {
+      for (const stage of ["search", "scope", "plan", "review"]) {
         expect(p.stages[stage].length).toBeGreaterThan(30);
       }
       expect(p.texts.noServer.length).toBeGreaterThan(10);

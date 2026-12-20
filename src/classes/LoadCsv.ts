@@ -65,6 +65,12 @@ export class LoadCsv extends DcNode {
           type: "text",
           label: "Attrib.",
           value: ""
+        },
+        {
+          id: "label",
+          type: "text",
+          label: "Label",
+          value: ""
         }
       ]
     }
@@ -79,6 +85,8 @@ export class LoadCsv extends DcNode {
     for (let i = 0; i < options.length; i++) {
       config.options[i].value = options[i];
     }
+    // legacy 3-value callers (url/license/attribution) keep working —
+    // the label option stays at its default (off)
     // update
     this.config = config; // update config
     if (options[0] != "") {
@@ -118,6 +126,7 @@ export class LoadCsv extends DcNode {
         ? decodeText(toBytes(fetchResult.data))
         : decodeText(new Uint8Array(fetchResult.data))
       this.df = this.csvFrame(text)
+      this.applyLabel(this.stemFromName(url))
       this.df.print()
       DcNode.print(JSON.stringify(DcNode.dfd.ctypes(this.df)))
       if (!await DcNode.providers.exists(this.id)) {
@@ -147,6 +156,7 @@ export class LoadCsv extends DcNode {
     // bytes, not text: file.text() would hardcode UTF-8 and lose the
     // windows-1252 fallback for latin-1 column names/values
     this.df = this.csvFrame(decodeText(new Uint8Array(await file[0].arrayBuffer())))
+    this.applyLabel(this.stemFromName(name))
     this.df.print()
     DcNode.print(JSON.stringify(DcNode.dfd.ctypes(this.df)))
     if (!await DcNode.providers.exists(this.id)) {
@@ -157,8 +167,35 @@ export class LoadCsv extends DcNode {
     await super.messaging.emit(DcNode.signals.UPDPREFIX as string + this.id)
 
   }
-  private csvFrame(text: string) {
-    const rows: any[][] = parseCsv(text).filter((row: string[]) => row.some((cell: string) => cell.trim() !== ""))
+  // -------------------------------------------------------------
+  // label column (add-try-plan-and-loader-label): df["<name>"] =
+  // <file-name-stem>. The option text is the COLUMN NAME (empty = off —
+  // today's behavior), the constant VALUE is the machine-knowable part:
+  // the stem of the loaded URL / uploaded file name. Loaded columns keep
+  // their names — a name conflict skips the label column.
+  private labelName(): string {
+    const o = this.config.options.find((x: any) => x.id === "label");
+    return String(o?.value ?? "").trim();
+  }
+
+  private stemFromName(name: string): string {
+    const base = String(name ?? "").split("?")[0].split("#")[0].split("/").pop() ?? "";
+    return decodeURIComponent(base).replace(/\.[^.]*$/, "");
+  }
+
+  private applyLabel(stem: string): void {
+    const name = this.labelName();
+    if (name === "" || stem === "") return;
+    const rows = DcNode.dfd.toJSON(this.df) as any[];
+    if (!Array.isArray(rows) || rows.length === 0) return;
+    if (Object.keys(rows[0]).includes(name)) return; // loaded columns win
+    for (const row of rows) {
+      row[name] = stem;
+    }
+    this.df = new DcNode.dfd.DataFrame(rows as any);
+  }
+
+  private csvFrame(text: string) {    const rows: any[][] = parseCsv(text).filter((row: string[]) => row.some((cell: string) => cell.trim() !== ""))
     if (rows.length === 0) {
       return new DcNode.dfd.DataFrame()
     }

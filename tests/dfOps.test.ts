@@ -284,49 +284,110 @@ describe('dfops cold start (options build before first upstream tick)', () => {
 });
 
 // ---------------------------------------------------------------
-// AddCols merge-only cleanup (same change): no arithmetic picker
-// values, legacy operator selections land on the safe default.
+// joindata index mode (fold-addcols-into-joindata): the positional
+// combine folded into the combine node — parity block written from the
+// recorded outputs of the deleted positional combiner class (same inputs
+// → identical rows + column order), plus the method-default keys guard.
 
-async function makeAddCols(nodeId: string, dataA: Record<string, unknown[]>, dataB: Record<string, unknown[]>) {
+async function makeJoinData(nodeId: string, dataA: Record<string, unknown[]>, dataB: Record<string, unknown[]>) {
   const providers = await nodeProviders();
-  const { AddCols } = await import('@/classes/AddCols');
+  const { JoinData } = await import('@/classes/JoinData');
   for (const srcId of ['SRCA', 'SRCB']) {
     if (!(await providers.exists(srcId))) await providers.add(srcId, true);
   }
   await providers.update('SRCA', dataA, { storagetype: 'dataframe' });
   await providers.update('SRCB', dataB, { storagetype: 'dataframe' });
-  const node: any = new AddCols(nodeId, {});
+  const node: any = new JoinData(nodeId, {});
   node.msgOn('UPD-SRCA', 'A');
   node.msgOn('UPD-SRCB', 'B');
   return node;
 }
 
-describe('addcols merge-only (data-engine merge contract)', () => {
+const publishedRows = async (node: any) => {
+  const providers = await nodeProviders();
+  const out = await providers.getDataById(node.id);
+  // unpublished ids answer {} (not yet in the store) — treat as no rows
+  return Array.isArray(out) ? (out as Record<string, unknown>[]) : [];
+};
+
+describe('joindata index mode (fold-addcols-into-joindata)', () => {
   beforeEach(() => {
     setActivePinia(createPinia());
   });
 
-  it('numeric common columns offer merge values only (no Add/Sub/Mul/Div)', async () => {
-    const node = await makeAddCols('aclean1',
-      { Zahl: [1, 2], Person: [3, 4] },
-      { Zahl: [1, 2], Crew: [5, 6] });
+  it('the method option exists first and defaults to keys', async () => {
+    const node = await makeJoinData('jddefault1',
+      { Zeit: ['a', 'b'], Wert: [1, 2] },
+      { key: ['a'], C1: [10, 20] });
     await node.updated('UPD-SRCA');
-    expect(node.config.options.length).toEqual(3); // Zahl + Person_A + Crew_B
-    expect(option(node, 'Zahl').value).toEqual(['Ignore', 'Only-A', 'Only-B', 'Append']);
-    expect(option(node, 'Zahl').value.includes('Add')).toBe(false);
+    await new Promise((r) => setTimeout(r, DELAY));
+    // keyed frames differing in key column names rebuild the keys layout
+    expect(node.config.options[0].id).toBe('method');
+    expect(node.config.options[0].value).toEqual(['keys', 'index']);
+    expect(node.config.options[0].current).toBe('keys');
+    expect(node.config.options[1].id).toBe('mode');
   });
 
-  it('legacy operator selection falls back to Ignore on the rebuild', async () => {
-    const node = await makeAddCols('alegacy1',
-      { Zahl: [1, 2], Person: [3, 4] },
-      { Zahl: [1, 2], Crew: [5, 6] });
+  it('index combine of aligned frames matches the recorded positional output', async () => {
+    const node = await makeJoinData('jd1',
+      { COL1: [10, 20], COL2: [5, 6] },
+      { COL1: [10, 20], COL2: [7, 8] });
     await node.updated('UPD-SRCA');
-    // forge an imported legacy design selection with a removed operator
-    option(node, 'Zahl').current = 'Add';
-    // an import re-wire forces the schema rebuild (label set changes)
-    (await nodeProviders())
-      .update('SRCB', { Zahl: [1, 2], Crew: [5, 6], Extra: ['x', 'y'] } as any, { storagetype: 'dataframe' });
+    expect(node.config.options[0].current).toBe('keys'); // default shapes
+    // the method flip is a two-step UX: configure 1 rebuilds the index
+    // layout with fresh Ignore roles, configure 2 applies the picked roles
+    await node.configure(JSON.stringify(['index', 'Ignore', 'Ignore']));
+    await new Promise((r) => setTimeout(r, DELAY));
+    expect(node.config.options[0].current).toBe('index');
+    expect(option(node, 'COL1').value).toEqual(['Ignore', 'Only-A', 'Only-B', 'Append']);
+    expect(option(node, 'COL1').current).toBe('Ignore');
+    await node.configure(JSON.stringify(['index', 'Append', 'Append']));
+    await new Promise((r) => setTimeout(r, DELAY));
+    const rows = await publishedRows(node);
+    // recorded positional output: Append on COL1/COL2 emits both series;
+    // the dedupe suffix rides the GLOBAL series counter (verbatim former
+    // combiner behaviour: COL1, COL1_2, COL2, COL2_4)
+    expect(rows).toEqual([
+      { COL1: 10, COL1_2: 10, COL2: 5, COL2_4: 7 },
+      { COL1: 20, COL1_2: 20, COL2: 6, COL2_4: 8 },
+    ]);
+  });
+
+  it('one-sided columns appear as col_A/col_B and Append keeps the markers', async () => {
+    const node = await makeJoinData('jd2',
+      { COL1: [1, 2], Traffic: [7, 8] },
+      { COL1: [1, 2], Weather: [3, 4] });
     await node.updated('UPD-SRCA');
-    expect(option(node, 'Zahl').current).toBe('Ignore');
+    await node.configure(JSON.stringify(['index', 'Ignore', 'Ignore', 'Ignore']));
+    await new Promise((r) => setTimeout(r, DELAY));
+    expect(option(node, 'Traffic_A').value).toEqual(['Ignore', 'Append']);
+    await node.configure(JSON.stringify(['index', 'Ignore', 'Append', 'Append']));
+    await new Promise((r) => setTimeout(r, DELAY));
+    const rows = await publishedRows(node);
+    expect(rows).toEqual([
+      { Traffic_A: 7, Weather_B: 3 },
+      { Traffic_A: 8, Weather_B: 4 },
+    ]);
+    const opts = node.config.options as Array<{ label: string }>;
+    expect(opts.some((o) => o.label === 'Traffic_A')).toBe(true);
+    expect(opts.some((o) => o.label === 'Weather_B')).toBe(true);
+  });
+
+  it('a row-count mismatch defers without publishing', async () => {
+    const providers = await nodeProviders();
+    const node = await makeJoinData('jd3',
+      { COL1: [1, 2] },
+      { COL1: [1, 2, 3] });
+    await node.updated('UPD-SRCA');
+    // flip rebuild, then pick roles on unequal row counts -> no publish
+    await node.configure(JSON.stringify(['index', 'Ignore']));
+    await new Promise((r) => setTimeout(r, DELAY));
+    await node.configure(JSON.stringify(['index', 'Append']));
+    await new Promise((r) => setTimeout(r, DELAY));
+    const out = await publishedRows(node);
+    expect(out).toEqual([]);
+    // and the configured selections survived the deferral
+    expect(node.config.options[0].current).toBe('index');
+    expect(option(node, node.config.options[1].id).current).toBe('Append');
   });
 });

@@ -5,14 +5,14 @@
     "implemented": true,
     "thumb": "/img/widgets/CSVFile.png",
     "consent": false,
-    "function": "loadcsv(url, license?, attribution?): fetch the CSV (direct -> login proxy -> manual bridge), decode the bytes umlaut-safe (strict UTF-8, windows-1252 fallback — latin-1 column names/values arrive correct), sniff the delimiter (comma/semicolon/tab, RFC quoting), take row 1 as column names, coerce number-looking data cells, drop all-empty rows. Output: a DataFrame with ALL columns, dtypes inferred (int32 when all integers, else float32/string). Same path for .csv upload.",
+    "function": "loadcsv(url, license?, attribution?): fetch the CSV (direct -> login proxy -> manual bridge), decode the bytes umlaut-safe (strict UTF-8, windows-1252 fallback — latin-1 column names/values arrive correct), sniff the delimiter (comma/semicolon/tab, RFC quoting), take row 1 as column names, coerce number-looking data cells, drop all-empty rows. Output: a DataFrame with ALL columns, dtypes inferred (int32 when all integers, else float32/string). Same path for .csv upload. Label option: constant origin column (name = its text, value = file-name stem; empty = off) for addrows stacks.",
     "en": {
       "label": "Load CSV file",
-      "info": "Loads a CSV by URL (latin-1/windows-1252 files decode umlaut-safe). Options (url, license, attribution). Output: the parsed table with ALL columns."
+      "info": "Loads a CSV by URL (latin-1/windows-1252 files decode umlaut-safe). Options (url, license, attribution). Output: the parsed table with ALL columns. Label option: names a constant column carrying the file-name stem (empty = off) - label each file before stacking with addrows."
     },
     "de": {
       "label": "CSV Datei laden",
-      "info": "Lädt eine CSV per URL (Latin-1-/Windows-1252-Dateien werden umlautsicher dekodiert). Optionen (url, license, attribution). Ausgabe: die geparste Tabelle mit ALLEN Spalten."
+      "info": "Lädt eine CSV per URL (Latin-1-/Windows-1252-Dateien werden umlautsicher dekodiert). Optionen (url, license, attribution). Ausgabe: die geparste Tabelle mit ALLEN Spalten. Label-Option: benennt eine Konstantenspalte mit dem Dateinamen-Stamm als Wert (leer = aus) - benenne jede Datei vor dem addrows-Stapel."
     },
     "expert": false,
     "exturl": true,
@@ -450,25 +450,6 @@
     "exturl": false,
     "backend": false
   },
-  "addcols": {
-    "name": "addcols",
-    "group": "processing",
-    "implemented": true,
-    "thumb": "/img/widgets/MergeData.png",
-    "consent": false,
-    "function": "addcols(A, B): combines columns row-by-row over the index i (NO join key). Each input column gets a role: Ignore (default) | Only-A | Only-B | Append; shared columns with Append emit BOTH series (the B copy gets a dedupe suffix); one-sided columns appear as col_A/col_B in the option list. Output row count = A's row count; differing row counts defer the update. Cannot create constants/literals. Options appear only after both inputs deliver data.",
-    "en": {
-      "label": "Add columns",
-      "info": "Row-wise combiner over row index i (NO join key). Options per column: Ignore | Only-A | Only-B | Append; numeric pairs also Add | Sub | Mul | Div (element-wise, row i of A with row i of B). Row counts must match exactly; cannot create constants."
-    },
-    "de": {
-      "label": "Spalten hinzufügen",
-      "info": "Zeilenweiser Kombinierer über den Zeilenindex i (KEIN Join-Schlüssel). Optionen je Spalte: Ignore | Only-A | Only-B | Append; numerische Paare zusätzlich Add | Sub | Mul | Div (elementweise, Zeile i aus A mit Zeile i aus B). Zeilenzahlen müssen exakt passen; erzeugt keine Konstanten."
-    },
-    "expert": false,
-    "exturl": false,
-    "backend": false
-  },
   "renamecols": {
     "name": "renamecols",
     "group": "processing",
@@ -494,14 +475,14 @@
     "implemented": true,
     "thumb": "/img/widgets/Join.png",
     "consent": false,
-    "function": "joindata(A, B): SQL JOIN. Option mode: inner (default) | left | outer — no right join. Per A-column a role: Ignore (default) | First | Second; First marks the A-side join key, Second names the B-side key (one or two key columns). Without a First role nothing is published. Output: the merge result on those keys.",
+    "function": "joindata(A, B): the SINGLE two-input combine node — method: keys (default) | index. keys = SQL JOIN: mode inner (default) | left | outer (no right join), roles per column Ignore | First | Second; First marks the join key (required). index = row-aligned column combination over the row position (NO join key): identical row counts AND identical key order required, mismatch defers; shared cols Ignore | Only-A | Only-B | Append, one-sided col_A/col_B Ignore | Append. No aggregation, no constants.",
     "en": {
       "label": "Join Data",
-      "info": "SQL: A JOIN B ON keyA = keyB. mode: inner | left | outer. Options appear after BOTH inputs: mode + one role per column (Ignore | First | Second) - First/Second mark the JOIN keys."
+      "info": "SQL: A JOIN B ON keyA = keyB — method keys: mode inner | left | outer, one role per column (Ignore | First | Second), First marks the join key. method index: the former separate combiner — identical row counts AND identical key order required; per column Ignore | Only-A | Only-B | Append (one-sided col_A/col_B: Ignore | Append). No aggregation, no constants."
     },
     "de": {
       "label": "Daten zusammenführen",
-      "info": "SQL: A JOIN B ON keyA = keyB. mode: inner | left | outer. Optionen nach BEIDEN Eingaben: mode + je Spalte eine Rolle (Ignore | First | Second) - First/Second markiert die JOIN-Schlüssel."
+      "info": "SQL: A JOIN B ON keyA = keyB — Methode keys: mode inner | left | outer, je Spalte eine Rolle (Ignore | First | Second), First markiert den Join-Schlüssel. Methode index: der frühere zeilenweise Kombinierer — identische Zeilenzahlen UND identische Schlüssel-Reihenfolge nötig; je Spalte Ignore | Only-A | Only-B | Append (einseitige col_A/col_B: Ignore | Append). Keine Aggregation, keine Konstanten."
     },
     "expert": true,
     "exturl": false,

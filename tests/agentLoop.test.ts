@@ -497,16 +497,16 @@ describe("fenced JSON envelopes (```json wrapper)", () => {
   );
 });
 
-describe("build stage injection (approved plan rides the wire)", () => {
+describe("build stage retirement (the executor replaces model build turns)", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
   });
 
-  it("once the chip approves the plan, the build stage instruction rides the system content",
+  it("the planning run ends at the plan card — no build turns ride the wire",
     async () => {
       const { useDesignOps } = await import("@/services/designOps");
       useDesignOps().register({
-        addNode: async () => "N1", configureNode: async () => true,
+        addNode: async () => "NX", configureNode: async () => true,
         connectNode: async () => null, removeNode: async () => false,
         removeEdge: async () => false,
         getState: () => ({ nodes: [], edges: [], journal: [] }),
@@ -518,47 +518,59 @@ describe("build stage injection (approved plan rides the wire)", () => {
       us.$patch({ token: "t", key: "k" } as any);
 
       const bodies: Array<any> = [];
-      vi.stubGlobal("fetch", vi.fn(async (_u: any, init: any) => {
-        bodies.push(JSON.parse(String(init?.body ?? "{}")));
-        return {
-          ok: true, status: 200,
-          json: async () => ({
-            status: "ok", model: "m", provider: "p",
-            message: {
-              role: "assistant",
-              content: JSON.stringify({
-                reply: "fertig", plan: [{ n: 1, action: "addNode", detail: "loadcsv" }],
-              }),
-              tool_calls: null,
-            },
-          }),
-        };
-      }));
-
-      const { agentPrompts } = await import("@/services/agentPrompts");
-      const stageText = agentPrompts("de").stages.build;
-
       const { useAgent } = await import("@/services/agent");
       const agent = useAgent();
 
-      // WITHOUT approval the build text must NOT ride the wire
-      await agent.send("was gibts", "de");
-      expect(bodies.at(-1).messages[0].content).not.toContain("freigegeben");
+      // scripted model: plan card FIRST turn — the run must END there
+      let round = 0;
+      const finisher = vi.fn(async () => ({
+        ok: true, status: 200,
+        json: async () => ({
+          status: "ok", model: "m", provider: "p",
+          message: { role: "assistant", content: "Fertig gebaut.", tool_calls: null },
+        }),
+      }));
+      vi.stubGlobal("fetch", vi.fn(async (_u: any, init: any) => {
+        round += 1;
+        if (init)
+          bodies.push(JSON.parse(String(init?.body ?? "{}")));
+        if (round === 1) {
+          return {
+            ok: true, status: 200,
+            json: async () => ({
+              status: "ok", model: "m", provider: "p",
+              message: {
+                role: "assistant",
+                content: JSON.stringify({
+                  reply: "Plan steht",
+                  plan: [
+                    { n: 1, tool: "addNode", arguments: { type: "loadcsv", name: "LA" } },
+                  ],
+                }),
+                tool_calls: null,
+              },
+            }),
+          };
+        }
+        return finisher();
+      }));
 
-      // chip click -> the build turn carries the stage instruction
-      agent.approvePlan();
-      await agent.send("baue", "de");
-      expect(bodies.at(-1).messages[0].content).toContain(stageText.slice(0, 40));
+      await agent.send("plan", "de");
+      // the card ended the run: the finisher relay was NEVER called
+      expect(finisher).not.toHaveBeenCalled();
+      expect(agent.pendingPlan).toBe(true);
+      // the build stage text no longer exists (retired with the executor)
+      expect(bodies.length).toBe(1);
     }
   );
 });
 
-describe("approved-build recap cards do not halt the run", () => {
+describe("recap cards stay hidden and end the run (correction semantics)", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
   });
 
-  it("a re-presented plan card during an approved build continues the build",
+  it("a re-presented plan card ends the run awaiting its chip; recaps stay hidden",
     async () => {
       const { useDesignOps } = await import("@/services/designOps");
       useDesignOps().register({
@@ -575,24 +587,7 @@ describe("approved-build recap cards do not halt the run", () => {
 
       const { useAgent } = await import("@/services/agent");
       const agent = useAgent();
-      agent.approvePlan(); // chip click happened before this run
-
-      // scripted hostile model: recap card FIRST, then the writes, then done
       let round = 0;
-      const recapCard = vi.fn(async () => ({
-        ok: true, status: 200,
-        json: async () => ({
-          status: "ok", model: "m", provider: "p",
-          message: {
-            role: "assistant",
-            content: JSON.stringify({
-              reply: "Plan freigegeben - Restschritte",
-              plan: [{ n: 2, action: "configureNode", detail: "..." }],
-            }),
-            tool_calls: null,
-          },
-        }),
-      }));
       const builder = vi.fn(async () => ({
         ok: true, status: 200,
         json: async () => ({
@@ -605,118 +600,25 @@ describe("approved-build recap cards do not halt the run", () => {
           },
         }),
       }));
-      const finisher = vi.fn(async () => ({
-        ok: true, status: 200,
-        json: async () => ({
-          status: "ok", model: "m", provider: "p",
-          message: { role: "assistant", content: "Fertig gebaut.", tool_calls: null },
-        }),
-      }));
-      vi.stubGlobal("fetch", vi.fn(async (_u: any, init: any) => {
-        round += 1;
-        return round === 1 || round === 2 ? recapCard() : round === 3 ? builder() : finisher();
-      }));
-      await agent.send("baue", "de");
-
-      // the run did NOT stop at the recap: the write executed
-      const joined = JSON.stringify(agent.messages);
-      expect(joined).toContain("Plan freigegeben");
-      expect(joined).toContain('"ok":true');
-      expect(joined).toContain("Fertig gebaut.");
-    }
-  );
-});
-
-describe("approval lifetime + recap visibility (live reports 2026-12-13)", () => {
-  beforeEach(() => {
-    setActivePinia(createPinia());
-  });
-
-  it("a chip approval is consumed by its run — a NEW plan in a later run gets its own chip",
-    async () => {
-      const { useDesignOps } = await import("@/services/designOps");
-      useDesignOps().register({
-        addNode: async () => "NX", configureNode: async () => true,
-        connectNode: async () => null, removeNode: async () => false,
-        removeEdge: async () => false,
-        getState: () => ({ nodes: [], edges: [], journal: [] }),
-        getPreview: () => [], getCatalog: () => ({ classnames: [] }), getPorts: () => [],
-      } as any);
-      const { UserStore } = await import("@/services/UserStore");
-      const us = UserStore();
-      vi.spyOn(us as any, "jwtVerify").mockResolvedValue(true);
-      us.$patch({ token: "t", key: "k" } as any);
-
-      const { useAgent } = await import("@/services/agent");
-      const agent = useAgent();
-      const planMsg = () => ({
-        ok: true, status: 200,
-        json: async () => ({
-          status: "ok", model: "m", provider: "p",
-          message: {
-            role: "assistant",
-            content: JSON.stringify({
-              reply: "Plan", plan: [{ n: 1, action: "addNode", detail: "loadcsv" }],
-            }),
-            tool_calls: null,
-          },
-        }),
-      });
-      vi.stubGlobal("fetch", vi.fn(async () => planMsg()));
-
-      // run 1: chip approval, consumed at run end
-      await agent.send("plan 1", "de");
-      expect(agent.pendingPlan).toBe(true);
-      agent.approvePlan();
-      await agent.send("baue 1", "de");
-      expect(agent.planApproved).toBe(false); // consumed
-
-      // run 2 (LATER): a fresh plan card must re-arm the chip
-      await agent.send(" Antrag 2", "de");
-      expect(agent.pendingPlan).toBe(true);
-      expect(agent.lastAssistant()?.plan?.length).toBe(1);
-    }
-  );
-
-  it("recaps during an approved build stay hidden (no visible duplicates)",
-    async () => {
-      const { useDesignOps } = await import("@/services/designOps");
-      useDesignOps().register({
-        addNode: async () => "NX", configureNode: async () => true,
-        connectNode: async () => null, removeNode: async () => false,
-        removeEdge: async () => false,
-        getState: () => ({ nodes: [], edges: [], journal: [] }),
-        getPreview: () => [], getCatalog: () => ({ classnames: [] }), getPorts: () => [],
-      } as any);
-      const { UserStore } = await import("@/services/UserStore");
-      const us = UserStore();
-      vi.spyOn(us as any, "jwtVerify").mockResolvedValue(true);
-      us.$patch({ token: "t", key: "k" } as any);
-
-      const { useAgent } = await import("@/services/agent");
-      const agent = useAgent();
-      agent.approvePlan();
-      let round = 0;
       vi.stubGlobal("fetch", vi.fn(async () => {
         round += 1;
         const message = round === 1
-          ? { role: "assistant", content: JSON.stringify({ reply: "Restplan", plan: [{ n: 2, action: "configureNode", detail: "x" }] }), tool_calls: null }
-          : { role: "assistant", content: "", tool_calls: [
-              { id: "b1", type: "function", function: { name: "addNode", arguments: '{"type":"loadcsv"}' } },
-            ] };
+          ? { role: "assistant", content: JSON.stringify({ reply: "Korrektur-Plan", plan: [{ n: 2, tool: "configureNode", arguments: { id: "N1", currents: { url: "/x.csv" } } }] }), tool_calls: null }
+          : (builder(), { role: "assistant", content: "weiter", tool_calls: null });
         return {
           ok: true, status: 200,
           json: async () => ({ status: "ok", model: "m", provider: "p", message }),
         };
       }));
-      await agent.send("baue", "de");
-      const recaps = agent.messages.filter((m) => m.role === "assistant" && m.hidden && String(m.content).includes("Restplan"));
-      expect(recaps.length).toBe(1);
-      expect(recaps[0].plan?.length).toBe(1);
-      // nothing visible duplicated the recap
-      expect(agent.messages.some((m) => m.role === "assistant" && !m.hidden && String(m.content).includes("Restplan"))).toBe(false);
-      // the build continued
-      expect(JSON.stringify(agent.messages)).toContain('"ok":true');
+      await agent.send("korrigiere", "de");
+      // the card ended the run: the builder relay NEVER fired
+      expect(builder).not.toHaveBeenCalled();
+      // the recap stays hidden — no visible duplicates
+      const recaps = agent.messages.filter((m) => m.role === "assistant" && m.hidden && String(m.content).includes("Korrektur"));
+      expect(recaps.length).toBe(0);
+      expect(agent.messages.some((m) => m.role === "assistant" && !m.hidden && String(m.content).includes("Korrektur-Plan"))).toBe(true);
+      // the card awaits its chip
+      expect(agent.pendingPlan).toBe(true);
     }
   );
 });

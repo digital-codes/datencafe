@@ -2123,7 +2123,7 @@ designOps.register({
       datainfo: ["A"], tableplot: ["A"], wordcloud: ["A"], lineplot: ["A"], barplot: ["A"],
       scatterplot: ["A"], histoplot: ["A"], linregress: ["A"],
       kmeanscluster: ["A"], pointmap: ["A"],
-      addrows: ["A", "B"], addcols: ["A", "B"], joindata: ["A", "B"],
+      addrows: ["A", "B"], joindata: ["A", "B"],
       renamecols: ["A"], grpitems: ["A"], aggvalues: ["A"], bagofwords: ["A", "B"], selrows: ["A", "B"], selvalues: ["A"],
       geocreate: ["A", "B"], gpcopy: ["A"], gpmerge: ["A", "B"],
     };

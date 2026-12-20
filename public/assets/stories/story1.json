@@ -102,9 +102,9 @@
         "visuals": {
           "shape": "roundrect",
           "border": "#000",
-          "icon": "/img/widgets/MergeData.png"
+          "icon": "/img/widgets/Join.png"
         },
-        "classname": "addcols"
+        "classname": "joindata"
       }
     ],
     "edges": [
@@ -378,7 +378,7 @@
     {
       "id": "N8",
       "name": "N8",
-      "classname": "addcols",
+      "classname": "joindata",
       "sigs": [
         {
           "signal": "UPD-N6",
@@ -393,6 +393,18 @@
         "pop": "mixed",
         "options": [
           {
+            "id": "method",
+            "type": "string",
+            "label": "Method",
+            "column": false,
+            "select": true,
+            "value": [
+              "keys",
+              "index"
+            ],
+            "current": "index"
+          },
+          {
             "id": "COL1",
             "type": "string",
             "shared": true,
@@ -402,13 +414,9 @@
               "Ignore",
               "Only-A",
               "Only-B",
-              "Append",
-              "Add",
-              "Sub",
-              "Mul",
-              "Div"
+              "Append"
             ],
-            "current": "Add"
+            "current": "Ignore"
           },
           {
             "id": "COL2",
@@ -420,13 +428,9 @@
               "Ignore",
               "Only-A",
               "Only-B",
-              "Append",
-              "Add",
-              "Sub",
-              "Mul",
-              "Div"
+              "Append"
             ],
-            "current": "Sub"
+            "current": "Ignore"
           },
           {
             "id": "COL3_A",

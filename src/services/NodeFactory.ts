@@ -20,7 +20,6 @@ import { SelValues } from "@/classes/SelValues";
 import { JoinData } from "@/classes/JoinData";
 import { DfOps } from "@/classes/DfMath";
 import { AddRows } from "@/classes/AddRows";
-import { AddCols } from "@/classes/AddCols";
 import { RenameCols } from "@/classes/RenameCols";
 import { GrpItems } from "@/classes/GrpItems";
 import { AggValues } from "@/classes/AggValues";
@@ -66,8 +65,6 @@ export const nodeFactory = async (id: string, type: any) => {
       return await new LinRegress(id, type);
     case "addrows":
       return await new AddRows(id, type);
-    case "addcols":
-      return await new AddCols(id, type);
     case "renamecols":
       return await new RenameCols(id, type);
     case "joindata":

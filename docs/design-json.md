@@ -122,7 +122,7 @@ schema-dependent classes):
    (this is the normal path for 0.8 exports).
 2. **Rebuild + merge** — when the upstream schema genuinely changed (or a
    legacy document supplies no specs), the schema-dependent classes
-   (`joindata`, `renamecols`, `grpitems`, `addcols`, `aggvalues`) capture
+   (`joindata`, `renamecols`, `grpitems`, `aggvalues`) capture
    their stored options *before* rebuilding from the inputs and merge
    survivors back:
    - select options: stored `current` kept when still in the value list

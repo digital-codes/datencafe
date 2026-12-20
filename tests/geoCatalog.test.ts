@@ -15,7 +15,7 @@ describe('node catalog typing', () => {
   });
 
   it('dataframe producers default to dataframe', () => {
-    for (const name of ['loadcsv', 'addcols', 'joindata', 'renamecols', 'gpcopy']) {
+    for (const name of ['loadcsv', 'joindata', 'renamecols', 'gpcopy']) {
       expect(defs[name]?.out ?? 'dataframe', name).toBe('dataframe');
     }
   });

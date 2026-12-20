@@ -124,5 +124,5 @@ errors.
   path.
 - `tests/pipelineCanvas.test.ts` — pulse/safety of canvas helpers.
 - Live regression reference: "Demo: Einfache Kombination mehrerer Datenquellen"
-  (18 nodes, multi-hop addcols→join→rename chains) must settle — console
+  (18 nodes, multi-hop combine→join→rename chains) must settle — console
   counters freeze after import, zero repeated recomputes, zero page errors.

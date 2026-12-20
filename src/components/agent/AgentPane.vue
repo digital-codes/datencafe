@@ -90,8 +90,6 @@ const scrollBottom = () => {
     listEl.value?.scrollTo({ top: listEl.value.scrollHeight, behavior: "smooth" });
   });
 };
-watch(() => agent.messages.length, scrollBottom);
-watch(() => agent.messages.filter((m) => m.hidden).length, scrollBottom);
 
 // greeting (owner rule): start immediately after app load / login when a
 // valid token exists — deterministic locale text, no model round-trip
@@ -99,6 +97,11 @@ const tryGreet = () => {
   if (!userStore.exists()) return;
   agent.greet(locale.value === "de" ? "de" : "en");
 };
+watch(() => agent.messages.length, (len) => {
+  scrollBottom();
+  if (len === 0) tryGreet();
+});
+watch(() => agent.messages.filter((m) => m.hidden).length, scrollBottom);
 watch(() => userStore.exists(), tryGreet, { immediate: false });
 onMounted(() => {
   tryGreet();
@@ -183,9 +186,15 @@ const cardMeta = (c: ReturnType<typeof groupDatasetCards>[number]): string =>
 const chooseCard = (index: number) => {
   agent.send(locale.value === "de" ? `Ich nehme Nr. ${index}` : `I take #${index}`, locale.value);
 };
-const approvePlan = () => {
-  agent.approvePlan();
-  agent.send(locale.value === "de" ? "Soll ich bauen? Ja, baue den Plan." : "Shall I build it? Yes, build the plan.", locale.value);
+const approvePlan = (m: { plan?: unknown }) => {
+  // deterministic executor (add-deterministic-plan-execution): the chip
+  // runs the validated tool-call steps in plain TypeScript — no model
+  // call, no discovery call; the summary message lands after the steps
+  agent.executePlanCard(m?.plan, false);
+};
+const tryApprovePlan = (m: { plan?: unknown }) => {
+  // "Ausprobieren" flavor: same executor, the canvas is the reviewer
+  agent.executePlanCard(m?.plan, true);
 };
 const goLogin = () => {
   router.push("/login");
@@ -259,14 +268,32 @@ const goLogin = () => {
               </span>
             </button>
           </div>
-          <!-- plan card with approval -->
+          <!-- plan card with approval: two chips — "Plan freigeben" (the
+               user checked the plan) and "Ausprobieren" (build now, review
+               on the canvas; agent-pane-reset-scope-chips follow-up
+               add-try-plan-and-loader-label, same write gate) -->
           <div v-if="m.plan?.length" class="plan">
             <ol>
               <li v-for="s in m.plan" :key="s.n">{{ s.detail }}</li>
             </ol>
-            <button v-if="agent.pendingPlan && !agent.planApproved && !agent.running" class="approve" @click="approvePlan">
+            <button v-if="agent.pendingPlan && !agent.planApproved && !agent.running" class="approve" @click="approvePlan(m)">
               {{ locale === "de" ? "Plan freigeben" : "Approve plan" }}
             </button>
+            <button
+              v-if="agent.pendingPlan && !agent.planApproved && !agent.running"
+              class="approve try"
+              @click="tryApprovePlan(m)"
+              :title="locale === 'de'
+                ? 'Baut jetzt und du prüfst das Ergebnis auf der Leinwand (Korrekturen danach direkt schreiben).'
+                : 'Builds now and you check the result on the canvas (corrections afterwards as regular messages).'"
+            >
+              {{ locale === "de" ? "Ausprobieren" : "Try it" }}
+            </button>
+            <span v-if="agent.tryApproved && !agent.pendingPlan" class="tryNote" role="status">
+              {{ locale === "de"
+                ? "Ausprobiert — Korrekturen einfach als Nachricht schreiben."
+                : "Tried — send corrections as regular messages." }}
+            </span>
           </div>
         </div>
       </template>
@@ -539,6 +566,15 @@ const goLogin = () => {
 .approve {
   align-self: flex-start;
   font-weight: 600;
+}
+.approve.try {
+  font-weight: 500;
+  margin-left: 0.4rem;
+}
+.tryNote {
+  align-self: flex-start;
+  font-size: 0.72rem;
+  opacity: 0.75;
 }
 .agentInput {
   flex: 0 0 auto;

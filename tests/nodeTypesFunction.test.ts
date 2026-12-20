@@ -23,7 +23,7 @@ describe("nodeTypes function field contract", () => {
     const implemented = Object.entries(defs).filter(
       ([, d]) => d.implemented !== false
     );
-    expect(implemented.length).toBeGreaterThanOrEqual(30);
+    expect(implemented.length).toBeGreaterThanOrEqual(29);
     for (const [id, d] of implemented) {
       expect(d.function, `function text for ${id}`).toBeTruthy();
       expect((d.function ?? "").trim().length, `function text for ${id}`).toBeGreaterThanOrEqual(40);

@@ -132,7 +132,8 @@ describe("agent recipes (skills layer)", () => {
     expect(totalsBlob).toContain("'Sum'");
     expect(totalsBlob).toContain("tableplot");
     expect(totalsBlob).toContain("getPreview");
-    // the notes carry the addcols Add-chain precondition and the fillna choices
+    // the notes carry the totals preconditions (addrows+aggvalues teaching,
+    // the combine node's index vs keys modes) and the fillna choices
     const totalsNotes = totals.result!.notes;
     expect(totalsNotes).toContain("does NOT aggregate");
     expect(totalsNotes).toContain("identical row counts");

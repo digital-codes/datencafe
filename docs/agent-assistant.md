@@ -22,11 +22,32 @@ Typical user prompts after the rework:
 
 Expected interaction pattern:
 
-1. The assistant proposes bounded dataset cards or asks one clarifying choice.
-2. It presents one JSON plan card.
-3. After approval, it executes every planned node step and reports the result.
-4. If asked, it reverts steps via the journal (`revertDesign`), not by
+1. The assistant proposes bounded dataset cards or asks one clarifying choice
+   (discovery happens here — every fact the build needs lands as tool results).
+2. It presents one JSON plan card whose steps are validated write-tool
+   calls — `{ n, tool: addNode|configureNode|connectNode, arguments }`
+   (prose-only steps are refused at the pre-write validation).
+3. The user approves via either chip — "Plan freigeben" (checked plan) or
+   "Ausprobieren" (build now, review the result on the canvas; same write
+   gate, add-try-plan-and-loader-label).
+4. The chip runs the plan in plain TypeScript through the SAME validated
+   tool paths — NO model call and NO discovery call during execution —
+   one trace chip per step, stop at the first failing step, one harness
+   summary message (add-deterministic-plan-execution).
+5. Corrections are chat messages: the next model run reads the flow
+   state and answers with a correction plan card (same execution) or a
+   single direct write.
+6. If asked, it reverts steps via the journal (`revertDesign`), not by
    recreating nodes manually.
+
+**LoadCsv label option** (add-try-plan-and-loader-label): the CSV loader
+carries a static `label` text option — empty (default) publishes the
+unchanged frame; non-empty appends ONE constant string column named by
+the option text with the file-name stem as the value (loaded columns win
+name conflicts). The origin category is what makes stacked multi-file
+frames groupable: label each loader (e.g. the age-group file name), then
+`addrows`, then `aggvalues` with the label as `Group` — the per-file
+comparison the charts need.
 
 ## Components
 
@@ -333,8 +354,24 @@ design: a pasted "load this: <url>" message notes the URL as source `user`
 and passes the gate; manual popover configuration, the manual
 download-then-upload bridge and design re-import never run the check.
 
-Stages per prompts JSON: **search → scope → plan → build → review** — the
-model presents dataset/plan cards and ends its turn; the user confirms;
+Dataset coverage contract (2026-12-20, `fix-dataset-coverage-gaps`):
+`get_dataset` lists the parent dataset's data resources completely up to
+25 entries (title, format, url — every real multi-file dataset, e.g. the
+25-resource Karlsruhe age-group CSV family, fits; oversized datasets keep
+the first 25 in dataset order), so the planning stage sees later files
+instead of a truncated prefix. The planning prompt teaches the ALL rule:
+when the user asks for all files/groups of one dataset, `get_dataset` runs
+first and the plan carries ONE loader step per listed resource (zero
+sampling, zero "later" deferrals). The client loop enforces the contract:
+it captures the latest `get_dataset` answer, hides gapped plan cards and
+re-plans within two bounded nudges (enumerating via search + get_dataset
+itself when an "all of X" run never captured coverage), and reports
+remaining gaps honestly after the budget instead of silently building a
+partial set.
+
+Stages per prompts JSON: **search → scope → plan → review** (the build
+stage retired with the deterministic executor — execution is harness work)
+— the model presents dataset/plan cards and ends its turn; the user confirms;
 each tool call appears as a trace chip on ITS turn (per-round attribution
 in `agent.ts` — the shared per-run array is sliced per push, never passed
 by reference; consecutive turns that ran the identical tool sequence
@@ -746,7 +783,7 @@ instead of guessing. The configurability classes the `info` texts encode
 | class | input ports | options |
 |---|---|---|
 | `loadcsv`, `loadjson`, `loadgeo`, `loadexcel`, `loadtext`, `randomgen`, `realtime`, `datainfo` | none / A | **immediately** (static options, e.g. url, cols, run) |
-| `lineplot`, `barplot`, `scatterplot`, `histoplot`, `linregress`, `kmeanscluster`, `pointmap`, `addcols`, `renamecols`, `joindata`, `grpitems`, `aggvalues`, `bagofwords`, `selrows`, `selvalues` | A [B] | **only after data is connected** (built from the live schema — read `getState`) |
+| `lineplot`, `barplot`, `scatterplot`, `histoplot`, `linregress`, `kmeanscluster`, `pointmap`, `renamecols`, `joindata`, `grpitems`, `aggvalues`, `bagofwords`, `selrows`, `selvalues` | A [B] | **only after data is connected** (built from the live schema — read `getState`) |
 | `tableplot`, `wordcloud`, `addrows` | A [B] | **none** — these render/stack as-is and cannot be configured |
 
 Encoding note (2026-12-19, loader UTF-8 normalization): all file loaders
@@ -762,9 +799,12 @@ helper for `selrows` port B, **not** an aggregation (`aggvalues` is the
 GROUP BY node: per-column roles `Group`/`Ignore`, numeric-only
 aggregates `Sum`/`Count`/`Min`/`Max`/`Mean`/`Median`, node-level `fillna`
 option with `0`/`Backfill`/`Forwardfill` — default `0` — that fills missing
-values in every aggregate column before the aggregate). `addcols` is a
-row-aligned two-input combiner: both inputs required, row counts must match
-exactly, no join key, and it cannot create constant/literal columns.
+values in every aggregate column before the aggregate). `joindata` is the
+single two-input combine node (fold of the former separate combiner):
+method `keys` (default) merges on First/Second key columns (inner/left/
+outer), method `index` combines columns row-aligned over the row position
+(both inputs required, identical row counts AND identical key order, no
+join key); neither method aggregates nor creates constant/literal columns.
 
 Text-pipeline reminders (2026-12-19, 0.8): `loadtext` loads a plain .txt
 file (URL or upload) as a single `line` string column — empty/whitespace

@@ -16,7 +16,7 @@ import { StorageTypes } from "@/services/GlobalDefs";
 import type { Row } from "dflib";
 import { DataSpecs } from "./DcNode"
 
-// numeric dflib ctypes (same set AddCols uses)
+// numeric dflib ctypes (same set as the combine finger used)
 const NUMERIC = ["int32", "float32"]
 
 // empty choice of the optional second-column select
@@ -56,7 +56,7 @@ export class DfOps extends DcNode {
   static _type = NodeSpec.PROC
   static _display = false
   // recursion guard for the one-shot re-run after a rebuild with restored
-  // saved selections (import path, same idiom as AddCols)
+  // saved selections (import path, combine-node idiom)
   private rerunning = false
 
   // constructor
@@ -145,7 +145,7 @@ export class DfOps extends DcNode {
       await this.rebuildConfig(dfA, storedOptions)
       // import path: with restored saved selections the operation can run
       // at once — one re-run (the rebuild branch otherwise cancels and the
-      // set pipeline would stay uncomputed, same idiom as AddCols)
+      // set pipeline would stay uncomputed, combine-node idiom)
       if (
         Array.isArray(storedOptions) &&
         storedOptions.length > 0 &&
@@ -448,7 +448,7 @@ function opName(op: string): string {
   }
 }
 
-// collision-safe column name (same suffix idiom as AddCols pushSeries)
+// collision-safe column name (combine pushSeries suffix idiom)
 function dedupe(outCols: string[], name: string, counter: number): string {
   if (!outCols.includes(name)) return name
   return `${name}_${counter}`

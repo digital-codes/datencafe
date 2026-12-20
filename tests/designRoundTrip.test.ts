@@ -304,9 +304,13 @@ describe("0.8 design exchange round trip", () => {
     // no graph wiring here beyond signals: trigger the roots like initFlow
     await emitRoots(["srcA", "srcB", "srcC"]);
 
-    // join: rebuilt WITH restored selections (mode + join keys)
+    // join: rebuilt WITH restored selections (method keys + mode + join keys)
     const join = createdLegacy.find((i) => i.id == "join1");
-    expect(join.config.options[0].current).toBe("outer");
+    // the folded layout carries the method option FIRST (legacy keyed
+    // designs keep behaving as keys, design decision 1)
+    expect(join.config.options[0].id).toBe("method");
+    expect(join.config.options[0].current).toBe("keys");
+    expect(join.config.options[1].current).toBe("outer");
     expect(join.config.options.find((o: any) => o.id == "month").current).toBe(
       "First"
     );

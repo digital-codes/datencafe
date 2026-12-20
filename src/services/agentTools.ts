@@ -1057,7 +1057,11 @@ export function buildTools(): Tool[] {
           id: d.name,
           title: truncate(d.title, 120),
           notes: truncate(d.notes, 300),
-          distributions: (d.resources ?? []).slice(0, 8).map((r: any) => ({
+          // full resource coverage (fix-dataset-coverage-gaps): the
+          // bound is 25 — every real multi-file dataset (e.g. the
+          // Karlsruhe age-group CSV family) fits, so the planner never
+          // loses files to a truncation sample
+          distributions: (d.resources ?? []).slice(0, 25).map((r: any) => ({
             title: truncate(r.name ?? r.description, 100),
             format: r.format ?? "",
             url: r.url ?? "",

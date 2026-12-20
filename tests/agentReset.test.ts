@@ -50,6 +50,27 @@ describe("agent store reset (pane session lifecycle)", () => {
     expect(agent.empty).toBe(true);
   });
 
+  it("reset + immediate send puts the user message on the wire (no greeting to strip)", async () => {
+    const { agentPrompts } = await import("@/services/agentPrompts");
+    const agent = useAgent();
+    agent.reset();
+    agent.push({ role: "user", content: "hallo" } as any);
+    const wire = agent.buildWire(agentPrompts("de"));
+    expect(wire.some((m) => m.role === "user" && m.content === "hallo")).toBe(true);
+  });
+
+  it("the wire still strips the leading greeting, never the user turn", async () => {
+    const { agentPrompts } = await import("@/services/agentPrompts");
+    const agent = useAgent();
+    const prompt = agentPrompts("de");
+    agent.reset();
+    agent.greet("de");
+    agent.push({ role: "user", content: "hallo" } as any);
+    const wire = agent.buildWire(prompt);
+    expect(wire.some((m) => m.role === "assistant" && m.content === prompt.texts.greeting)).toBe(false);
+    expect(wire.some((m) => m.role === "user" && m.content === "hallo")).toBe(true);
+  });
+
   it("the pane-side filter half defaults via the store's clear()", () => {
     const f = searchFilters();
     f.setScope("genesis");

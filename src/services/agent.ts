@@ -243,8 +243,15 @@ export function groupDatasetCards(cards: DatasetCard[]): DatasetCard[] {
 
 export interface PlanStep {
   n: number;
-  action: string;
-  detail: string;
+  // legacy prose cards carry `action` + `detail` — the deterministic
+  // executor refuses them at validation
+  action?: string;
+  detail?: string;
+  // structured steps (add-deterministic-plan-execution): ONE validated
+  // write-tool call with schema-shaped arguments
+  tool?: string;
+  arguments?: Record<string, unknown>;
+  prose?: boolean;
 }
 
 export interface TraceEntry {
@@ -326,6 +333,97 @@ export function extractJsonCandidate(content: string): string {
   return i !== -1 && j > i ? s.slice(i, j + 1) : s;
 }
 
+// ---------------------------------------------------------------
+// deterministic plan execution (add-deterministic-plan-execution):
+// the plan card's steps are validated write-tool calls; the chip runs
+// them in plain TypeScript — the model plans, the harness builds.
+
+export const PLAN_TOOLS = ["addNode", "configureNode", "connectNode"];
+
+export interface PlanIssue {
+  step: number;
+  error: string;
+}
+
+// parse the presented plan card: each step must be a tool call; prose
+// steps (no schema-shaped arguments) are marked and refused at validation
+export function parsePlanSteps(raw: unknown): PlanStep[] {
+  const list = Array.isArray(raw) ? raw : [];
+  return list.map((item: any, idx: number) => {
+    const args = item?.arguments;
+    const usable = !!args && typeof args === "object" && !Array.isArray(args);
+    return {
+      n: Number(item?.n ?? idx + 1),
+      tool: String(item?.tool ?? item?.action ?? "").trim(),
+      arguments: usable ? { ...(args as Record<string, unknown>) } : {},
+      detail: item?.detail !== undefined ? String(item.detail) : undefined,
+      prose: !usable,
+    };
+  });
+}
+
+// whole-plan validation BEFORE the first write: unknown classes, dangling
+// configure/connect targets (neither a plan-created symbol nor an existing
+// design id). Port validation rides the connect tool itself (step failure).
+export function validatePlanSteps(steps: PlanStep[]): PlanIssue[] {
+  let catalog: string[] = [];
+  let existing: string[] = [];
+  try {
+    catalog = (useDesignOps().getCatalog().classnames ?? []).map((c: any) =>
+      String(typeof c === "string" ? c : (c?.classname ?? c?.id ?? c))
+    );
+    existing = useDesignOps()
+      .getState()
+      .nodes.map((n: { id: unknown }) => String(n.id));
+  } catch {
+    /* serverless/no sink: catalog and design unknown — nothing to validate against */
+  }
+  const created: string[] = [];
+  const issues: PlanIssue[] = [];
+  for (const st of steps) {
+    if (st.prose || !PLAN_TOOLS.includes(String(st.tool ?? ""))) {
+      issues.push({
+        step: st.n,
+        error:
+          "no usable tool call — a step must be addNode/configureNode/connectNode with schema-shaped arguments",
+      });
+      continue;
+    }
+    const a = (st.arguments ?? {}) as Record<string, unknown>;
+    if (st.tool === "addNode") {
+      const type = String(a.type ?? "").trim();
+      if (catalog.length > 0 && !catalog.includes(type)) {
+        issues.push({ step: st.n, error: `unknown node class "${type}"` });
+      }
+      created.push(String(a.name ?? `step-${st.n}`));
+    } else if (st.tool === "configureNode") {
+      const id = String(a.id ?? "");
+      if (!created.includes(id) && !existing.includes(id)) {
+        issues.push({
+          step: st.n,
+          error: `configureNode targets "${id}" — no earlier step creates it and no such design node exists`,
+        });
+      }
+    } else {
+      for (const e of ["from", "to"]) {
+        const v = String(a[e] ?? "");
+        if (!created.includes(v) && !existing.includes(v)) {
+          issues.push({
+            step: st.n,
+            error: `connectNode endpoint "${v}" — no earlier step creates it and no such design node exists`,
+          });
+        }
+      }
+    }
+  }
+  return issues;
+}
+
+export interface PlanIssue {
+  step: number;
+  error: string;
+}
+
 export const useAgent = defineStore("agent", {
   state: () => ({
     messages: [] as ChatMessage[],
@@ -342,6 +440,21 @@ export const useAgent = defineStore("agent", {
     // pendingPlan blocks direct writes mid-presentation
     planApproved: false,
     pendingPlan: false,
+    // try flavor of the approval (add-try-plan-and-loader-label): the
+    // user pressed "Ausprobieren" — the same gate flips, the assistant
+    // treats the canvas as the reviewer afterwards
+    tryApproved: false,
+    // coverage harness (fix-dataset-coverage-gaps): the latest get_dataset
+    // answer of the run — "all of X" plans must cover every resource; the
+    // nudge counter bounds the re-plan rounds; the harness enumeration
+    // search uses the user's own text
+    coverage: null as { title: string; urls: string[] } | null,
+    coverageNudges: 0,
+    lastUserText: "",
+    // "all of X" intent (fix-dataset-coverage-gaps): the user message asks
+    // for ALL files/groups of a dataset — the harness then enforces the
+    // enumeration + full-coverage plan deterministically
+    coverageIntent: false,
     stepBudgetUsed: 0 as number | null,
     lastError: "",
     statusDirty: false,
@@ -372,6 +485,7 @@ export const useAgent = defineStore("agent", {
       this.stopRequested = false;
       this.planApproved = false;
       this.pendingPlan = false;
+      this.tryApproved = false;
       this.stepBudgetUsed = null;
       this.lastError = "";
       this.proxyState = "unknown";
@@ -416,6 +530,83 @@ export const useAgent = defineStore("agent", {
     approvePlan() {
       this.planApproved = true;
       this.pendingPlan = false;
+    },
+
+    tryApprove() {
+      // "Ausprobieren" chip (add-try-plan-and-loader-label): the SAME
+      // write gate flips; the canvas is the reviewer afterwards — the
+      // flag only marks the flavor for trace/plan rendering + prompts
+      this.approvePlan();
+      this.tryApproved = true;
+    },
+
+    // deterministic plan execution (add-deterministic-plan-execution):
+    // the chip runs the validated tool-call steps in plain TypeScript —
+    // NO model call and NO discovery call during execution; one trace
+    // chip per step, stop at the first failure, one summary message
+    async executePlanCard(rawPlan: unknown, tryFlavor = false): Promise<void> {
+      if (this.running) return;
+      if (tryFlavor) this.tryApprove();
+      else this.approvePlan();
+      const steps = parsePlanSteps(rawPlan);
+      const issues = validatePlanSteps(steps);
+      if (issues.length > 0) {
+        this.push({
+          role: "assistant",
+          content:
+            "Plan refused before any write:\n" +
+            issues.map((i) => `- step ${i.step}: ${i.error}`).join("\n"),
+        });
+        return;
+      }
+      const trace: TraceEntry[] = [];
+      let applied = 0;
+      let failed: { n: number; tool: string; error: string } | null = null;
+      const idMap: Record<string, string> = {};
+      for (const st of steps) {
+        const args = { ...(st.arguments ?? {}) } as Record<string, unknown>;
+        if (st.tool === "configureNode") {
+          args.id = idMap[String(args.id ?? "")] ?? String(args.id);
+        }
+        if (st.tool === "connectNode") {
+          args.from = idMap[String(args.from ?? "")] ?? String(args.from);
+          args.to = idMap[String(args.to ?? "")] ?? String(args.to);
+        }
+        const tool = String(st.tool ?? "");
+        const outcome = await executeTool(tool, args, {
+          actor: "agent",
+          writeAllowed: true,
+        });
+        trace.push({
+          tool,
+          label: `${tool} — step ${st.n}`,
+          detail: JSON.stringify(args).slice(0, 80),
+          ok: outcome.ok,
+          at: Date.now(),
+        });
+        if (!outcome.ok) {
+          failed = {
+            n: st.n,
+            tool,
+            error: String((outcome as { error?: unknown }).error ?? "unknown"),
+          };
+          break;
+        }
+        applied++;
+        if (st.tool === "addNode") {
+          const symbolic = String(
+            (st.arguments ?? {}).name ?? `step-${st.n}`
+          );
+          const realId = String(
+            (outcome.result as { id?: unknown })?.id ?? ""
+          );
+          if (realId) idMap[symbolic] = realId;
+        }
+      }
+      const summary = failed
+        ? `Plan stopped at step ${failed.n} (${failed.tool}): ${failed.error} — ${applied} step(s) applied; send corrections as a message.`
+        : `Plan executed: ${applied} step(s) applied — review on the canvas; corrections as messages.`;
+      this.push({ role: "assistant", content: summary, trace });
     },
 
     // history trim for the next request: system + last N turns with tool
@@ -484,6 +675,17 @@ export const useAgent = defineStore("agent", {
           : "";
         const toolCtx: ToolContext = { actor: "agent", writeAllowed: canWrite };
         const outcome = await executeTool(c.tool, c.arguments, toolCtx);
+        // coverage capture (fix-dataset-coverage-gaps): the latest
+        // get_dataset answer pins the dataset's full resource list
+        if (c.tool === "get_dataset" && outcome.ok) {
+          const res = (outcome as { result?: { title?: unknown; distributions?: Array<{ url?: unknown }> } }).result;
+          const urls = (res?.distributions ?? [])
+            .map((d) => String(d?.url ?? ""))
+            .filter((u) => u !== "");
+          if (urls.length > 0) {
+            this.$state.coverage = { title: String(res?.title ?? "dataset"), urls };
+          }
+        }
         let loopNote = "";
         if (isWrite && loop && outcome.ok) {
           const step = progressStep(
@@ -579,7 +781,16 @@ export const useAgent = defineStore("agent", {
         content:
           `${systemContent}\n${[anchor, filterLine, catalog].filter(Boolean).join("\n")}`.trimEnd(),
       }];
-      let hist = this.wireContents(this.trimmedHistory(prompt)).slice(1);
+      // drop the deterministic greeting only — after a pane reset the
+      // conversation may start with the user's own turn, which must stay
+      let hist = this.wireContents(this.trimmedHistory(prompt));
+      if (
+        hist.length > 0 &&
+        hist[0].role === "assistant" &&
+        hist[0].content === prompt.texts.greeting
+      ) {
+        hist = hist.slice(1);
+      }
       hist = hist.map((m) =>
         m.role === "tool" ? { ...m, content: String(m.content).slice(0, WIRE_TOOL_CAP) } : m
       );
@@ -730,6 +941,7 @@ export const useAgent = defineStore("agent", {
       if (this.running) return;
       const prompt = agentPrompts(locale);
       this.push({ role: "user", content: userText });
+      this.lastUserText = userText;
       noteUserUrls(userText);
       try {
         // story (agentTasks): every user query lands in the session story
@@ -741,6 +953,13 @@ export const useAgent = defineStore("agent", {
       this.running = true;
       this.runStartedAt = Date.now();
       this.lastError = "";
+      // coverage harness (fix-dataset-coverage-gaps): the picked/enumerated
+      // dataset STAYS pinned across runs (the card pick enumerates it, a
+      // later "alle Dateien" instruction arms the contract on it); only
+      // reset() clears the coverage. Each run re-arms the intent from its
+      // own user text; the nudge budget is per run.
+      this.lastUserText = userText;
+      this.coverageIntent = /(^|\W)(alle|all)\W/i.test(userText);
 
       // login gate: reachable servers still need a user token — surface the
       // login affordance message instead of a silent 401
@@ -816,14 +1035,12 @@ export const useAgent = defineStore("agent", {
           steps++;
           this.stepBudgetUsed = steps;
           // stage injection (dead-config fix, harness record 2026-12-13):
-          // the per-stage instructions from the prompts JSON only reach the
-          // model when the loop knows the stage — an approved plan turns
-          // the next turns into the BUILD stage (steps, one call each,
-          // honest STOP after the last step)
-          const wire = this.buildWire(
-            prompt,
-            this.planApproved ? prompt.stages.build : undefined
-          );
+          // per-stage instructions rode the wire only when the loop knew
+          // the stage. The build stage retired with the deterministic
+          // executor (add-deterministic-plan-execution): the chip runs the
+          // plan in plain TypeScript, so every model run is a planning or
+          // correction run — no build stage text exists any more.
+          const wire = this.buildWire(prompt, undefined);
           const body: Record<string, unknown> = {
             messages: wire,
             temperature: prompt.config.temperature ?? 0.2,
@@ -985,6 +1202,15 @@ export const useAgent = defineStore("agent", {
                 writeAllowed: isWrite ? (ctxWriteAllowed() && writeAllowedNow()) : true,
               };
               const outcome = await executeTool(name, args, toolCtx);
+          if (name === "get_dataset" && outcome.ok) {
+            const res = (outcome as { result?: { title?: unknown; distributions?: Array<{ url?: unknown }> } }).result;
+            const urls = (res?.distributions ?? [])
+              .map((d) => String(d?.url ?? ""))
+              .filter((u) => u !== "");
+            if (urls.length > 0) {
+              this.$state.coverage = { title: String(res?.title ?? "dataset"), urls };
+            }
+          }
               if (isWrite && outcome.ok) {
                 const step = progressStep(
                   runLoop.state,
@@ -1164,6 +1390,120 @@ export const useAgent = defineStore("agent", {
           await this.recordReply(parsed?.reply ?? msg.content);
           trace.length = 0;
           traceShown = 0;
+          // ---- plan-coverage harness (fix-dataset-coverage-gaps) ----
+          // "all of X" runs must cover EVERY resource of the latest
+          // get_dataset answer; a gapped plan gets the hidden teaching +
+          // one bounded re-plan round, and the gapped card hides like a
+          // recap. After the nudge budget the gaps are reported honestly
+          // in the summary instead of silently building a partial set.
+          const planUrls: string[] = [];
+          for (const st of parsed?.plan ?? []) {
+            const a = (st as { arguments?: Record<string, unknown> }).arguments ?? {};
+            if (typeof a.url === "string" && a.url !== "") planUrls.push(a.url);
+            const cu = (a.currents ?? {}) as Record<string, unknown>;
+            if (typeof cu.url === "string" && cu.url !== "") planUrls.push(cu.url);
+          }
+          const coverage = this.$state.coverage as
+            | { title: string; urls: string[] }
+            | null;
+          if (this.$state.coverageIntent && !coverage && (this.$state.coverageNudges ?? 0) < 2) {
+            // deterministic enumeration (fix-dataset-coverage-gaps): the
+            // HARNESS runs the discovery itself — search_datasets with the
+            // user text (the active scope chips merge as for the model),
+            // then get_dataset on the top candidate — and feeds the full
+            // resource list back as the planning contract
+            this.$state.coverageNudges = (this.$state.coverageNudges ?? 0) + 1;
+            const card = this.lastAssistant();
+            if (card && card.plan?.length) card.hidden = true;
+            let enumerated: { title: string; urls: string[] } | null = null;
+            try {
+              const search = await executeTool(
+                "search_datasets",
+                { query: this.lastUserText?.slice(0, 200) ?? "" },
+                { actor: "agent", writeAllowed: false }
+              );
+              const rows = ((search as { result?: unknown }).result ?? []) as Array<{
+                datasetId?: unknown; title?: unknown;
+              }>;
+              const top = rows.find((row) => String(row?.datasetId ?? "") !== "");
+              if (top) {
+                const detail = await executeTool(
+                  "get_dataset",
+                  { id: String(top.datasetId) },
+                  { actor: "agent", writeAllowed: false }
+                );
+                const dist = ((detail as { result?: { distributions?: Array<{ url?: unknown }> } }).result?.distributions ?? [])
+                  .map((d) => String(d?.url ?? ""))
+                  .filter((u) => u !== "");
+                if (dist.length > 0) {
+                  enumerated = { title: String(top.title ?? top.datasetId), urls: dist };
+                }
+              }
+            } catch {
+              /* enumeration is best-effort — the model keeps its own path */
+            }
+            if (enumerated) {
+              this.$state.coverage = enumerated;
+              this.push({
+                role: "assistant",
+                hidden: true,
+                content:
+                  `Harness enumeration: the dataset "${enumerated.title}" carries ${enumerated.urls.length} data resources. ` +
+                  "Re-present the FULL plan card with ONE addNode loader step per listed resource (arguments url = each resource URL, name = its file stem). " +
+                  "No further searches needed — build from this list.",
+              });
+              continue; // re-plan round with the enumerated resources
+            }
+            this.push({
+              role: "assistant",
+              hidden: true,
+              content:
+                "Coverage contract: the user asked for ALL files/groups of one dataset. " +
+                "Before planning: search with the active scope, call get_dataset for the matching dataset, " +
+                "then re-present the plan with ONE addNode loader step per listed resource (no sampling). " +
+                `(${this.$state.coverageNudges}/2)`,
+            });
+            continue; // enumeration round
+          }
+          if (this.$state.coverageIntent && !coverage) {
+            // enforcement exhausted: end honestly instead of building a
+            // partial/wrong set
+            this.push({
+              role: "assistant",
+              content:
+                "Die Abdeckungs-Anforderung konnte nicht erfüllt werden: es wurde kein Datensatz via get_dataset " +
+                "aufgezählt. Wähle den Datensatz als Karte (oder schicke seine Kennung) und korrigiere den Plan.",
+            });
+            break;
+          }
+          if (coverage) {
+            const missing = coverage.urls.filter((u) => !planUrls.includes(u));
+            if (missing.length > 0 && this.$state.coverageNudges < 2) {
+              this.$state.coverageNudges += 1;
+              // the gapped card hides like a recap — the re-plan round
+              // presents the complete card
+              const card = this.lastAssistant();
+              if (card && card.plan?.length) card.hidden = true;
+              this.push({
+                role: "assistant",
+                hidden: true,
+                content:
+                  `Plan incomplete: the dataset "${coverage.title}" carries ` +
+                  `${coverage.urls.length} resources and the plan is missing ${missing.length} of them. ` +
+                  "Re-present the FULL plan card with one addNode loader step per missing resource " +
+                  "(urls: " + missing.join(" | ") + ")",
+              });
+              continue; // re-plan round
+            }
+            if (missing.length > 0) {
+              this.push({
+                role: "assistant",
+                content:
+                  `Plan unvollständig — es fehlen ${missing.length} von ${coverage.urls.length} ` +
+                  `Ressourcen aus "${coverage.title}". Die fehlenden Dateien lassen sich per Nachfrage ergänzen.`,
+              });
+            }
+          }
           break; // presentation turn ends the run
         }
         if (this.stopRequested) {
@@ -1226,6 +1566,7 @@ export const useAgent = defineStore("agent", {
       if (this.running) return;
       const prompt = agentPrompts(locale);
       this.push({ role: "user", content: userText });
+      this.lastUserText = userText;
       noteUserUrls(userText);
       const { UserStore } = await import("@/services/UserStore");
       if (!UserStore().exists()) {
@@ -1343,6 +1684,15 @@ export const useAgent = defineStore("agent", {
             : true;
           const toolCtx: ToolContext = { actor: "agent", writeAllowed: envCanWrite };
           const outcome = await executeTool(String(action.tool), action.arguments ?? {}, toolCtx);
+          if (action.tool === "get_dataset" && outcome.ok) {
+            const res = (outcome as { result?: { title?: unknown; distributions?: Array<{ url?: unknown }> } }).result;
+            const urls = (res?.distributions ?? [])
+              .map((d) => String(d?.url ?? ""))
+              .filter((u) => u !== "");
+            if (urls.length > 0) {
+              this.$state.coverage = { title: String(res?.title ?? "dataset"), urls };
+            }
+          }
           if (outcome.ok && envIsWrite && !this.planApproved) writesForFallback.direct++;
           if (outcome.ok && String(action.tool) === "addNode") {
             const hint = recipeHintMessage(String((action.arguments as any)?.type ?? ""));

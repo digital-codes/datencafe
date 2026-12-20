@@ -344,7 +344,7 @@ const INPUT_PORTS: Record<string, string[]> = {
   datainfo: ["A"], tableplot: ["A"], lineplot: ["A"], barplot: ["A"],
   scatterplot: ["A"], histoplot: ["A"], linregress: ["A"],
   kmeanscluster: ["A"], pointmap: ["A"],
-  addrows: ["A", "B"], addcols: ["A", "B"], joindata: ["A", "B"],
+  addrows: ["A", "B"], joindata: ["A", "B"],
   renamecols: ["A"], grpitems: ["A"], aggvalues: ["A"], selrows: ["A", "B"], selvalues: ["A"],
 };
 

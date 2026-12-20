@@ -102,9 +102,9 @@
         "visuals": {
           "shape": "roundrect",
           "border": "#000",
-          "icon": "/img/widgets/MergeData.png"
+          "icon": "/img/widgets/Join.png"
         },
-        "classname": "addcols"
+        "classname": "joindata"
       }
     ],
     "edges": [
@@ -344,7 +344,7 @@
     {
       "id": "N8",
       "name": "N8",
-      "classname": "addcols",
+      "classname": "joindata",
       "sigs": [
         {
           "signal": "UPD-N6",
@@ -359,19 +359,58 @@
         "pop": "mixed",
         "options": [
           {
-            "id": "op",
+            "id": "method",
             "type": "string",
-            "label": "Operation",
+            "label": "Method",
+            "column": false,
             "select": true,
             "value": [
-              "Join",
-              "Append",
-              "Add",
-              "Sub",
-              "Mul",
-              "Div"
+              "keys",
+              "index"
             ],
-            "current": "Sub"
+            "current": "index"
+          },
+          {
+            "id": "COL1",
+            "type": "string",
+            "shared": true,
+            "label": "COL1",
+            "select": true,
+            "value": [
+              "Ignore",
+              "Only-A",
+              "Only-B",
+              "Append"
+            ],
+            "current": "Append"
+          },
+          {
+            "id": "COL2",
+            "type": "string",
+            "shared": true,
+            "label": "COL2",
+            "select": true,
+            "value": [
+              "Ignore",
+              "Only-A",
+              "Only-B",
+              "Append"
+            ],
+            "current": "Append"
+          },
+          {
+            "id": "COL3",
+            "type": "string",
+            "shared": true,
+            "label": "COL3",
+            "select": true,
+            "value": [
+              "Ignore",
+              "Only-A",
+              "Only-B",
+              "Append"
+            ],
+            "current": "Append"
           }
         ]
       },
@@ -600,7 +639,7 @@
     "link": "",
     "tags": [],
     "category": "",
-    "text": "",
+    "text": "\n",
     "agentTasks": []
   }
 }

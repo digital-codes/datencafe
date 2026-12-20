@@ -423,7 +423,238 @@
   agent-assistant 3a section + README agent section. Owner review
   welcome before archiving.
 
+## 24. Proposal `add-try-plan-and-loader-label` — APPLIED + ARCHIVED 2026-12-20
+
+- **What (proposed 2026-12-20, from the failed pyramid-run analysis)**:
+  two small capabilities. (a) Try chip on the plan card — "Ausprobieren
+  (auf der Leinwand pruefen)" beside "Plan freigeben"; mechanically the
+  SAME write gate (chips approve, chat text never does — anti-
+  hallucination rule intact), prompts teach the reviewer mode (await
+  canvas corrections instead of re-presenting cards). (b) LoadCsv label
+  column — static text option; non-empty = every published row gets a
+  constant string column (name = the typed text, value = file-name stem
+  of the URL/upload), empty = off; enables the stacked multi-file
+  pattern (9 labeled loaders -> addrows -> aggvalues Group by label)
+  that the pyramid run could not express (no node creates literals).
+- **Artifacts**: openspec/changes/add-try-plan-and-loader-label/
+  (proposal, agent-assistant delta [Write policy MODIFIED, all original
+  scenario names carried], data-engine delta [LoadCsv label column
+  ADDED], design, tasks); validate 0 warnings.
+- **Applied 2026-12-20**: all 15 tasks. Try chip: agent store
+  `tryApproved` + `tryApprove()` (same write gate; reset clears both),
+  second plan-card chip +`.tryNote` status in AgentPane, prompts
+  .stages.build two-flavour sentence (en+de); chip labels are INLINE
+  de/en ternaries in the pane (consistent with the neighbor chip —
+  task 1.3 delivered via inline text, no locale-file keys needed).
+  LoadCsv `label` option (empty=off) + `applyLabel`/`stemFromName`
+  injection on BOTH publish paths, loaded-columns-win conflicts, 3-arg
+  configure compat; nodeTypes function text 586 chars (within the 600
+  digest bound), totals-recipe note gains the label -> addrows ->
+  aggvalues line (de/en). Tests: loaderLabel (5) + planTryChip (3);
+  suite 548 passed / 7 skipped, vue-tsc clean. Live CDP smoke 5/5
+  (generated 2x labeled loadcsv -> addrows -> tableplot design imported
+  through the REAL path: no alerts/exceptions, viz pane mounts the
+  stacked tableplot; screenshot /tmp/opencode/label-smoke.png, harness
+  /tmp/opencode/labelsmoke.mjs; try-chip live render needs a presented
+  plan = live model session — gate + prompts pinned by unit tests).
+  Main specs synced + verified (14/14 validate). Archived as
+  `openspec/changes/archive/2026-12-20-add-try-plan-and-loader-label`
+  (2026-12-20 evening session, with the other pending changes).
+  DISCOVERY (new open item below): TablePlot single-shot redraw race.
+
+## 25. TablePlot one-shot redraw race (pre-existing, found by the label smoke)
+
+- **What**: `TablePlot.updated` (src/classes/TablePlot.ts ~50) looks up
+  the plot div `#PLOTPREFIX+id` and SKIPS ("DOM element not found ...
+  skipping table") when the viz pane has not mounted the chart div yet.
+  One-shot sources (loadcsv publishes once at configure) leave the
+  table empty forever after that race; period sources (randomgen)
+  re-publish and self-heal (this is why old demo stories work).
+- **How to resume**: re-emit the node update after the DfPlot mount
+  (mount -> eventBus re-request, or listen for a mounted signal and
+  re-run updated), smallest fix in DfPlot's item-mount path.
+- **Acceptance**: a fresh 1-shot loader -> tableplot pipeline (import
+  the label-smoke design) shows .dcDataTable content without manual
+  reconfiguration; suite green.
+
+## 26. Proposal `enforce-build-stage-plan` — SUPERSEDED 2026-12-20 (do not apply)
+
+- Superseded by `add-deterministic-plan-execution` (item 26a): the
+  deterministic plan executor removes the model build loop entirely, so
+  "no new search after approval" holds structurally — there is no model
+  turn to search during execution. The change folder stayed in the tree
+  for reference and was DELETED 2026-12-20 evening when
+  `add-deterministic-plan-execution` archived (todo item 26a). The
+  approval consumption part (both chips consumed by their own run)
+  lives in the executor semantics.
+
+## 26a. Proposal `add-deterministic-plan-execution` — APPLIED + ARCHIVED 2026-12-20
+
+- **What (proposed 2026-12-20, owner architecture call)**: the model's
+  build loop is the repeated failure source; the plan card becomes
+  MACHINE-ACTIONABLE — steps = validated write-tool calls
+  ({n, tool, arguments: {...}}, tool in addNode/configureNode/
+  connectNode) instead of prose details. Chip press -> PLAIN TYPESCRIPT
+  executor: pre-write validation of the whole plan (classnames, ports,
+  dangling targets; prose-only steps invalid), then executePlan() over
+  the SAME executeTool paths (journal/undo/trace per step), stop at the
+  first failing step; ONE harness summary message (no model call, no
+  discovery call during execution). Corrections flow as user messages
+  into the next model run (with the flow state) -> correction card
+  (same execution) or single direct write. `.stages.build` retires;
+  `stages.plan` teaches the new schema (en/de).
+- **Artifacts**: openspec/changes/add-deterministic-plan-execution/
+  (proposal + agent-assistant deltas [ADDED "Deterministic plan
+  execution", MODIFIED "Interactive build flow" with all original
+  scenario names carried] + design + tasks); validate 0 warnings.
+- **Applied 2026-12-20**: all 12 tasks. Plan schema: steps = validated
+  write-tool calls {n, tool: addNode|configureNode|connectNode,
+  arguments} (prose-only refused; legacy cards carry action/detail and
+  are refused at the pre-write validation); PlanStep interface
+  reconciled (one declaration; legacy fields optional). Executor:
+  parsePlanSteps + validatePlanSteps (classnames via getCatalog
+  entries, dangling configure/connect targets vs plan symbols AND real
+  design ids) + executePlanCard (chips; symbol -> real id map from the
+  addNode result {...id}; stop at the first failure; ONE harness
+  summary; zero model/relay calls — unit-pinned + live-pinned).
+  Plan stages re-taught en/de (worked addNode/configureNode/
+  connectNode pair + chip flavours incl. Ausprobieren); `.stages.build`
+  retired (key gone, loop stage injection removed, loop harness tests
+  rewritten: planning run ends at the card; recaps hidden + end the
+  run; approval-consumption pins stay). Live CDP smoke 7/7 (in-page
+  store drive via the shared module registry: prose refusal before any
+  write, one-step addNode build with ZERO relay calls during
+  execution, prompts schema served; screenshot
+  /tmp/opencode/planex-smoke.png, harness
+  /tmp/opencode/planex.mjs). Gates: vite-tsc clean, suite 555 passed /
+  7 skipped. Main specs synced (ADDED Deterministic plan execution +
+  MODIFIED Interactive build flow; stray delta header cleaned;
+  validate 14/14). Correction runs stay normal-policy (single direct
+  write or correction card) — later searches unaffected. Archived as
+  `openspec/changes/archive/2026-12-20-add-deterministic-plan-execution`
+  (2026-12-20 evening session).
+
+- **What (proposed 2026-12-20, from the SECOND failed pyramid run)**:
+  the try-approved build run re-searched (search_datasets x7, get_dataset
+  x2, peek x4, recipe lookups) instead of executing the (correct!) plan;
+  zero writes; the user stopped the run. Root cause: no tool-level
+  consequence for the build stage — narration/read-only turns survive
+  every guard (the no-progress guard counts writes). Proposal: run-level
+  build stage (both chips) refuses the discovery tools before any request
+  (search_datasets, get_dataset, list_recipes, get_recipe, peek_dataset),
+  teaching tool result points at the approved plan as the contract;
+  getState/getPreview/getCatalog + all writes stay allowed; BOTH chips'
+  approvals are consumed by their own run (follow-up searches in later
+  runs unaffected); .stages.build gains the no-discovery teaching.
+- **Artifacts**: openspec/changes/enforce-build-stage-plan/ (proposal,
+  agent-assistant delta [ADDED "Build-stage plan adherence"], design,
+  tasks); validate 0 warnings.
+- **Superseded**: apply `add-deterministic-plan-execution` instead
+  (tasks 1 plan parser/validator/executor, 2 chip wiring, 3 prompts,
+  4 tests, 5 docs/spec sync, 6 gates + CDP smoke).
+
+## 27. `fix-dataset-coverage-gaps` — DONE 2026-12-20 (applied + archived)
+
+- **What (created 2026-12-20)**: the "ALL of one dataset" semantics —
+  get_dataset bound 8 -> 25 (the Karlsruhe altersstruktur dataset: 25
+  resources, the old cap hid 17 files -> the model's gapped plans), the
+  ALL-rule + structured envelope in the prompts (en/de), the coverage
+  HARNESS in agent.ts (capture at all four tool paths, plan-presentation
+  gate: gapped cards hide + re-plan within a 2-nudge budget, enumeration
+  enforcement, honest exhaustion), tests/datasetCoverage.test.ts.
+- **REAL-MODEL verification PASS 3/3 (2026-12-20, task 3.1)**: rebuilt
+  CDP harness `/tmp/opencode/allfiles-real3.mjs` (single "alterspyramide
+  für karlsruhe — lade alle dateien des datensatzes altersstruktur der
+  bevölkerung (alle altersgruppen, nichts auslassen)" instruction, real
+  REMOTE relay :9000 Qwen4-35B-A3B, role user, scope db + location
+  karlsruhe): the model called get_dataset itself (coverage captured,
+  25 urls, nudges 0); the gate hid two gapped cards (nudges 1 -> 2:
+  first plan missing 24, second missing 25) and the third plan carried
+  all 25 addNode loadcsv + 25 configureNode steps (50 steps, zero gaps
+  vs `/tmp/opencode/expected-urls.json`); `executePlanCard(plan, true)`
+  applied 50/50 steps -> design 25 nodes, all `loadcsv`, 0 edges. Logs:
+  `/tmp/opencode/allfiles-real3-plan.json`, `*-transcript.json`, `.png`.
+- **BUG FOUND + FIXED during the verification** (live bug from
+  `agent-pane-reset-scope-chips`): after `reset()` the pane had no
+  greeting and `buildWire` blindly did `.slice(1)` to drop the greeting,
+  silently dropping the USER's own message from the wire (model saw only
+  the system prompt -> generic replies / invented URLs; this explained
+  the earlier harness stage-1/2 confusion and the handover's "off-topic"
+  runs). Fix: `buildWire` strips the leading message only when it is the
+  greeting (`prompt.texts.greeting`), never a user turn; AgentPane
+  re-greets on the empty-conversation transition (messages.length 0).
+  Tests: 2 new pins in tests/agentReset.test.ts (reset+immediate send
+  keeps the user turn on the wire; greeting still stripped). Prose-only
+  coverage gate + honest exhaustion verified too in the failed earlier
+  run (`allfiles-real3` run 1: coverage null -> honest end message).
+- **Applied + archived**: all 6 tasks checked; archived as
+  `openspec/changes/archive/2026-12-20-fix-dataset-coverage-gaps`; main
+  specs synced (dataset-search ADDED "Dataset detail lists every
+  resource"; agent-assistant "Interactive build flow" already carried
+  the All-of-one-dataset scenario); `openspec validate --specs` 14/14;
+  docs 4.1: docs/agent-assistant.md dataset coverage paragraph + stale
+  stage list corrected (search -> scope -> plan -> review; build stage
+  retired). Gates: vue-tsc clean, suite 559 passed / 7 skipped.
+
 ## DONE records
+
+- **2026-12-20 evening — agent-loop hardening batch archived**:
+  `add-try-plan-and-loader-label` (15/15), `add-deterministic-plan-execution`
+  (12/12), `fix-dataset-coverage-gaps` (6/6) archived as
+  `openspec/changes/archive/2026-12-20-{add-try-plan-and-loader-label,
+  add-deterministic-plan-execution,fix-dataset-coverage-gaps}`;
+  superseded `enforce-build-stage-plan` folder deleted. Main specs synced
+  (dataset-search ADDED "Dataset detail lists every resource"; agent-assistant
+  Deterministic plan execution ADDED + Interactive build flow / Write policy
+  MODIFIED with All-of-one-dataset scenario; data-engine LoadCsv label column
+  ADDED); `openspec validate --specs` 14/14 (0 failed, only the long-requirement
+  warnings). Live verification of coverage gaps: zero-gap 25-loader plan +
+  executor 25/25 from the real-model run (`/tmp/opencode/allfiles-real3-*`).
+  Live bug fixed: `buildWire` no longer drops a user turn after pane reset
+  + AgentPane re-greets on reset; tests 2 new pins in tests/agentReset.
+  Gates: vue-tsc clean, suite 559 passed / 7 skipped. Docs crosscheck:
+  agent-assistant coverage paragraph + stage list corrected; handover doc
+  superseded by this record.
+- **2026-12-20 — fold-addcols-into-joindata APPLIED + ARCHIVED (own
+  branch `fold-addcols-join`, 14/14 tasks)**: archived as
+  `openspec/changes/archive/2026-12-20-fold-addcols-into-joindata`;
+  main specs synced before the move (data-engine AddCols requirement
+  REMOVED + JoinData implicit-index combine ADDED; agent-assistant
+  Catalog fidelity + Multi-file totals recipe MODIFIED — all original
+  scenario names carried or intentionally superseded); docs crosscheck
+  clean (stories carry no old-node mentions; remaining addcols mentions
+  live only in change/records and the untouched historical review). the two-input
+  combine folded into ONE node — `joindata` methods `keys` (default,
+  unchanged keyed merge) + `index` (the former positional combine:
+  row-aligned, identical row counts AND key order, mismatch defers,
+  only-A/only-B/append picker with the global dedupe-counter suffixes).
+  The helper-key primary from design decision 2 was dropped for the
+  sanctioned fallback (dflib join deforms non-key shared columns to `_r`
+  — parity by construction wins); AddCols.ts deleted (factory case,
+  WorkFlow port map row, nodeTypes entry removed; grep clean of live
+  references). Tests: dfOps index-mode block (parity + role picker +
+  mismatch defers + keys default), geoCatalog class list, port-map
+  replicas, round-trip legacy-layout pins (method-first), nodeTypes
+  floor 29 + joindata text within the 600-char digest bound. Stories
+  migrated: a4/a5 (joindata index, Append picker on COL1-COL3),
+  story1 (Ignore per proposal, COL3_A/TCOL1_B Append), alter-4x chain
+  -> addrows stacking (schema-identical totals; recorded in the story
+  notes: totals = addrows+aggvalues, arithmetic successor = dfmath);
+  story-tpKa1 verified joindata-only (no addcols — proposal nomenclature
+  only); the first pass appended addcols-naming migration notes to the
+  story texts, REMOVED again at owner instruction (no old-node mentions
+  in learner-facing stories; the decision records live in the change
+  artifacts + this list). Recipes notes rewritten (addrows+aggvalues totals; index vs
+  keys modes of the combine; dfmath arithmetic) — agentRecipes pins
+  updated; docs cleaned (agent-assistant capability row/reminder,
+  pipeline-dag chain wording, design-json class list; historical
+  review docs untouched). Gates: vue-tsc + tsc clean, suite 540 passed /
+  7 skipped. Live smoke 4/4 (migrated story a4 imported via the real
+  design-import path: no alerts, no page exceptions, 4 chartItems —
+  screenshot /tmp/opencode/fold-smoke.png, harness
+  /tmp/opencode/foldsmoke.mjs). NOTE: applied on the
+  `fold-addcols-join` topic branch (a parallel session switched the
+  tree before this apply; commits stack on its proposal commit).
 
 - **2026-12-20 — switch-genesis-json-to-ffcsv APPLIED (all 19 tasks; await
   archive)**: the GENESIS loader bridge (`public/php/genesisData.php`
