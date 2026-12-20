@@ -15,11 +15,12 @@ context: |
     (the runtime never imported any @capacitor package); vue-router, i18n
     (de/en) and vitest with a strict TypeScript 5.9 setup. The former Ionic 6
     + Vue CLI stack is gone.
-  - Excel import runs on the in-house xlsxreader (vendored tarball); a SheetJS
-    tarball remains only as danfojs's transitive dependency.
+  - Excel import runs on the in-house xlsxreader (vendored tarball); no
+    SheetJS dependency remains.
   - Pipeline canvas built with cytoscape.js + cytoscape-edgehandles.
-  - Data operations use the danfojs browser build (imported from source) and
-    TensorFlow.js for ML.
+  - Data operations run on the in-house dflib DataFrame with dfConverters
+    conversions; TensorFlow.js survives only behind the dfConverters
+    conversion boundary until the ML lab phase.
   - Cross-origin dataset loading has two mechanisms: (a) a same-origin PHP
     proxy (corsProxy*/tileProxy) guarded by a JWT login, and (b) a manual
     download-then-upload bridge driven by an eventBus "IFRAME" signal whose

@@ -122,14 +122,14 @@ describe("pdf table styling (print stylesheet, change improve-pdf-table-and-data
     expect(tableSection).not.toContain("var(--dc-");
   });
 
-  it("the on-screen table styling contract in DanfoPlot.vue is untouched (guarded by scope)", () => {
+  it("the on-screen table styling contract in DfPlot.vue is untouched (guarded by scope)", () => {
     // the print rules must NOT restyle the app's live tables — they are
-    // scoped under .content, and DanfoPlot keeps its own scoped styles
-    const danfo = readFileSync(
-      join(__dirname, "..", "src", "components", "DanfoPlot.vue"),
+    // scoped under .content, and DfPlot keeps its own scoped styles
+    const dfPlot = readFileSync(
+      join(__dirname, "..", "src", "components", "DfPlot.vue"),
       "utf8"
     );
-    expect(danfo).toContain(".dcDataTable");
-    expect(danfo).not.toContain(".content .dcDataTable");
+    expect(dfPlot).toContain(".dcDataTable");
+    expect(dfPlot).not.toContain(".content .dcDataTable");
   });
 });

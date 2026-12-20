@@ -39,7 +39,7 @@ export function ctypesOf(df: DataFrame): string[] {
   });
 }
 
-// CSV download over toArray(true) (replaces danfojs dfd.toCSV download path)
+// CSV download over toArray(true)
 export function toCsvDownload(
   df: DataFrame,
   options: { fileName?: string; download?: boolean; delimiter?: string } = {}

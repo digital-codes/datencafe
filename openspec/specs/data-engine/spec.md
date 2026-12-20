@@ -4,8 +4,8 @@
 
 Defines the data-processing core of datencafe: the tabular operations exposed
 by nodes and the schema information that flows between them, implemented on the
-in-house dflib DataFrame and dfConverters conversions instead of danfojs and
-TensorFlow.js preprocessing.
+in-house dflib DataFrame and dfConverters conversions (no third-party
+dataframe library; TensorFlow.js only behind the conversion boundary).
 
 ## Requirements
 
@@ -29,14 +29,14 @@ with any capability missing from dflib implemented and tested there first.
 #### Scenario: Group keys
 - **WHEN** a grouping node groups rows by a column
 - **THEN** the node obtains the distinct column values from dflib and emits the
-  group-key frame it did with danfojs
+  group-key frame downstream aggregation expects
 
 #### Scenario: Type inference
 - **WHEN** a DataFrame is constructed from raw rows
 - **THEN** each column's dtype (integer/float/string) is inferred and reported
 
-### Requirement: Loader IO without danfojs
-Loader nodes SHALL parse CSV, JSON and Excel sources without danfojs: CSV via a
+### Requirement: Loader IO on in-house parsers
+Loader nodes SHALL parse CSV, JSON and Excel sources with in-house parsers: CSV via a
 pinned in-repo parser with delimiter sniffing, JSON via the platform
 FileReader/JSON pipeline, Excel via the existing xlsxreader node, all producing
 dflib DataFrames with a header row as column names. Loader failure paths SHALL
@@ -51,7 +51,7 @@ established loadgeo hint.
 #### Scenario: Excel header handling
 - **WHEN** an Excel sheet is loaded via xlsxreader
 - **THEN** the header row becomes the DataFrame columns and data rows follow,
-  matching the former danfojs behaviour (drop/reset of the header row gone)
+  matching the CSV and JSON loader header behaviour
 
 #### Scenario: Excel upload read error surfaces
 - **WHEN** the Excel upload FileReader errors on read
@@ -94,25 +94,26 @@ updates per message as before.
 - **THEN** the published DataFrame keeps the stable set of seen columns (values
   empty when a key is absent), and consumers receive data updates per message
 
-### Requirement: Mapping third-party usage to in-house types
-All node operations previously expressed against danfojs SHALL be expressed
-against dflib via the `DcNode.dfd` facade (including a dtype adapter preserving
-the `int32|float32|string` vocabulary), and danfojs and its transitive
-SheetJS/dependency chain SHALL be removed from datencafe (declarations,
-vite aliases, ambient shims, vendored override tarball).
+### Requirement: In-house dataframe types
+All node dataframe operations SHALL be expressed against dflib via the
+`DcNode.dfd` facade (including a dtype adapter preserving the
+`int32|float32|string` vocabulary), and the former third-party dataframe
+dependency chain (danfojs and its transitive SheetJS dep) SHALL stay removed
+from datencafe (imports, declarations, vite aliases, ambient shims, vendored
+override tarballs).
 
-#### Scenario: Parity check
-- **WHEN** a node that previously used danfojs is exercised with equivalent input
-- **THEN** it produces equivalent output using dflib
+#### Scenario: Facade parity
+- **WHEN** a node dataframe operation is exercised with equivalent input
+- **THEN** it produces the established output through the dflib facade
 
 #### Scenario: Store wire format stable
 - **WHEN** nodes publish data to the provider store
 - **THEN** the stored payload remains an array of row objects, so designs saved before the swap still load
 
-#### Scenario: danfojs removed
+#### Scenario: Removed dataframe chain stays absent
 - **WHEN** the dependency manifest and source tree are reviewed
-- **THEN** no danfojs imports, deep-import shims, vite aliases or vendored
-  danfojs/SheetJS override tarballs remain
+- **THEN** no danfojs/SheetJS imports, deep-import shims, vite aliases or
+  vendored override tarballs remain
 
 ### Requirement: Schema propagation between nodes
 Each node SHALL advertise the schema of its outputs (per port: column names and

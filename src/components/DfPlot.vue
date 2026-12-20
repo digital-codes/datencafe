@@ -86,7 +86,7 @@ onMounted(() => {
   // will stilll be triggered ...
   items.value = [] //props.propItems
   locked.value = [] //props.propItems
-  console.log("DanfoPlot Mounted:",items.value)
+  console.log("DfPlot Mounted:",items.value)
   loaded.value = true
 })
 
@@ -106,7 +106,7 @@ const chartClass = (idx: number): Record<string, boolean> => {
 
 watchEffect(() => {
   if (loaded.value && props.propItems) {
-    console.log("Danfo data update:", props.propItems)
+    console.log("DfPlot data update:", props.propItems)
     const newItems = JSON.parse(JSON.stringify(props.propItems)) as VizItem[]
     // dispose chart handles bound to removed display divs
     const newIds = new Set(newItems.map((i) => i.id))

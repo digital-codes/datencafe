@@ -96,19 +96,7 @@ const delViz = (id: string) => {
   console.log("Items after:",items.value,items.value.length)
 }
 
-/*
-const DanfoPlotAsync = defineAsyncComponent({
-  // A factory function that returns a Promise that resolves to
-  // the component definition.
-  loader: () => import('../components/DanfoPlot.vue').then((module) => {
-    console.log('Danfo loaded');
-    // Update the ref when the async loading is complete
-    ShowLoading.value = false
-    return module;
-  })
-});
-*/
-import DanfoPlot from '../components/DanfoPlot.vue'
+import DfPlot from '../components/DfPlot.vue'
 
 
 
@@ -205,11 +193,8 @@ if (import.meta.hot) {
             <h3>{{$t("titles.work.view.title")}}</h3>
           </div>
           <div class="chart-host">
-            <!--
-            <DanfoPlotAsync :propItems="items"/>
-            -->
             <KeepAlive>
-              <DanfoPlot :propItems="items"/>
+              <DfPlot :propItems="items"/>
             </KeepAlive>
           </div>
         </section>

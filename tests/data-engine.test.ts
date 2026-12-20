@@ -8,7 +8,7 @@ const { DcNode } = await import('@/classes/DcNode');
 
 const dfd = DcNode.dfd;
 
-describe('data-engine parity (danfojs → dflib)', () => {
+describe('data-engine (dflib)', () => {
   it('round-trips the PubStore wire format (Row[])', () => {
     const df = new dfd.DataFrame([
       { a: 1, b: 'x' },
@@ -23,7 +23,7 @@ describe('data-engine parity (danfojs → dflib)', () => {
     ]);
   });
 
-  it('ctypes adapter maps int32/float32/string like danfojs ctypes did', () => {
+  it('ctypes adapter preserves the int32/float32/string dtype vocabulary', () => {
     const df = new dfd.DataFrame([
       { i: 1, f: 1.5, s: 'a' },
       { i: 2, f: 2.5, s: 'b' },
@@ -131,7 +131,7 @@ describe('data-engine parity (danfojs → dflib)', () => {
     const df = new dfd.DataFrame(rows, keys);
     // b is missing in message 2 but present in 1 and 3 -> stable union minus
     // nothing (intersection semantics = never-drop columns that may return)
-    // timestamp flows in every message; b drops (NaN in message 2 = danfojs dropNa parity)
+    // timestamp flows in every message; b drops (NaN in message 2 drops the row)
     expect(keys.sort()).toEqual(['a', 'timestamp']);
     expect(df.column('timestamp').values).toEqual([0, 1, 2]);
   });

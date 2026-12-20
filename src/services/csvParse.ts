@@ -1,6 +1,6 @@
-// CSV parse/serialize helpers for the data engine (replaces the papaparse
-// layer danfojs carried). Deliberately small: RFC-quoted fields, delimiter
-// sniffing between , ; and tab, papaparse-parity options used by LoadCsv.
+// CSV parse/serialize helpers for the data engine. Deliberately small:
+// RFC-quoted fields, delimiter sniffing between , ; and tab,
+// papaparse-parity options used by LoadCsv.
 
 export type CsvParseOptions = {
   /** explicit delimiter; sniffing is skipped when given */

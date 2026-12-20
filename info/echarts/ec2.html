@@ -5,7 +5,6 @@
     <title>ECharts</title>
     <!-- Include the ECharts file you just downloaded -->
     <script src="echarts.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/danfojs@1.1.2/lib/bundle.js"></script>
   </head>
   <body>
     <!-- Prepare a DOM with a defined width and height for ECharts -->
@@ -43,13 +42,10 @@
       // Display the chart using the configuration items and data just specified.
       myChart.setOption(option);
 
-      // Create a sample DataFrame
+      // Sample data (plain JS arrays)
       const data = { x: [1, 2, 3, 4, 5], y: [10, 20, 15, 25, 18] };
-      const df1 = new dfd.DataFrame(data);
-
-      df1.print();
-      console.log(df1["x"].values);
-      console.log(df1["y"].values);
+      console.log(data.x);
+      console.log(data.y);
 
       const lineConfig = {
         title: {
@@ -58,14 +54,14 @@
         tooltip: {},
         xAxis: {
           type: "category",
-          data: df1["x"].values,
+          data: data.x,
         },
         yAxis: {
           type: "value",
         },
         series: [
           {
-            data: df1["y"].values,
+            data: data.y,
             type: "line",
           },
         ],
@@ -81,7 +77,7 @@
         tooltip: {},
           xAxis: { type: "value" },
           yAxis: { type: "value" },
-          series: [{ type: "scatter", data: df1.values }],
+          series: [{ type: "scatter", data: data.x.map((x, i) => [x, data.y[i]]) }],
         };
 
         const scatterChart = echarts.init(
