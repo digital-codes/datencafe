@@ -23,10 +23,9 @@ A `search_datasets` call scoped to the destatis portal SHALL issue a
 POST with `application/x-www-form-urlencoded` body (the API answers
 415 on JSON bodies — verified) to `find/find` with
 `term`/`category`/`pagelength`/`language=de` and anonymous placeholder
-credentials. The search SHALL run browser-direct (CORS verified: the
-endpoint echoes the request origin with `Access-Control-Allow-
-Credentials: true`) with a same-origin PHP-proxy fallback where that
-proxy exists — identical to the cross-origin read-stack pattern.
+credentials. The search SHALL run browser-direct with a same-origin
+PHP-proxy fallback where that proxy exists — identical to the
+cross-origin read-stack pattern (CORS echo verified in design.md).
 
 #### Scenario: Term search returns table hits
 
@@ -82,31 +81,22 @@ provenance registry.
 A new read-only agent tool `get_genesis_data` SHALL fetch one table by
 its exact code (e.g. `61241-0001`) through the same-origin JWT-gated
 PHP endpoint `public/php/genesisData.php`, which holds the registered
-GENESIS credentials server-side (deployment `config.ini` `[GENESIS]`
-section) and POSTs them to the gated API services
-(`metadata/statistic`, `data/table`, `data/tablefile`,
-`data/timeseries` — all verified 401-gated for anonymous calls). The
-tool result SHALL contain: a bounded preview (≤ 3 rows × ≤ 8 columns,
-parsed from `data/table` JSON), the loader-friendly same-origin
-`php/genesisData.php?...` URL variant that streams the table as CSV
-flat file, license/attribution text taken from the API `Copyright`
-line, and the row/column count as reported. The PHP endpoint SHALL
-cache downloads per exact parameter set (bounded lifetime) and SHALL
-NOT expose the credentials in any response.
+GENESIS credentials server-side (see design.md) and POSTs them to the
+gated API services (all verified 401-gated for anonymous calls).
 
 #### Scenario: Preview plus loader URL
 
 - **WHEN** `get_genesis_data` runs for a valid table code
-- **THEN** the answer contains `url` (the same-origin CSV-streaming
-  URL, seedable into a `loadcsv` node's `url` option through the
-  provenance gate), `rows`, `columns`, `attribution`
-- **AND** a subsequent `addNode` + `configureNode(url=...)` succeeds
-  byte-for-byte without further network access by the agent
+- **THEN** the answer contains a bounded preview (≤ 3 rows × ≤ 8
+  columns, parsed from `data/table` JSON), `rows`/`columns` counts,
+  `loaderUrl` (the same-origin `php/genesisData.php` CSV-streaming
+  variant) and `attribution` from the API `Copyright` line
+- **AND** a subsequent `addNode` + `configureNode(url=…)` succeeds
+  byte-for-byte, seeding the provenance registry with the loader URL
 
 #### Scenario: Loader ingestion without new node types
 
-- **WHEN** a `loadcsv` node is configured with the returned
-  genesisData URL
+- **WHEN** a `loadcsv` node is configured with the returned loader URL
 - **THEN** the standard load stack ingests it (relative same-origin
   URL, JWT-protected endpoint, `DcNode.fetchFile` pattern) — no new
   node class and no loader change
@@ -119,6 +109,8 @@ NOT expose the credentials in any response.
 - **THEN** the tool result states the exact missing setup (login /
   deployment credentials) and nothing is changed — explicit failure
   with the fix named (invalid-action pattern)
+- **AND** the endpoint never exposes the credentials in any response
+  and caches downloads per exact parameter set (bounded lifetime)
 
 ### Requirement: Honest failure, no cross-scope fallback
 
@@ -139,6 +131,10 @@ mask a successful earlier `find` result as if it were data.
 
 The change SHALL NOT import GENESIS content into the search database
 and SHALL NOT add write tools; the portal entry is read-only search +
-download. The catalog size, update cadence and the flat-file download
-form make an import unattractive for the workbench corpus (same owner
-decision as for GovData).
+download (same owner decision as for GovData).
+
+#### Scenario: Read-only portal surface
+
+- **WHEN** the tool manifests are built after this change
+- **THEN** no write-capable GENESIS tool and no catalog-import step
+  exists; the destatis portal contributes search and download only
