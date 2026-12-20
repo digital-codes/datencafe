@@ -80,6 +80,20 @@ dbpass = CHANGE-ME
 ; dbhost = 127.0.0.1
 ; dbport = 5432
 
+[GENESIS]
+; add-genesis-live-search: deployment credentials for the GENESIS-Online
+; RESTful/JSON API (Statistische Bundesamt) used by genesisData.php —
+; the free registration form lives on GENESIS-Online; credentials ride as
+; HTTP HEADERS to genesis.destatis.de and NEVER reach any browser.
+; Without this section the anonymous find/find search still works and the
+; gated data/meta calls answer the explicit "Konto nicht konfiguriert"
+; error (named setup, no fallback).
+; api      = optional full REST base (default
+;            https://genesis.destatis.de/genesisWS/rest/2020)
+username = CHANGE-ME
+password = CHANGE-ME
+; cachedir = optional absolute dir (default <basedir>/genesis_cache)
+; csvttl   = CSV cache lifetime in seconds (default 86400, 0 = forever)
 [SEARCH]
 ; semantic dataset search ranking: ONE hybrid Postgres query ranking by
 ; pgvector cosine similarity (query embedding via [LOCAL]/[REMOTE] emburl,

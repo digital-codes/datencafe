@@ -250,12 +250,21 @@ async function ckanSearch(
     packages?: string[];
     facets?: boolean;
     facetPackage?: string;
+    category?: string;
+    language?: string;
   }
 ) {
   const tpl = loadDatasetTemplate();
   const portal =
     tpl.portals.find((p) => p.id === (opts.portal ?? "")) ?? tpl.portals[0];
   if (!portal) throw new Error("no dataset portal configured");
+  // GENESIS branch (add-genesis-live-search): the destatis portal is only
+  // a live search (no corpus import exists) — facet counts and the DB
+  // fallback never apply; scope switches here on the portal TYPE.
+  if ((portal as any).type === "genesis") {
+    if (opts.facets) throw new Error("facet counts exist only for the indexed corpus — call search_datasets without facets for the GENESIS live search");
+    return destatisSearch(portal, query, opts);
+  }
   // DB-first (owner decision 2026-12-15): the default mode queries the
   // indexed Postgres corpus (hybrid vector/trigram); the live portal
   // keyword search runs only on the explicit where="portal" or as the
@@ -297,6 +306,98 @@ async function ckanSearch(
     }
   }
   return ckanKeywordSearch(portal, query, opts);
+}
+
+// GENESIS-Online live search (add-genesis-live-search): the Statistische
+// Bundesamt database is far too large for a corpus import; `find/find` is
+// the ONE anonymous-open REST service (POST urlencoded; credentials ride
+// as HTTP headers only and are never sent from the browser). CORS is an
+// origin echo (verified), so browser-direct works with a same-origin
+// genesisData.php passthrough fallback where a deployment provides it.
+// The API has no page/total semantics: one bounded request, the bound
+// note rides the LAST row when pagelength is reached (honest hint).
+async function destatisSearch(
+  portal: { id: string; name: string; url: string; api?: string },
+  query: string,
+  opts: { rows?: number; tags?: string[]; category?: string; language?: string }
+) {
+  const category = opts.category === "Statistiken" ? "Statistiken" : "Tabellen";
+  const language = opts.language === "en" ? "en" : "de";
+  const pagelength = Math.min(Math.max(opts.rows ?? 50, 1), 200);
+  const form = new URLSearchParams({
+    term: query,
+    category,
+    pagelength: String(pagelength),
+    language,
+  });
+  const base = String(portal.api ?? "https://genesis.destatis.de/genesisWS/rest/2020").replace(/\/$/, "");
+  let data: any = null;
+  try {
+    const r = await fetch(`${base}/find/find`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: form.toString(),
+    });
+    if (r.ok) data = await r.json();
+  } catch {
+    /* browser-CORS or network hiccup: try the same-origin passthrough */
+  }
+  if (!data) data = await callGenesisData({ service: "find", term: query, category, pagelength, language });
+  const status = data?.Status ?? data; // the API ships top-level error envelopes, too
+  if (status.Type === "ERROR") {
+    throw new Error(
+      `GENESIS live search failed (Code ${status.Code ?? "?"}): ${String(status.Content ?? "").slice(0, 120)} — ` +
+        "anonymous find/find only needs no account; a persistent Code 15 hints at a server/proxy setup"
+    );
+  }
+  const warning = status.Type === "Warnung" ? `API-Hinweis (Code ${status.Code}): ${status.Content}` : "";
+  const hits = Array.isArray(data?.[category === "Statistiken" ? "Statistics" : "Tables"])
+    ? data[category === "Statistiken" ? "Statistics" : "Tables"]
+    : [];
+  return hits.map((h: any, i: number) => ({
+    portal: portal.id,
+    id: String(h.Code ?? ""),
+    datasetId: String(h.Code ?? ""),
+    title: truncate(h.Content, 140),
+    time: String(h.Time ?? ""),
+    valid: String(h.Valid ?? "true"),
+    search: "genesis-live",
+    ...(i === hits.length - 1 && hits.length >= pagelength
+      ? { note: `weitere Treffer möglich — Suchbegriff eingrenzen (max ${pagelength} Treffer angezeigt)` }
+      : {}),
+    ...(i === hits.length - 1 && warning ? { apiNote: warning } : {}),
+  }));
+}
+
+// same-origin genesisData.php bridge (JWT like agentSearch; the file
+// service is the only open one — loaders ride DcNode.fetchFile directly)
+async function callGenesisData(payload: Record<string, unknown>): Promise<any> {
+  const { UserStore } = await import("@/services/UserStore");
+  const userStore = UserStore();
+  if (!userStore.exists()) throw new Error("not logged in");
+  const token = await userStore.getToken();
+  const base = window.location.hostname.includes("localhost")
+    ? (await import("@/services/GlobalDefs")).DEVPROXY
+    : "";
+  const r = await fetch(`${base}/php/genesisData.php?service=${encodeURIComponent(String(payload.service ?? ""))}`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(payload),
+  });
+  if (!r.ok) {
+    let msg = `genesisData ${r.status}`;
+    try {
+      const j = await r.json();
+      if (j?.error) msg = String(j.error);
+    } catch {
+      /* status-only */
+    }
+    throw new Error(msg);
+  }
+  return await r.json();
 }
 
 async function ckanKeywordSearch(
@@ -426,7 +527,11 @@ export function buildTools(): Tool[] {
           query: { type: "string" },
           rows: { type: "number" },
           tags: { type: "array", items: { type: "string" } },
-          portal: { type: "string", description: "portal id from datasets template" },
+          portal: {
+            type: "string",
+            description:
+              "portal id from datasets template — destatis runs the anonymous GENESIS-Online live search (tables/statistics codes)",
+          },
           portals: {
             type: "array",
             items: { type: "string" },
@@ -459,6 +564,15 @@ export function buildTools(): Tool[] {
             description:
               'db (default) = search the indexed search database; portal = live keyword search in the open-data portal (only when the user explicitly asks for portal contents; never with facets)',
           },
+          category: {
+            type: "string",
+            description:
+              'GENESIS-Online object category for portal:"destatis" (live search): Tabellen (default) or Statistiken',
+          },
+          language: {
+            type: "string",
+            description: "content language for the destatis GENESIS live search (de default, en)",
+          },
         },
         required: ["query"],
       },
@@ -474,6 +588,8 @@ export function buildTools(): Tool[] {
           packages: Array.isArray(args.packages) ? (args.packages as string[]) : undefined,
           facets: args.facets === true,
           facetPackage: args.facetPackage ? String(args.facetPackage) : undefined,
+          category: args.category ? String(args.category) : undefined,
+          language: args.language ? String(args.language) : undefined,
         });
         noteResultUrls(result);
         return result;
@@ -562,6 +678,37 @@ export function buildTools(): Tool[] {
         };
         noteResultUrls(dataset);
         return dataset;
+      },
+    },
+    {
+      // GENESIS data path (add-genesis-live-search): the table code from a
+      // destatis search resolves through the same-origin JWT-gated bridge
+      // into a bounded preview + a SAME-ORIGIN loaderUrl the loadcsv node
+      // ingests byte-for-byte (the url key seeds provenance via
+      // noteResultUrls; loaderUrl is an explicit alias beside it)
+      name: "get_genesis_data",
+      description: "",
+      write: false,
+      inputSchema: {
+        type: "object",
+        properties: {
+          code: {
+            type: "string",
+            description: "GENESIS table code exactly as found by search_datasets (e.g. 61111-0001)",
+          },
+          language: { type: "string", description: "de (default) or en" },
+        },
+        required: ["code"],
+      },
+      execute: async (args) => {
+        const code = String(args.code ?? "").trim();
+        if (!/^[0-9]{5}(?:-[0-9]{4,6})?$/.test(code)) {
+          throw new Error(`invalid GENESIS table code "${code}" — copy it byte-for-byte from a destatis search result (e.g. 61111-0001)`);
+        }
+        const language = args.language === "en" ? "en" : "de";
+        const r = await callGenesisData({ service: "data", code, language });
+        noteResultUrls(r);
+        return r;
       },
     },
     {

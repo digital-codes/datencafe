@@ -54,6 +54,20 @@ function backendFailureInMessage(content: unknown): boolean {
 // optional server-side debug log (config.ini [DEBUG])
 const WRITE_TOOLS = new Set(["addNode", "configureNode", "connectNode", "removeNode", "removeEdge", "revertDesign"]);
 
+// live-search trace suffix (add-genesis-live-search): search results
+// carrying a live marker (e.g. search:"genesis-live") badge the chip with
+// the bounded hit count, so the trace makes the scope change visible
+function traceLiveSuffix(label: string, result: unknown): string {
+  const shape = (result as Record<string, unknown>) ?? {};
+  const rows = (Array.isArray(shape.results) ? shape.results : result) as unknown;
+  const n = Array.isArray(rows)
+    ? (rows as Array<Record<string, unknown>>).filter((r) =>
+        String((r ?? {})["search"] ?? "").endsWith("live")
+      ).length
+    : 0;
+  return n > 0 ? `${label} (${n} live)` : label;
+}
+
 // tool payload caps: tool results render once at 6000 chars (a complete
 // getCatalog fits — a truncated catalog made small models re-call
 // getCatalog identically until the budget stopped them, live test
@@ -499,7 +513,7 @@ export const useAgent = defineStore("agent", {
           c.tool;
         trace.push({
           tool: c.tool,
-          label: outcome.ok ? label : `${label} — ${outcome.error ?? ""}`.slice(0, 60),
+          label: outcome.ok ? traceLiveSuffix(label, outcome.result) : `${label} — ${outcome.error ?? ""}`.slice(0, 60),
           detail: JSON.stringify(c.arguments).slice(0, 80),
           ok: outcome.ok,
           at: Date.now(),
@@ -998,7 +1012,7 @@ export const useAgent = defineStore("agent", {
                 name;
               roundTrace.push({
                 tool: name,
-                label: outcome.ok ? label : `${label} — ${outcome.error ?? ""}`.slice(0, 60),
+                label: outcome.ok ? traceLiveSuffix(label, outcome.result) : `${label} — ${outcome.error ?? ""}`.slice(0, 60),
                 detail: JSON.stringify(args).slice(0, 80),
                 ok: outcome.ok,
                 at: Date.now(),

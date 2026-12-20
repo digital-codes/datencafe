@@ -34,9 +34,10 @@ Expected interaction pattern:
 |---|---|
 | chat relay (keys, tiers) | `public/php/agentChat.php` |
 | semantic dataset search (hybrid pgvector + trigram) | `public/php/agentSearch.php` |
+| GENESIS-Online bridge (search passthrough, table data/CSV) | `public/php/genesisData.php` |
 | offline index builder (flat store) | `tools/agentIndex.py` |
 | search index import to Postgres | `tools/pgImport.php` |
-| tool registry (14 tools) | `src/services/agentTools.ts` |
+| tool registry (16 tools) | `src/services/agentTools.ts` |
 | validated write/read seam | `src/services/designOps.ts` (sink registered by `WorkFlow.vue`) |
 | chat store + tool loop | `src/services/agent.ts` |
 | change journal / undo | `src/services/journal.ts` |
@@ -44,6 +45,39 @@ Expected interaction pattern:
 | prompt texts (de/en) | `src/assets/agent/prompts.{de,en}.json` |
 | pane | `src/components/agent/AgentPane.vue` (slot: `src/views/WorkPage.vue`) |
 | designed datasets template | `src/assets/datasets.template.json` |
+
+## GENESIS-Online bridge (add-genesis-live-search, 2026-12-20)
+
+`genesisData.php` is the read-only gateway to the RESTful/JSON API of
+GENESIS-Online (`https://genesis.destatis.de/genesisWS/rest/2020`,
+POST + x-www-form-urlencoded; the API answers 415 on JSON bodies and
+retired its GET/SOAP methods 2025-07-15). Four GET `?service=` modes:
+
+- `find` (JWT): anonymous passthrough to `find/find` — the ONE open
+  service; the browser search also calls it browser-direct first because
+  the API echoes every request origin in `Access-Control-Allow-Origin`.
+- `data` (JWT): one table by exact code via `data/table` — the answer
+  wraps the whole table as CSV text in `Object.Content`, parsed to a
+  bounded preview (≤3 rows × ≤8 columns) plus counts and a same-origin
+  `loaderUrl` for the `loadcsv` node.
+- `meta` (JWT): `metadata/statistic` passthrough.
+- `file` (open, GET): unzips the `data/tablefile` ZIP attachment,
+  strips the 6 flat-file head lines (title/statistic/region + column
+  header + caption merge into ONE header row; footer notes cut), and
+  streams the clean CSV — the loader never needs a token; the
+  destination data is public and the code/language params are
+  whitelisted. Deliberately open like every other public CSV resource.
+
+Credentials live ONLY in deployment `config.ini` `[GENESIS]`
+(username/password — they ride as HTTP headers to destatis and never
+reach any browser; without the section the anonymous search still works
+and the gated calls answer the explicit
+"GENESIS-Konto nicht konfiguriert …" error). Downloads are serialized
+(flock) because the destatis policy terminates >3 parallel requests, and
+cached per table+language under `<basedir>/genesis_cache` (TTL
+`csvttl`, default 24 h). Live-verified shapes (header transport, envelope
+forms, flat-file layout, no paging/total) are recorded in the change
+archive `2026-12-20-add-genesis-live-search/design.md`.
 
 ## No-login in-browser engine: tested and removed (2026-12-18)
 
