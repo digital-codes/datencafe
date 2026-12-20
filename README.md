@@ -184,7 +184,10 @@ it searches the official GENESIS-Online database of the Statistische
 Bundesamt live (anonymous term search over tables/statistics; a
 `get_genesis_data` call fetches one table through a server-gated bridge
 into a bounded preview plus a same-origin JSON loader URL that the
-standard `loadjson` node ingests — no catalog import, registration credentials
+standard `loadjson` node ingests — the payload is the destatis `ffcsv`
+long format (one row per value, verbatim category labels), with tables
+over the ~40,000-value dialog limit fetched as time windows and merged —
+no catalog import, registration credentials
 stay server-side in the deployment `config.ini`) and the full GovData
 catalog live (**GovData (live)** scope, add-govdata-remote-search:
 175k+ datasets via the `ckan.govdata.de` CKAN Action API with

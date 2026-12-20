@@ -1011,11 +1011,15 @@ export function buildTools(): Tool[] {
       },
     },
     {
-      // GENESIS data path (add-genesis-live-search; add-genesis-json-out):
-      // the table code from a destatis search resolves through the
-      // same-origin JWT-gated bridge into a bounded preview + a SAME-ORIGIN
-      // loaderUrl (service=json — danfo {data,columns} shape) the loadjson
-      // node ingests (the url key seeds provenance via
+      // GENESIS data path (add-genesis-live-search; add-genesis-json-out;
+      // switch-genesis-json-to-ffcsv): the table code from a destatis
+      // search resolves through the same-origin JWT-gated bridge into a
+      // bounded preview + a SAME-ORIGIN loaderUrl (service=json — a
+      // LONG-format record array, one object per VALUE keyed by the
+      // ffcsv tokens: time, N_variable_attribute_code/_label, value,
+      // value_unit; category labels verbatim; tables over ~40k values
+      // arrive as year windows merged into one sorted answer) the
+      // loadjson node ingests (the url key seeds provenance via
       // noteResultUrls; loaderUrl is an explicit alias beside it)
       name: "get_genesis_data",
       description: "",

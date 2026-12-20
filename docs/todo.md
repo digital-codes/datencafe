@@ -322,8 +322,132 @@
   router alias + logo precached (SW v2). Mobile-shell spec gained the two
   usability requirements. Residual: item 10 (device walk + dark glance).
 
+## 20. danfo-era prose in `public/data/sampleText.txt` (owner call)
+
+- **What (found 2026-12-20 during the danfo-reference sweep)**: the
+  LoadText demo fixture ships verbatim prose describing the OLD
+  Ionic/cytoscape/danfojs stack (~line 18: "data handling is done by
+  Danfojs ... Plotly ... Tensorflow"). Word-count fixture, so
+  functionally irrelevant — but users loading the sample read an
+  outdated app description.
+- **Why open**: left verbatim per the docs rule (specimen text stays
+  verbatim); rewriting fixture prose is an owner content decision.
+- **Acceptance**: fixture stays as-is (close item) or the owner supplies
+  replacement prose; if it changes, keep the README text-pipeline
+  description in sync.
+
+## 21. openspec/config.yaml context block has other stale pre-modernization lines
+
+- **What (found 2026-12-20 during the danfo-reference sweep)**: the two
+  danfo-bearing bullets were corrected to dflib/dfConverters wording, but
+  neighboring lines still describe the pre-modernization stack:
+  "Pipeline canvas built with cytoscape.js + cytoscape-edgehandles"
+  (actual: dataPipes), the corsProxy/IFRAME-stub bullet (actual: testFetch
+  + real bridge upload paths), and "Companion repositories ... meant to
+  replace the heavy third-party libraries" (actual: they ARE the stack).
+  The context block seeds future OpenSpec proposals, so it should match
+  reality.
+- **How to resume**: rewrite the "Current state" bullets against README +
+  main specs; then `openspec validate` unaffected (config-only).
+- **Acceptance**: config.yaml context describes the current dflib/
+  dataPipes/testFetch stack; no behaviour change (validate stays at the
+  pre-existing 8 passed / 6 failed warning level).
+
+## 22. Proposal `switch-genesis-json-to-ffcsv` — APPLIED + ARCHIVED 2026-12-20
+
+- **What (proposed 2026-12-20 after live probes)**: the GENESIS loader
+  bridge `?service=json` switches from `datencsv` (wide head heuristics,
+  silent category-label loss — 63911-0005 renders Geschlecht as
+  "(1)/(2)/(3)" instance suffixes) to `ffcsv` (long format, verbatim
+  labels, stable token columns, always zipped). Large tables (the
+  ~40,000-value limit, confirmed live: 61111-0006 10-Steller 2020..2025
+  refused with Status-98 JSON "zu gross ... job=true") get split along
+  the time axis (`startyear`/`endyear` windows) and concatenated; the
+  async job/resultfile queue is explicitly out of scope (single-year
+  overflow fails with an explicit German error).
+- **Applied + archived 2026-12-20**: all 19 tasks (+ task 6.3 owner
+  round); archived as
+  `openspec/changes/archive/2026-12-20-switch-genesis-json-to-ffcsv`;
+  main spec dataset-search synced before the move (verify: 13 delta
+  scenarios present, no delta-style headers left); docs crosscheck clean
+  (agent-assistant/README/prompts name ffcsv + splitting; datencsv
+  mentions only as the retired format). Evidence in the DONE record
+  below.
+
 ## DONE records
 
+- **2026-12-20 — switch-genesis-json-to-ffcsv APPLIED (all 19 tasks; await
+  archive)**: the GENESIS loader bridge (`public/php/genesisData.php`
+  `?service=json`) now requests `data/tablefile` as `ffcsv` (long format,
+  verbatim category labels, one row per value) with the FULL-SPAN year
+  window 1991..current (an unbounded call only serves the dialog-default
+  slice), answers the bare record array keyed by the ffcsv tokens, and
+  SPLITS Status-98 refusals (~40k-value dialog limit) along the time axis
+  (recursive startyear/endyear bisection; 104 windows = empty; single-year
+  overflow + 250,000-record cap answer explicit German errors) with
+  deterministic (time + classifier-code) sort. Client texts synced:
+  agentTools comment, prompts en/de (long-format + grouping advice),
+  docs/agent-assistant.md (json bullet rewritten), README GENESIS
+  sentence; recipes verified zero GENESIS teachings (tasks 4.1/4.2 =
+  no-ops, evidence: grep 0 hits in recipes.en/de.json +
+  agentRecipes.test.ts). Main spec synced: dataset-search "Server-gated
+  data path" MODIFIED (7 scenarios incl. verbatim labels + long format)
+  + "Large-table time-window splitting" ADDED (record-cap scenario
+  added during apply); `openspec validate` change 0 warnings; --specs
+  strict stack identical to pre-sync (no new warnings; all >500-char
+  requirement lengths byte-compared old-vs-new, get_genesis_data shrank
+  1565 -> 1436). Live smokes (bridge, php -S :9000): 63911-0005 = 3,591
+  records with `weiblich`/`männlich`/`Insgesamt` verbatim (the old
+  "(2)/(3)" label loss gone); 82111-0010 = 560 records, one row per
+  (Jahr, Land), 16 Länder verbatim incl. Thüringen; 45212-0002 = 53,856
+  records via the SPLIT (seed 98 -> bisect), time-sorted, byte-identical
+  re-request; 61241-0001 + 61111-0001 = 70 records full-span 1991..2025;
+  invalid code = 400, static-mode simulation (sandbox php -S :9011 with
+  cleaned basedir): no config.ini -> 500 "Agent nicht konfiguriert",
+  config.ini without [GENESIS] -> 503 "Konto nicht konfiguriert", gated
+  without JWT unchanged. Apply discoveries (recorded in design decision 5 +
+  spec): (a) unbounded tablefile calls serve only the dialog-default
+  window (the OLD bridge silently served subsets, e.g. 399 of 3,591
+  values for 63911-0005) — the seed span is thus a completeness fix too;
+  (b) 45212-0002 exhausted PHP 128M mid-bisection before any single-year
+  leaf refused -> memory_limit 512M raise + record cap added mid-apply,
+  delta spec gained the record-cap scenario. Gates: vue-tsc clean, vitest
+  520 passed / 7 skipped. Probe scripts + PDF in
+  /tmp/opencode/genesis-ffcsv/ (transient). Owner review pass (prompts de
+  wording, record-cap size) welcome before archiving. Post-apply owner
+  round (verbose failures): invalid-zip answers name table/window/
+  byte-size/ctype/head + open reason, a pre-parse line guard fails loud
+  over the record cap, Code-104 on the primary request keeps the mapped
+  reason (only split windows treat it as empty), the shutdown handler
+  turns fatal aborts (memory limit, memory_limit raised 512M -> 1024M)
+  into the explicit failure JSON (pattern live-verified under
+  memory_limit=4M); spec scenario "Broken or oversized downloads answer
+  verbosely" added to delta + main spec, task 6.3 recorded done; smokes:
+  99999-9999 -> 502 mapped "keine Objekte" reason, 63911-0005 regression
+  3,591 records verbatim. Apply discoveries
+  (recorded in design decision 5 +
+- **2026-12-20 — danfo reference sweep (owner task, no OpenSpec change)**:
+  all live danfo mentions removed/reworded to dflib semantics: prompts
+  en/de `get_genesis_data` now describe the service=json payload as a
+  bare record array / nacktes Record-Array (the actual emitted shape,
+  cf. genesisData.php json-service comment); agentTools.ts + genesisData.php
+  comments aligned; dead `danfojs/dist` vite aliases deleted
+  (vite.config.ts); DcNode.ts/csvParse.ts comments cleaned;
+  openspec/config.yaml data-engine bullet corrected (dflib + dfConverters,
+  SheetJS trace gone); data-engine main spec reworded out of migration
+  tense ("Loader IO on in-house parsers", "In-house dataframe types",
+  facade/removal scenarios) — the absence-guard scenarios keep the
+  danfojs/SheetJS names ON PURPOSE (they assert what must stay absent);
+  component `DanfoPlot.vue` renamed to `DfPlot.vue` (owner choice, matches
+  the dfd facade vocabulary): WorkPage import + template + dead commented
+  async block, PrintPage.vue style comment, storyPrint test path/title;
+  tests/data-engine.test.ts wording; info/echarts/ec2.html demo decoupled
+  from the danfojs CDN (plain arrays, no dfd usage). Left on purpose:
+  README/phase-notes/archive records (accurate migration history);
+  public/data/sampleText.txt -> item 20; config.yaml residuals -> item 21.
+  Gates: vue-tsc clean; vitest 520 passed / 7 skipped; openspec validate
+  --specs identical to pre-edit (8 passed / 6 failed, only the
+  pre-existing >500-char requirement warnings).
 - **2026-12-19 — node-review follow-up fixes (todo item 15) implemented**:
   OpenSpec change `apply-node-review-fixes` applied; per-observation status
   marks live in `docs/node-function-review.md` ([FIXED] 1-6/8-10, [NO-OP] 7).

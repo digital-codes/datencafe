@@ -61,23 +61,31 @@ retired its GET/SOAP methods 2025-07-15). Four GET `?service=` modes:
   bounded preview (≤3 rows × ≤8 columns) plus counts and a same-origin
   `loaderUrl` for the `loadjson` node.
 - `meta` (JWT): `metadata/statistic` passthrough.
-- `json` (open, GET, the ONLY file-emitting service): normalizes the
-  `data/tablefile` ZIP flat file with a DATA-DRIVEN head algorithm and
-  answers a bare RECORD ARRAY (one object per row, column names as keys
-  — the loader payload `DataFrame(parsed)` record input takes) —
-  the standard `loadjson` node ingests it directly; the former CSV
-  `service=file` was retired (owner decision "nur json für genesis"; a
-  `file` call answers an explicit service-list error). Flat files are
-  NOT uniform: wide-Merkmal tables (82111-0010) repeat the variable name
-  in every names cell (`Bundesländer` ×16) and carry the real column
-  labels in an extra `;`-led row; the parser detects the `;`-led head
-  run by structure (any length), prefixes the labels with the one
-  distinct category value (`Bundesländer (Baden-Württemberg)` …
-  `Bundesländer (Thüringen)`), keeps the label row OUT of the data and
-  suffixes duplicate headers deterministically — narrow tables
-  (61111-0001) keep today's merged headers. Verdict on the remembered
-  alternative: the API has no per-column label JSON and no `flatcsv`
-  format (verified: Code 24), so the bridge is the normalizer.
+- `json` (open, GET, the ONLY file-emitting service): requests
+  `data/tablefile` as FFCCSV — the long format with ONE verbatim header
+  row (stable destatis tokens: `statistics_*`, `time`, `time_label`,
+  `N_variable_code`, `N_variable_label`, `N_variable_attribute_code`,
+  `N_variable_attribute_label`, …, `value`, `value_unit`,
+  `value_variable_code`, `value_variable_label`) and one row per VALUE —
+  and answers a bare RECORD ARRAY keyed by those tokens (the loader
+  payload `DataFrame(parsed)` record input takes); the standard
+  `loadjson` node ingests it directly, category labels stay verbatim
+  (no head heuristics any more; the former `datencsv` wide export
+  silently dropped repeated-column labels, e.g. 63911-0005's Geschlecht
+  became "(2)"/"(3)" instances — retired with the format). The window
+  is the FULL year span 1991..current (an unbounded call only serves
+  the dialog-default slice). Tables over the ~40,000-value dialog
+  limit answer the Status-98 refusal ("Die Tabelle ist zu gross …
+  job=true") — the bridge SPLITS such requests along the time axis
+  (recursive `startyear`/`endyear` bisection, live-verified: 45212-0002
+  merges 53,856 rows), "keine Objekte" (104) windows count as empty;
+  a single year over the limit (or the 250,000-record payload cap)
+  answers an explicit German error (the async job=true/resultfile
+  queue is deliberately NOT implemented). Merged answers are sorted by
+  `time` then classifier codes, so the row order is deterministic
+  across re-requests. The former `service=file` CSV variant stays
+  retired (owner decision "nur json für genesis"; a `file` call
+  answers an explicit service-list error).
 
 **No disk cache (add-proxy-domain-gate):** every gated call downloads
 live, serialized under flock (the destatis policy terminates >3

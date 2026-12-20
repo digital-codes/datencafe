@@ -2,7 +2,8 @@
 declare(strict_types=1);
 
 // genesisData.php (add-genesis-live-search; domain-gate + cache removal;
-// add-genesis-json-out: data-driven head parsing + JSON loader):
+// add-genesis-json-out: JSON loader; switch-genesis-json-to-ffcsv:
+// ffcsv long-format loader + Status-98 time-window split):
 // read-only bridge to the GENESIS-Online RESTful/JSON API of the
 // Statistische Bundesamt (https://genesis.destatis.de/genesisWS/rest/2020
 // — POST-only, x-www-form-urlencoded bodies; the credentials ride as HTTP
@@ -27,20 +28,27 @@ declare(strict_types=1);
 //          + attribution.
 //   meta  (JWT): {code, language?} — passthrough to metadata/statistic.
 //   json  (NO JWT): GET-only loader bridge ?service=json&name=<code>&
-//          language=de|en — unzips the data/tablefile ZIP attachment and
-//          normalizes the flat file with a DATA-DRIVEN head algorithm:
-//          the ';'-led line run IS the head (any length — wide-Merkmal
-//          tables render an extra label row), data begins after it. A
-//          head row with exactly ONE distinct non-empty value beyond
-//          the label column is a Merkmal/category row whose value
-//          prefixes the labels of the last head row (wide tables like
-//          82111-0010 keep ALL 16 Länder), else the names+captions
-//          merge covers the two-row shape. Answers a BARE RECORD ARRAY
-//          (one JSON object per row, column names as keys) so the
-//          standard loadjson node ingests it directly with zero loader
-//          changes (dflib's DataFrame(parsed) record input); metadata
-//          (title/attribution) rides the gated data service. This is
-//          the ONLY file-emitting service (the former CSV
+//          language=de|en — requests data/tablefile as FFCCSV (long
+//          format, one row per value, verbatim category labels; stable
+//          token header: statistics_*, time, N_variable_code/_label,
+//          N_variable_attribute_code/_label, ..., value, value_unit,
+//          value_variable_code/_label) with the FULL-SPAN year window
+//          1991..current year (an unbounded call only serves the
+//          dialog-default window) and answers a BARE RECORD ARRAY keyed
+//          by those tokens (one JSON object per row) so the standard
+//          loadjson node ingests it directly with zero loader changes
+//          (dflib's DataFrame(parsed) record input). A Status-98
+//          refusal ("zu gross", the ~40k-value dialog limit) SPLITS the
+//          request along the time axis: recursive startyear/endyear
+//          window bisection, every window concatenated into ONE answer
+//          sorted by time + classifier codes; single-year refusals fail
+//          explicitly (the job=true/resultfile queue is not
+//          implemented); other status codes map to the established
+//          German error text ("keine Objekte" (104) inside the split
+//          marks an empty window). The former datencsv wide-CSV head
+//          normalization is retired for this path (metadata
+//          title/attribution still ride the gated data service). This
+//          is the ONLY file-emitting service (the former CSV
 //          ?service=file retired — owner decision "nur json für
 //          genesis"). Deliberately open like every other public
 //          derived resource: it carries only PUBLIC destatis data,
@@ -53,6 +61,32 @@ declare(strict_types=1);
 header("Access-Control-Allow-Headers: *");
 header('Access-Control-Allow-Origin: *');
 header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
+
+// window merges for huge tables accumulate hundreds of thousands of rows
+// before the size cap aborts them — give the record assembly headroom
+if ((int) ini_get('memory_limit') < 1024 * 1024 * 1024) {
+    ini_set('memory_limit', '1024M');
+}
+
+// oversized/aborted requests must reach the user as an explicit error,
+// never as an empty connection close (genesisJsonRecords keeps the
+// normal answers inside one echo, so a fatal crashing PHP has sent
+// nothing yet and this handler answers the verbose failure JSON)
+register_shutdown_function(function () {
+    $e = error_get_last();
+    if ($e !== null
+        && in_array($e['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR], true)
+        && !headers_sent()) {
+        http_response_code(500);
+        header('Content-Type: application/json; charset=UTF-8');
+        $msg = 'GENESIS-Bridge interner Abbruch (vermutlich Speicherlimit bei '
+            . 'einer übergroßen Tabelle): ' . $e['message']
+            . ' in ' . basename((string) $e['file']) . ':' . $e['line']
+            . (isset($GLOBALS['GENESIS_CONTEXT']) ? ' — ' . $GLOBALS['GENESIS_CONTEXT'] : '')
+            . ' — bitte eine kleinere Tabelle wählen.';
+        echo json_encode(['status' => 'error', 'error' => $msg], JSON_UNESCAPED_UNICODE);
+    }
+});
 
 use Lcobucci\JWT\Token\Parser;
 use Lcobucci\JWT\Validation\Validator;
@@ -253,17 +287,25 @@ function genesisCodeValid(string $code): void
     }
 }
 
-// unzip the one flat-file CSV out of the tablefile attachment
-function genesisFlatfileFromZip(string $zipBytes): string
+// unzip the one flat-file CSV out of the tablefile attachment; $context
+// (table/window info) rides the error messages so invalid-zip answers
+// stay verbose for the user
+function genesisFlatfileFromZip(string $zipBytes, string $context = ''): string
 {
+    $ctx = $context !== '' ? ' [' . $context . ']' : '';
+    $bytes = strlen($zipBytes);
+    $head = preg_replace('/[^ !-~]/', '.', substr($zipBytes, 0, 24)) ?: '(leer)';
     $tmp = tempnam(sys_get_temp_dir(), 'gen');
     if ($tmp === false || file_put_contents($tmp, $zipBytes) === false) {
-        genesisError('Temporärdatei für den GENESIS-Download fehlgeschlagen', 502);
+        genesisError('GENESIS-Download nicht temporär speicherbar (' . $bytes
+            . ' Bytes)' . $ctx . ' — Speicherlimit? Bitte eine kleinere Tabelle wählen.', 502);
     }
     $csv = '';
+    $openMsg = '';
     if (class_exists('ZipArchive')) {
         $z = new ZipArchive();
-        if ($z->open($tmp) === true) {
+        $res = $z->open($tmp);
+        if ($res === true) {
             for ($i = 0; $i < $z->numFiles; $i++) {
                 $name = (string) $z->getNameIndex($i);
                 if (str_ends_with(strtolower($name), '.csv')) {
@@ -271,12 +313,21 @@ function genesisFlatfileFromZip(string $zipBytes): string
                     break;
                 }
             }
+            if ($csv === '') {
+                $openMsg = 'ZIP ohne CSV-Eintrag (' . $z->numFiles . ' Datei(en))';
+            }
             $z->close();
+        } else {
+            $openMsg = 'kein gültiges ZIP (open-Fehler ' . $res . ')';
         }
+    } else {
+        $openMsg = 'PHP-ZipArchive fehlt';
     }
     @unlink($tmp);
     if ($csv === '') {
-        genesisError('GENESIS-Antwort enthielt keine CSV-Flatfile (ZIP)', 502);
+        genesisError('GENESIS-Download war keine verwertbare Flatfile ('
+            . $bytes . ' Bytes, Beginn "' . $head . '" — ' . $openMsg . ')' . $ctx
+            . ' — ggf. übergroße Antwort; bitte eine kleinere Tabelle wählen.', 502);
     }
     return $csv;
 }
@@ -373,7 +424,7 @@ function genesisParseFlatfile(string $csv): array
         genesisError('GENESIS-Flatfile enthält keine Datenzeilen', 502);
     }
     // flat files carry stray trailing ';' cells — align every row to the
-    // header length (danfo refuses {data, columns} on ragged rows)
+    // header length (ragged rows would misalign the emitted record objects)
     $width = count($header);
     foreach ($rows as $k => $row) {
         if (count($row) > $width) {
@@ -383,6 +434,161 @@ function genesisParseFlatfile(string $csv): array
         }
     }
     return ['title' => $title, 'columns' => $header, 'rows' => $rows];
+}
+
+// ---- ffcsv loader path (switch-genesis-json-to-ffcsv): the long-format
+// flat file carries ONE verbatim header row (the data-driven head parsing
+// is retired for this path) and one row per value. Status-98 refusals
+// ("zu gross", ~40k-value dialog limit) split the request along the time
+// axis; "keine Objekte" (104) inside the split marks an empty window.
+// The whole fetch runs under the caller's flock (destatis terminates
+// parallel requests per account).
+
+function genesisTablefileWindow(string $code, string $language, int $startYear, int $endYear, bool $inSplit = false): array
+{
+    $GLOBALS['GENESIS_CONTEXT'] = 'Tabelle ' . $code . ' [Fenster ' . $startYear . '-'
+        . $endYear . ']';
+    $call = genesisCall('/data/tablefile', [
+        'name' => $code, 'area' => 'all', 'transpose' => 'false',
+        'contents' => 'false', 'format' => 'ffcsv', 'quality' => 'upToDate',
+        'language' => $language,
+        'startyear' => $startYear, 'endyear' => $endYear,
+    ], true);
+    if (str_starts_with((string) $call['ctype'], 'application/json')) {
+        $env = json_decode($call['body'], true);
+        $status = is_array($env['Status'] ?? null) ? $env['Status'] : [];
+        $statusCode = (int) ($status['Code'] ?? 0);
+        $content = (string) ($status['Content'] ?? ($env['Content'] ?? 'unbekannt'));
+        if ($statusCode === 98 && $startYear < $endYear) {
+            // "zu gross" — split along the time axis and merge the halves
+            $mid = intdiv($startYear + $endYear, 2);
+            return genesisWindowMerge(
+                genesisTablefileWindow($code, $language, $startYear, $mid, true),
+                genesisTablefileWindow($code, $language, $mid + 1, $endYear, true)
+            );
+        }
+        if ($statusCode === 98) {
+            genesisError('Tabelle ' . $code . ': auch ein einzelnes Jahr (' . $startYear
+                . ') übersteigt die Wertgrenze (~40.000 Werte). Die Hintergrund-'
+                . 'Verarbeitung (job=true) ist nicht implementiert — bitte eine '
+                . 'kleinere Tabelle wählen.', 502);
+        }
+        if ($statusCode === 104 && $inSplit) {
+            // "keine Objekte" inside the split — the window holds no data
+            return ['kind' => 'empty', 'header' => [], 'rows' => []];
+        }
+        genesisError('GENESIS-Download abgelehnt (Code ' . $statusCode . '): ' . $content, 502);
+    }
+    $csv = genesisFlatfileFromZip($call['body'], 'Tabelle ' . $code
+        . ' [Fenster ' . $startYear . '-' . $endYear . '], ctype=' . $call['ctype']);
+    if (str_starts_with($csv, "\xEF\xBB\xBF")) {
+        $csv = substr($csv, 3);
+    }
+    $lines = array_values(array_filter(
+        preg_split('/\r\n|\r|\n/', rtrim($csv)) ?: [],
+        fn ($l) => trim($l) !== ''
+    ));
+    if ($lines === []) {
+        return ['kind' => 'empty', 'header' => [], 'rows' => []];
+    }
+    // a single delivered window beyond the record cap (destatis exports
+    // big un-split answers unreliably) fails loud BEFORE the rows build
+    if (count($lines) - 1 > genesisMaxRecords()) {
+        genesisError('Tabelle ' . $code . ': das Fenster ' . $startYear . '-'
+            . $endYear . ' liefert ' . (count($lines) - 1) . ' Zeilen und übersteigt '
+            . 'die Datensatzgrenze (' . genesisMaxRecords() . ') — bitte eine '
+            . 'kleinere Tabelle wählen.', 502);
+    }
+    $header = array_map(fn ($h) => trim((string) $h), str_getcsv($lines[0], ';'));
+    if (!in_array('time', $header, true)) {
+        genesisError('GENESIS-ffcsv trägt nicht die erwartete "time"-Spalte', 502);
+    }
+    array_shift($lines);
+    $rows = [];
+    foreach ($lines as $line) {
+        $cells = str_getcsv($line, ';');
+        $row = [];
+        foreach ($header as $k => $name) {
+            $row[$name] = (string) ($cells[$k] ?? '');
+        }
+        $rows[] = $row;
+    }
+    return ['kind' => 'data', 'header' => $header, 'rows' => $rows];
+}
+
+function genesisWindowMerge(array $a, array $b): array
+{
+    if ($a['kind'] === 'empty' && $b['kind'] === 'empty') {
+        return ['kind' => 'empty', 'header' => [], 'rows' => []];
+    }
+    $header = $a['header'];
+    foreach ($b['header'] as $h) {
+        if (!in_array($h, $header, true)) {
+            $header[] = $h;
+        }
+    }
+    $rows = [];
+    foreach ([$a, $b] as $part) {
+        if ($part['kind'] !== 'data') {
+            continue;
+        }
+        if (count($rows) + count($part['rows']) > genesisMaxRecords()) {
+            genesisError('GENESIS-Tabelle übersteigt die Datensatzgrenze ('
+                . genesisMaxRecords() . ' Zeilen): die Hintergrund-Verarbeitung '
+                . '(job=true) ist nicht implementiert — bitte eine kleinere '
+                . 'Tabelle wählen.', 502);
+        }
+        foreach ($part['rows'] as $row) {
+            $merged = [];
+            foreach ($header as $h) {
+                $merged[$h] = (string) ($row[$h] ?? '');
+            }
+            $rows[] = $merged;
+        }
+    }
+    return ['kind' => 'data', 'header' => $header, 'rows' => $rows];
+}
+
+// record cap for the merged long table: keeps the bridge answer inside a
+// loadable payload size (see design decision 5)
+function genesisMaxRecords(): int
+{
+    return 250000;
+}
+
+function genesisJsonRecords(string $code, string $language): array
+{
+    $full = genesisTablefileWindow($code, $language, 1991, (int) date('Y'));
+    if ($full['kind'] !== 'data' || $full['rows'] === []) {
+        genesisError('GENESIS-Flatfile enthält keine Datenzeilen', 502);
+    }
+    if (count($full['rows']) > genesisMaxRecords()) {
+        genesisError('GENESIS-Tabelle übersteigt die Datensatzgrenze ('
+            . genesisMaxRecords() . ' Zeilen): bitte eine kleinere Tabelle '
+            . 'wählen.', 502);
+    }
+    $header = $full['header'];
+    $codeCols = [];
+    foreach ($header as $h) {
+        if (preg_match('/^[0-9]+_variable_attribute_code$/', $h)) {
+            $codeCols[] = $h;
+        }
+    }
+    // deterministic order independent of the window geometry
+    usort($full['rows'], function (array $a, array $b) use ($codeCols) {
+        $cmp = strnatcmp((string) ($a['time'] ?? ''), (string) ($b['time'] ?? ''));
+        if ($cmp !== 0) {
+            return $cmp;
+        }
+        foreach ($codeCols as $col) {
+            $cmp = strcmp((string) ($a[$col] ?? ''), (string) ($b[$col] ?? ''));
+            if ($cmp !== 0) {
+                return $cmp;
+            }
+        }
+        return 0;
+    });
+    return $full['rows'];
 }
 
 switch ($service) {
@@ -454,32 +660,16 @@ switch ($service) {
         genesisCodeValid($code);
         $fh = genesisLock()[0];
         try {
-            $call = genesisCall('/data/tablefile', [
-                'name' => $code, 'area' => 'all', 'compress' => 'false', 'transpose' => 'false',
-                'contents' => 'false', 'format' => 'datencsv', 'quality' => 'upToDate', 'language' => $language,
-            ], true);
-            if ($call['ctype'] === '') genesisError('GENESIS-Download leer antwortet', 502);
-            if (str_contains($call['ctype'], 'application/json')) {
-                $env = json_decode($call['body'], true);
-                genesisError('GENESIS-Download abgelehnt: ' . ($env['Content'] ?? $env['Status']['Content'] ?? 'unbekannt'), 502);
-            }
-            $parse = genesisParseFlatfile(genesisFlatfileFromZip($call['body']));
+            $records = genesisJsonRecords($code, $language);
         } finally {
             genesisUnlock([$fh]);
         }
-        // loader payload = a bare record array (one object per row):
-        // dflib's DataFrame(records) constructor ingests it natively with
-        // zero loader changes (LoadJson does DataFrame(parsed)) — an
-        // envelope object would mis-parse as a column map
-        $out = [];
-        foreach ($parse['rows'] as $row) {
-            $rec = [];
-            foreach ($parse['columns'] as $k => $name) {
-                $rec[$name] = $row[$k] ?? null;
-            }
-            $out[] = $rec;
-        }
-        genesisOut($out, 200);
+        // loader payload = a bare record array (one object per row,
+        // keyed by the ffcsv header tokens): dflib's DataFrame(records)
+        // constructor ingests it natively with zero loader changes
+        // (LoadJson does DataFrame(parsed)) — an envelope object would
+        // mis-parse as a column map
+        genesisOut($records, 200);
 
     case 'file':
         genesisError('unbekannter Dienst: file (erlaubt: find, data, meta, json — der CSV-Lader-Pfad wurde ersetzt; loaderUrl ist jetzt service=json)', 400);
