@@ -11,7 +11,20 @@ import { useDesignOps } from "@/services/designOps";
 import { useJournal } from "@/services/journal";
 import testFetch from "@/services/TestFetch";
 import { sniffDelimiter, parseCsv } from "@/services/csvParse";
-import { searchFilters } from "@/services/searchFilters";
+import { searchFilters, STRUCTURED_FORMATS } from "@/services/searchFilters";
+
+// structured-data chip narrowing helper (agent-pane-reset-scope-chips): a
+// stored mimetype matches when it contains one of the loader-backed kind
+// tokens (case- and spelling-tolerant; "geojson" matches the json kind too,
+// geojson IS structured)
+export function isStructuredMime(value: unknown): boolean {
+  const s = String(value ?? "").toLowerCase();
+  return STRUCTURED_FORMATS.some((k) => s.includes(k));
+}
+
+// the genesis kategorie chip routes the established destatis portal entry
+// (datasets.template.json id "destatis", type "genesis")
+const GENESIS_SCOPE_PORTAL = "destatis";
 import { noteUrl, isKnownUrl, normalizeUrl, type UrlSource } from "@/services/urlProvenance";
 import datasetTemplate from "@/assets/datasets.template.json";
 
@@ -280,6 +293,8 @@ function mergeChipFilters(
   liveMode = false
 ): Record<string, unknown> {
   const chips = searchFilters().active() as {
+    scope?: "db" | "govdata" | "genesis";
+    structured?: boolean;
     portal?: string;
     locations?: string[];
     groups?: string[];
@@ -290,7 +305,17 @@ function mergeChipFilters(
   const merged: Record<string, unknown> = {};
   const echo: Record<string, unknown> = {};
   const take = (
-    key: "portal" | "portals" | "locations" | "groups" | "packages" | "live" | "formats" | "orgs",
+    key:
+      | "portal"
+      | "portals"
+      | "locations"
+      | "groups"
+      | "packages"
+      | "live"
+      | "formats"
+      | "orgs"
+      | "scope"
+      | "structured",
     val: unknown,
     doEcho = true
   ) => {
@@ -305,6 +330,7 @@ function mergeChipFilters(
     // slugs ride along
     if (args.portal) take("portal", args.portal);
     else if (chips.portal) take("portal", chips.portal);
+    if (chips.scope === "govdata") take("scope", "govdata");
     if (args.groups) take("groups", args.groups);
     else if (chips.groups?.length) take("groups", chips.groups);
     if (args.formats) take("formats", args.formats);
@@ -312,11 +338,17 @@ function mergeChipFilters(
     if (args.orgs) take("orgs", args.orgs);
     else if (chips.orgs?.length) take("orgs", chips.orgs);
     if (chips.live === true) take("live", true);
+    if (chips.structured === true) take("structured", true);
     if (Object.keys(echo).length > 0) merged.filterEcho = echo;
     return merged;
   }
+  // scope chips (agent-pane-reset-scope-chips): the genesis kategorie
+  // routes the dispatch (portal: "genesis"), not the DB portals filter
+  if (chips.scope === "genesis") take("scope", "genesis");
+  if (chips.structured === true) take("structured", true);
   // explicit arguments always win over chips
   if (args.portal) take("portal", args.portal);
+  else if (chips.scope === "genesis") take("portal", GENESIS_SCOPE_PORTAL);
   else if (chips.portal) take("portals", [chips.portal]);
   if (args.portals?.length) take("portals", args.portals);
   if (args.locations) take("locations", args.locations);
@@ -359,6 +391,8 @@ async function ckanSearch(
   // facets, sort, paging and the client-side bbox filter; it NEVER falls
   // back to the DB corpus (scopes are distinct by design).
   const chips = searchFilters().active() as {
+    scope?: "db" | "govdata" | "genesis";
+    structured?: boolean;
     portal?: string;
     locations?: string[];
     groups?: string[];
@@ -367,7 +401,8 @@ async function ckanSearch(
     orgs?: string[];
   };
   const wantLive =
-    opts.where === "portal" || (opts.where === undefined && chips.live === true);
+    opts.where === "portal" ||
+    (opts.where === undefined && (chips.live === true || chips.scope === "govdata"));
   const tpl = loadDatasetTemplate();
   if (wantLive) {
     const portal =
@@ -385,7 +420,14 @@ async function ckanSearch(
       rows: opts.rows,
       tags: opts.tags,
       groups: opts.groups ?? chips.groups,
-      formats: opts.formats ?? chips.formats,
+      // structured chip (agent-pane-reset-scope-chips): OR-union the
+      // loader-backed kinds into the res_format fq (label -> URI mapping
+      // as today); explicit tool formats still win
+      formats:
+        opts.formats ??
+        (chips.structured === true
+          ? Array.from(new Set([...(chips.formats ?? []), ...STRUCTURED_FORMATS]))
+          : chips.formats),
       orgs: opts.orgs ?? chips.orgs,
       sort: opts.sort,
       page: opts.page,
@@ -401,8 +443,12 @@ async function ckanSearch(
     }));
     return { ...live, results: rows };
   }
+  // genesis scope chip routes the DB-facing dispatch to the destatis
+  // portal (portal: "genesis"); the explicit tool argument keeps winning
+  const scopedPortal =
+    opts.portal ?? (chips.scope === "genesis" ? GENESIS_SCOPE_PORTAL : undefined);
   const portal =
-    tpl.portals.find((p) => p.id === (opts.portal ?? "")) ?? tpl.portals[0];
+    tpl.portals.find((p) => p.id === (scopedPortal ?? "")) ?? tpl.portals[0];
   if (!portal) throw new Error("no dataset portal configured");
   // GENESIS branch (add-genesis-live-search): the destatis portal is only
   // a live search (no corpus import exists) — scope switches here on the
@@ -418,7 +464,10 @@ async function ckanSearch(
       // server-side hybrid search (pgvector + pg_trgm), bounded like Solr;
       // the live-only chip dimensions (live/formats) never enter the DB
       // payload
-      const dbChips = mergeChipFilters(opts, false);
+      const dbChips = mergeChipFilters(
+        scopedPortal ? { ...opts, portal: scopedPortal } : opts,
+        false
+      );
       const { live: _live, formats: _formats, ...dbPayload } = dbChips as any;
       void _live;
       void _formats;
@@ -432,11 +481,19 @@ async function ckanSearch(
       });
       const results: Array<Record<string, unknown>> = (r as any).results ?? [];
       const echo = dbChips.filterEcho as Record<string, unknown> | undefined;
-      const mapped = results.map((row: Record<string, unknown>) => ({
+      const raw = (
+        results as Array<Record<string, unknown>>
+      ).map((row: Record<string, unknown>) => ({
         ...row,
         search: "db",
         ...(echo ? { filterEcho: echo } : {}),
-      }));
+      })) as Array<Record<string, unknown>>;
+      // structured chip on the DB scope: narrow the bounded result set to
+      // loader-backed mimetypes client-side (post-filter after the bounded
+      // request — the honest filter echo names the narrowing)
+      const mapped = chips.structured === true
+        ? raw.filter((row) => isStructuredMime(row.mimetype))
+        : raw;
       if (opts.facets) {
         return { results: mapped, facets: (r as any).facets ?? null };
       }

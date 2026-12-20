@@ -311,7 +311,7 @@ describe("govdata live search", () => {
     expect(urls[0]).toContain("ckan.govdata.de");
     const r: any = live.result;
     expect(r.results[0].search).toBe("portal-live");
-    expect(r.results[0].filterEcho).toEqual({ live: true });
+    expect(r.results[0].filterEcho).toEqual({ scope: "govdata", live: true });
     expect(r.results[0].total ?? (r as any).total).toBeTruthy();
 
     // explicit db beats the chip

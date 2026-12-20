@@ -47,6 +47,8 @@ const providers = PubStore();
 
 // user store
 import { UserStore, UserInfo } from "@/services/UserStore";
+import { useAgent } from "@/services/agent";
+import { searchFilters } from "@/services/searchFilters";
 const userStore = UserStore();
 
 // change journal (phase 08): all design modifications — agent and manual —
@@ -1593,6 +1595,7 @@ async function initFlow(design: any) {
   await userStore.setTags(story.tags);
   await userStore.setText(story.text);
   userStore.resetAgentTasks(); // project switch: the story tasks reset (the imported file keeps its own list)
+  resetAgentPane(); // design import: the agent pane starts a fresh conversation
 
   // set flow (0.8 dataPipes-native graph shape, see designDoc; stored
   // visuals are applied, the per-node loop below re-styles known classes
@@ -1780,9 +1783,20 @@ async function initFlow(design: any) {
 }
 
 
+// pane session reset (agent-pane-reset-scope-chips): the agent
+// conversation belongs to the current flow design — clearing or loading a
+// design starts a fresh session (the store reset aborts an in-flight run
+// first, clears messages/plan/trace and the search filters, and flips the
+// greeting back so the pane greets afresh)
+function resetAgentPane(): void {
+  useAgent().reset();
+  searchFilters().clear();
+}
+
 async function clearFlow(resetJournal: boolean = true) {
   console.log("Clear flow");
   userStore.resetAgentTasks(); // project erased: the story tasks reset
+  resetAgentPane();
   // silent canvas reset (no per-edge events; messaging is cleared below)
   pipeline.value?.clear();
   portState.value = {};

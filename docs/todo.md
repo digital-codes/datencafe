@@ -374,6 +374,55 @@
   mentions only as the retired format). Evidence in the DONE record
   below.
 
+## 23. Proposal `/agent-pane-reset-scope-chips` — APPLIED + ARCHIVED 2026-12-20
+
+- **What (proposed 2026-12-20)**: two agent-pane fixes. (a) Pane session
+  follows the design lifecycle: `clearFlow` (wastebin tool, failed-import
+  fallback, story start) and the JSON design import (`initFlow`) reset
+  the agent store (in-flight run aborted with stop semantics, messages/
+  plan/trace cleared, `searchFilters.clear()`, fresh greeting); agent
+  writes + undo do NOT reset. (b) The oversized chip area (4 stacked
+  rows) compacts into ONE scope row: kategorie chips "Portal (aus
+  Datenbank)" / "GovData (live)" / "Genesis" (single-select, maps onto
+  the existing merge contract — genesis = `portal: "genesis"` dispatch,
+  govdata = live toggle) + a structured-data chip (csv/json/geojson/xlsx
+  = loader-backed constant `STRUCTURED_FORMATS`, .txt stays unstructured
+  per owner; govdata = fq OR-union of EU-authority URIs, DB = result
+  mimetype narrowing, genesis = no-effect tables). Live format + org
+  chips and the DB portal facet row disappear; locations/groups chips
+  stay (owner decisions recorded in the proposal Q&A).
+- **Artifacts**: `openspec/changes/agent-pane-reset-scope-chips/`
+  (proposal/design/tasks + agent-assistant delta [MODIFIED "Filter
+  chips in the agent pane", ADDED "Pane session follows the design
+  lifecycle"] + dataset-search delta [ADDED "Structured-data scope
+  chip"]); validate 0 warnings, 4/4 artifacts.
+- **Applied + archived 2026-12-20**: all 17 tasks; archived as
+  `openspec/changes/archive/2026-12-20-agent-pane-reset-scope-chips`;
+  main specs verified synced before the move (all delta requirements +
+  scenarios present, no delta-style headers); docs crosscheck clean
+  (no references to the removed pane rows/locale keys; the remaining
+  dataset-search facet queries are server-endpoint contracts, still
+  accurate). Details in the applied 2026-12-20 paragraph below. Filter store: `scope`
+  (db/govdata/genesis) + `structured` + `STRUCTURED_FORMATS` constant in
+  `searchFilters.ts`; merge/dispatch routing in `agentTools.ts` (scope
+  genesis -> `portal: "destatis"` — the datasets.template.json entry id,
+  NOT "genesis"; govdata structured fq OR-unions the formatUri URIs; DB
+  rows narrow client-side by `isStructuredMime`); agent.ts `reset()`
+  extended (abort controller + greeted flip); AgentPane compact scope row
+  (5 chips, single-select; noEffect dimming for genesis structured);
+  WorkFlow `resetAgentPane()` in clearFlow + initFlow. Tests: +
+  tests/searchFilters / agentReset (store + WorkFlow source pins) /
+  scopeStructured (govdata union, db narrowing, genesis routing);
+  govdata echo pin updated ({scope, live}); suite 533 passed / 7
+  skipped, vue-tsc clean. Live CDP smoke 8/8 PASS (chip row shape,
+  genesis single-select, noEffect class, reset restores db default, no
+  legacy facet rows, fresh conversation) — harness
+  /tmp/opencode/scopechips.mjs. Main specs synced (agent-assistant chip
+  requirement MODIFIED + session lifecycle ADDED; dataset-search
+  structured chip ADDED) — validate --specs 14/14, 0 warnings. Docs:
+  agent-assistant 3a section + README agent section. Owner review
+  welcome before archiving.
+
 ## DONE records
 
 - **2026-12-20 — switch-genesis-json-to-ffcsv APPLIED (all 19 tasks; await

@@ -151,16 +151,9 @@
     }
   },
   "searchFilters": {
-    "live": "GovData (live)",
-    "liveHint": "Searches the LIVE GovData catalog (ckan.govdata.de) instead of the local database",
-    "liveDown": "Live catalog unreachable",
-    "format": "Format",
-    "org": "Source",
-    "portal": "Portal",
     "location": "Location",
     "group": "Group",
     "reset": "Reset filters",
-    "all": "All",
     "copied": "copies in other portals",
     "variants": "resources",
     "groups": {
@@ -177,6 +170,16 @@
       "soci": "Society",
       "tech": "Technology",
       "tran": "Transport"
-    }
+    },
+    "scope": "Search scope",
+    "scopeDb": "Portal (database)",
+    "scopeDbHint": "Search the indexed dataset corpus (database)",
+    "scopeGovdata": "GovData (live)",
+    "scopeGovdataHint": "Live search in the GovData CKAN catalog (govdata.de)",
+    "scopeGenesis": "Genesis",
+    "scopeGenesisHint": "Live search in the official GENESIS-Online database of destatis (linked tables)",
+    "structured": "structured data only",
+    "structuredHint": "Restrict to loader-backed formats: csv, json, geojson, xlsx (all = incl. pdf and other files)",
+    "structuredHintGenesis": "No effect for Genesis: table results are always structured"
   }
 }

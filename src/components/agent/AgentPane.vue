@@ -10,7 +10,7 @@ import { useI18n } from "vue-i18n";
 import { useAgent, type ChatMessage, groupDatasetCards } from "@/services/agent";
 import { agentPrompts } from "@/services/agentPrompts";
 import { searchFilters, type ChipOption } from "@/services/searchFilters";
-import { fetchFacets, fetchLiveFacets } from "@/services/agentTools";
+import { fetchFacets } from "@/services/agentTools";
 import { UserStore } from "@/services/UserStore";
 import { useRouter } from "vue-router";
 
@@ -154,39 +154,13 @@ const loadFacets = async () => {
   }
 };
 
-// live scope chips (add-govdata-remote-search): the "GovData (live)" toggle
-// routes the next search to the live CKAN catalog; format + origin chips
-// ride the live facet counts (fetched once on first enable, never an error
-// loop — the toggle stays usable and the chips stay hidden on failure)
-const liveFacets = ref<{ formats: ChipOption[]; orgs: ChipOption[] }>({
-  formats: [],
-  orgs: [],
-});
-const liveFacetsState = ref<"idle" | "loading" | "ready" | "unavailable">("idle");
-let liveFacetsRequested = false;
-const toggleLiveChip = async () => {
-  const next = !filters.state.live;
-  filters.setLive(next);
-  if (!next) {
-    liveFacets.value = { formats: [], orgs: [] };
-    return;
-  }
-  if (liveFacetsRequested || liveFacetsState.value === "loading") return;
-  liveFacetsState.value = "loading";
-  try {
-    const f = await fetchLiveFacets();
-    const opt = (arr: any): ChipOption[] =>
-      (Array.isArray(arr) ? arr : [])
-        .filter((e) => e && typeof e.value === "string" && e.value !== "")
-        .slice(0, 10)
-        .map((e) => ({ value: String(e.value), count: Number(e.count) || 0, label: String(e.label ?? e.value) }));
-    liveFacets.value = { formats: opt(f.formats), orgs: opt(f.orgs) };
-    liveFacetsState.value = "ready";
-    liveFacetsRequested = true;
-  } catch {
-    liveFacetsState.value = "unavailable";
-  }
-};
+// structured-data hint: genesis results are tables — the chip has no
+// narrowing effect there (spec: genesis stays table-shaped)
+const structuredHint = computed(() =>
+  filters.state.scope === "genesis"
+    ? i18n.t("searchFilters.structuredHintGenesis")
+    : i18n.t("searchFilters.structuredHint")
+);
 
 const groupName = (slug: string): string =>
   i18n.te(`searchFilters.groups.${slug}`)
@@ -299,70 +273,46 @@ const goLogin = () => {
       <p v-if="agent.budgetTruncated" class="budget">{{ texts.budgetStop }}</p>
     </div>
 
-    <!-- live scope chip row (add-govdata-remote-search): independent of the
-         DB facets state — the live search is exactly the escape hatch when
-         the indexed corpus is unreachable or logged out -->
-    <div v-if="open" class="agentFilters" role="group" :aria-label="i18n.t('searchFilters.live')">
+    <!-- scope + structured chip row (agent-pane-reset-scope-chips): one
+         kategorie chip per search scope ("Portal (aus Datenbank)" =
+         indexed corpus, "GovData (live)" = live CKAN, "Genesis" =
+         destatis live) + the structured chip + reset. The former live
+         toggle, live format/org facet chips and the DB portal facet
+         rows are gone (spec: compact chip row). DB location/group
+         facet chips stay below. -->
+    <div v-if="open" class="agentFilters" role="group" :aria-label="i18n.t('searchFilters.scope')">
       <div class="fgroup">
         <button
-          class="fchip live-chip"
-          :class="{ on: filters.state.live }"
+          class="fchip"
+          :class="{ on: filters.state.scope === 'db' }"
           :disabled="agent.running"
-          @click="toggleLiveChip"
-          :title="i18n.t('searchFilters.liveHint')"
-        >{{ i18n.t("searchFilters.live") }}</button>
-        <span
-          v-if="filters.state.live && liveFacetsState === 'unavailable'"
-          class="flabel"
-        >{{ i18n.t("searchFilters.liveDown") }} ✻</span>
-      </div>
-      <div v-if="filters.state.live && liveFacets.formats.length" class="fgroup">
-        <span class="flabel">{{ i18n.t("searchFilters.format") }}</span>
-        <button
-          v-for="ft in liveFacets.formats"
-          :key="'ft' + ft.value"
-          class="fchip"
-          :class="{ on: filters.state.formats.includes(ft.value) }"
-          @click="filters.toggleFormat(ft.value)"
-        >{{ ft.label }} <small>{{ ft.count }}</small></button>
-      </div>
-      <div v-if="filters.state.live && liveFacets.orgs.length" class="fgroup">
-        <span class="flabel">{{ i18n.t("searchFilters.org") }}</span>
-        <button
-          v-for="o in liveFacets.orgs"
-          :key="'o' + o.value"
-          class="fchip"
-          :class="{ on: filters.state.orgs.includes(o.value) }"
-          @click="filters.toggleOrg(o.value)"
-        >{{ o.label }} <small>{{ o.count }}</small></button>
-      </div>
-    </div>
-
-    <!-- facet filter chips: portal single-select + location/group toggles;
-         inactive when logged out or the facets request failed (spec:
-         disabled/hint state, never an error loop) -->
-    <div
-      v-if="open && facetsState === 'ready'"
-      class="agentFilters"
-      role="group"
-      :aria-label="i18n.t('searchFilters.portal') + ' / ' + i18n.t('searchFilters.location')"
-    >
-      <div class="fgroup">
-        <span class="flabel">{{ i18n.t("searchFilters.portal") }}</span>
+          @click="filters.setScope('db')"
+          :title="i18n.t('searchFilters.scopeDbHint')"
+        >{{ i18n.t("searchFilters.scopeDb") }}</button>
         <button
           class="fchip"
-          :class="{ on: !filters.state.portal }"
-          @click="filters.setPortal(null)"
-        >{{ i18n.t("searchFilters.all") }}</button>
+          :class="{ on: filters.state.scope === 'govdata' }"
+          :disabled="agent.running"
+          @click="filters.setScope('govdata')"
+          :title="i18n.t('searchFilters.scopeGovdataHint')"
+        >{{ i18n.t("searchFilters.scopeGovdata") }}</button>
         <button
-          v-for="p in facets.portals"
-          :key="'p' + p.value"
           class="fchip"
-          :class="{ on: filters.state.portal === p.value }"
-          @click="filters.setPortal(filters.state.portal === p.value ? null : p.value)"
-        >{{ p.value }} <small>{{ p.count }}</small></button>
+          :class="{ on: filters.state.scope === 'genesis' }"
+          :disabled="agent.running"
+          @click="filters.setScope('genesis')"
+          :title="i18n.t('searchFilters.scopeGenesisHint')"
+        >{{ i18n.t("searchFilters.scopeGenesis") }}</button>
+        <button
+          class="fchip structured"
+          :class="{ on: filters.state.structured, noEffect: filters.state.scope === 'genesis' }"
+          :disabled="agent.running"
+          @click="filters.setStructured(!filters.state.structured)"
+          :title="structuredHint"
+        >{{ i18n.t("searchFilters.structured") }}</button>
+        <button class="fchip reset" @click="filters.clear()">✕ {{ i18n.t("searchFilters.reset") }}</button>
       </div>
-      <div v-if="facets.locations.length" class="fgroup">
+      <div v-if="facetsState === 'ready' && facets.locations.length" class="fgroup">
         <span class="flabel">{{ i18n.t("searchFilters.location") }}</span>
         <button
           v-for="l in facets.locations"
@@ -372,7 +322,7 @@ const goLogin = () => {
           @click="filters.toggleLocation(l.value)"
         >{{ l.value }} <small>{{ l.count }}</small></button>
       </div>
-      <div v-if="facets.groups.length" class="fgroup">
+      <div v-if="facetsState === 'ready' && facets.groups.length" class="fgroup">
         <span class="flabel">{{ i18n.t("searchFilters.group") }}</span>
         <button
           v-for="g in facets.groups"
@@ -382,7 +332,6 @@ const goLogin = () => {
           @click="filters.toggleGroup(g.value)"
         >{{ groupName(g.value) }} <small>{{ g.count }}</small></button>
       </div>
-      <button class="fchip reset" @click="filters.clear()">✕ {{ i18n.t("searchFilters.reset") }}</button>
     </div>
 
     <div v-if="open" class="agentInput">
@@ -641,6 +590,11 @@ const goLogin = () => {
   background: var(--dc-accent, #2f6f4f);
   border-color: var(--dc-accent, #2f6f4f);
   color: #fff;
+}
+/* genesis scope: tables only — the structured chip cannot narrow there
+   (spec: no-effect state), so it renders dimmed while still tappable */
+.fchip.structured.noEffect {
+  opacity: 0.55;
 }
 .fchip.reset {
   opacity: 0.75;

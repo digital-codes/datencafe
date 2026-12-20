@@ -179,7 +179,12 @@ portals (CKAN keyword + hybrid Postgres vector/trigram search with facet
 filters and related-dataset modes) and edits
 the design through
 the app's validated node paths — with plans the learner approves, trace
-entries for every call and undoable steps. Beyond the open-data portals
+entries for every call and undoable steps. Clearing or reloading a design
+(wastebin tool, JSON import) resets the conversation to a fresh session.
+Search scoping uses one compact chip row: a kategorie chip per scope
+(Portal (Datenbank), GovData (live), Genesis) plus a structured-data
+chip (csv, geojson, json, xlsx — the loader-backed formats) over the
+"alle" side (pdf and other unreadable files). Beyond the open-data portals
 it searches the official GENESIS-Online database of the Statistische
 Bundesamt live (anonymous term search over tables/statistics; a
 `get_genesis_data` call fetches one table through a server-gated bridge

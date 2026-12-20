@@ -618,7 +618,28 @@ php tools/ckanCrawl.php --portal readi --limit 5
   ```
 
 ### 3a. Facet filters, facets metadata and related modes
-(add-faceted-dataset-search change, dcaf corpus 2026-12-16)
+(add-faceted-dataset-search change, dcaf corpus 2026-12-16;
+agent-pane-reset-scope-chips re-organized the pane chip area 2026-12-20)
+
+**Pane chip area** (one compact row above the assistant input): one
+kategorie chip per search scope — "Portal (Datenbank)" (indexed corpus,
+default), "GovData (live)" (live CKAN) and "Genesis" (destatis live) —
+plus the structured-data chip ("nur strukturierte Daten" = the
+loader-backed kinds csv/json/geojson/xlsx — `STRUCTURED_FORMATS` in
+`searchFilters.ts`, joined by future loaders like WFS; `.txt` stays on
+the "alle" side; genesis results are tables, the chip dims as no-effect
+there) and the reset chip. The DB location/group facet chips stay
+(counts once per session); the former portal-value facet row, the live
+format chips and the govdata organization chips are removed from the
+pane. Scope/structured state rides the deterministic chip-merge
+contract (explicit tool arguments win) and is stated in the bounded
+context anchor line (`scope=…, structured=csv|json|geojson|xlsx`).
+
+**Pane session lifecycle**: clearing the flow (wastebin tool, invalid
+node, failed story) and loading a flow from JSON reset the agent store
+(in-flight run aborted first, messages/plan/trace cleared, fresh
+greeting) and the filter store — the conversation belongs to the design;
+agent edits and the pane undo never reset it.
 
 The index is structured: 11,310 documents over bw (9,982) / ka-tp (788) /
 readi (540), 13 CKAN groups, 8 mapped locations (karlsruhe 788, ettlingen

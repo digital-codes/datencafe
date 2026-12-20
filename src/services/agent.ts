@@ -356,13 +356,29 @@ export const useAgent = defineStore("agent", {
   },
   actions: {
     reset() {
+      // full pane-session reset (agent-pane-reset-scope-chips): an
+      // in-flight run aborts first (stop semantics), then the conversation
+      // and every run/discipline state return to fresh-pane defaults
+      if (this.runController) {
+        try {
+          this.runController.abort();
+        } catch {
+          /* controller already gone — nothing to stop */
+        }
+        this.runController = null;
+      }
       this.messages = [];
       this.running = false;
+      this.stopRequested = false;
       this.planApproved = false;
       this.pendingPlan = false;
       this.stepBudgetUsed = null;
       this.lastError = "";
       this.proxyState = "unknown";
+      this.greeted = false;
+      this.budgetTruncated = false;
+      this.statusDirty = false;
+      this.lastJournalLen = 0;
     },
 
     // proactivity probe (drawer open): a bare OPTIONS to the relay; flips
@@ -605,6 +621,9 @@ export const useAgent = defineStore("agent", {
       try {
         const f = searchFilters();
         const parts: string[] = [];
+        if (f.state.scope === "genesis") parts.push("scope=genesis");
+        else if (f.state.scope === "govdata") parts.push("scope=govdata (live)");
+        if (f.state.structured) parts.push("structured=csv|json|geojson|xlsx");
         if (f.state.portal) parts.push(`portal=${f.state.portal}`);
         if (f.state.locations.length) parts.push(`locations=${f.state.locations.join("|")}`);
         if (f.state.groups.length) parts.push(`groups=${f.state.groups.join("|")}`);
