@@ -22,10 +22,12 @@ web host (`www-genesis.destatis.de` 307-redirects to
 A `search_datasets` call scoped to the destatis portal SHALL issue a
 POST with `application/x-www-form-urlencoded` body (the API answers
 415 on JSON bodies — verified) to `find/find` with
-`term`/`category`/`pagelength`/`language=de` and anonymous placeholder
-credentials. The search SHALL run browser-direct with a same-origin
-PHP-proxy fallback where that proxy exists — identical to the
-cross-origin read-stack pattern (CORS echo verified in design.md).
+`term`/`category`/`pagelength`/`language=de` and NO credentials —
+find/find is the only anonymous-open service of the REST API (all
+other families answer Code 15 without header credentials). The search
+SHALL run browser-direct with a same-origin PHP-proxy fallback where
+that proxy exists — identical to the cross-origin read-stack pattern
+(CORS origin echo verified in design.md).
 
 #### Scenario: Term search returns table hits
 
@@ -41,9 +43,15 @@ cross-origin read-stack pattern (CORS echo verified in design.md).
 - **THEN** the `Statistics` array fills (e.g. `61111`,
   "Verbraucherpreisindex für Deutschland") while the other object
   arrays stay null
-- **AND** `category` accepts `Tabellen` (default) and `Statistiken`;
-  further GENESIS categories (Zeitreihen, Variablen) are verified
-  during implementation before being offered
+- **AND** the tool offers `Tabellen` (default) and `Statistiken` only —
+  verified: `Zeitreihen` returns Code 0 but empty arrays for probed
+  terms and `Variablen` triggers Code 22 ("KATEGORIE … angepasst")
+
+#### Scenario: API warning is not an error
+
+- **WHEN** the API answers with `Status.Type: "Warnung"` (Code 22)
+- **THEN** the correction note rides the result (honest note), the
+  rows stay usable, and no failure is raised
 
 #### Scenario: Paging bound is honest
 
@@ -81,16 +89,19 @@ provenance registry.
 A new read-only agent tool `get_genesis_data` SHALL fetch one table by
 its exact code (e.g. `61241-0001`) through the same-origin JWT-gated
 PHP endpoint `public/php/genesisData.php`, which holds the registered
-GENESIS credentials server-side (see design.md) and POSTs them to the
-gated API services (all verified 401-gated for anonymous calls).
+GENESIS credentials server-side (see design.md) and sends them as
+HTTP headers `username`/`password` to the gated API services (the
+official transport; all gated families answer Code 15 without those
+headers, and the `GAST` guest default is not honored).
 
 #### Scenario: Preview plus loader URL
 
 - **WHEN** `get_genesis_data` runs for a valid table code
 - **THEN** the answer contains a bounded preview (≤ 3 rows × ≤ 8
-  columns, parsed from `data/table` JSON), `rows`/`columns` counts,
-  `loaderUrl` (the same-origin `php/genesisData.php` CSV-streaming
-  variant) and `attribution` from the API `Copyright` line
+  columns, parsed from the `data/table` `Object.Content` CSV text),
+  `rows`/`columns` counts, `loaderUrl` (the same-origin
+  `php/genesisData.php` CSV-streaming variant) and `attribution` from
+  the API `Copyright` line
 - **AND** a subsequent `addNode` + `configureNode(url=…)` succeeds
   byte-for-byte, seeding the provenance registry with the loader URL
 
@@ -100,6 +111,9 @@ gated API services (all verified 401-gated for anonymous calls).
 - **THEN** the standard load stack ingests it (relative same-origin
   URL, JWT-protected endpoint, `DcNode.fetchFile` pattern) — no new
   node class and no loader change
+- **AND** the loader receives a clean CSV: the endpoint unzips the
+  `data/tablefile` ZIP attachment and strips the 6 flat-file head
+  lines (line 5 column header + line 6 caption form the header row)
 
 #### Scenario: Anonymous caller on the gated path
 

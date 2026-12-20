@@ -1,99 +1,69 @@
 # Design — add-genesis-live-search
 
-## Verified API digest (probes 2026-12-20, anonymous)
+## Verified API digest (probes 2026-12-20, incl. registered account)
 
 | Aspect | Finding |
 |---|---|
-| Canonical host | `genesis.destatis.de` (www- variant 307-redirects; use canonical, absolute api in the template) |
-| Request form | `POST application/x-www-form-urlencoded` — JSON body → **415 Unsupported Media Type**; GET/SOAP retired 2025-07-15 |
-| CORS | `Access-Control-Allow-Origin: <echo of Origin>` + `Access-Control-Allow-Credentials: true`, `Vary: Origin` → browser-direct works from arbitrary origins |
-| Envelope | `{Ident:{Service,Method}, Status:{Code,Content,Type}, Parameter:{echo}, Cubes/Statistics/Tables/Timeseries/Variables, Copyright:"© Statistisches Bundesamt (Destatis), 2026"}` |
-| Open service | `find/find` — 200 with dummy credentials (`Status.Code 0`) |
-| Gated services | `data/table`, `data/tablefile`, `data/timeseries`, `data/cube`, `data/cubefile`, `metadata/table`, `metadata/statistic` → HTTP 401 + `{Code:15, "Sie sind nicht berechtigt …"}` with dummy credentials |
-| Non-existent | `find/results`, `find/totalcount`, `category/*`, `download/*`, `metadata/tables`, `metadata/structure` → 404 |
-| Paging | `page` parameter is IGNORED by `find/find` (page=1 and page=25 return identical 146-row lists) and no total count is reported; `pagelength` is honored (146 returned when asking 200) |
-| Hit shape | `Tables: [{Code:"61111-0001", Content:"Verbraucherpreisindex: Deutschland, Jahre", Time:"", Valid:"true"}]`, `Statistics: [{Code:"61111", Content:"Verbraucherpreisindex für Deutschland", …}]` |
-| Language | `language=de` (default) / `en` both answered |
-| Sample terms | "Verbraucherpreisindex" → 5 tables at pagelength 5; "preise" → 146 tables at pagelength 200; "Aussenhandel" → 51 |
-
-Implementation-time verification items (tasks): remaining `category`
-enum values, the exact `data/table` JSON row/column structure and the
-CSV flat-file layout (`data/tablefile` attachment; see the official
-"Strukturänderungen am Flatfile-CSV-Format" ZIP) — all require real
-credentials and hence belong to apply, against the registered account.
+| Canonical host | `genesis.destatis.de` (`www-` variant 307-redirects; absolute api in the template) |
+| OpenAPI spec | `https://genesis.destatis.de/genesisWS/rest/2020/GOJsonApi.json` (full inventory, referenced by the official Swagger UI) |
+| Credential transport | **HTTP headers `username` / `password`** on EVERY POST service (OpenAPI header params; the body carries business params only). `logincheck` with header credentials answered "erfolgreich an- und abgemeldet" for the registered account |
+| Request form | `POST application/x-www-form-urlencoded` (JSON body → 415); GET methods and SOAP retired 2025-07-15 (official notice) |
+| CORS | Origin echo + `Access-Control-Allow-Credentials: true` on `find/find`, `catalogue/*`, `data/table`; **absent on `data/tablefile`** (attachment) → the CSV bridge MUST run server-side |
+| Service families | `find/find`, `catalogue/{tables,statistics,timeseries,cubes,variables,values,terms,results,modifieddata,jobs,qualitysigns,*2statistic,*2variable}`, `data/{table,tablefile,timeseries,timeseriesfile,cube,cubefile,result,resultfile,chart2*,map2*}`, `metadata/{table,statistic,cube,timeseries,variable,value}`, `helloworld/{logincheck,whoami}`, `profile/{password,removeResult}` |
+| Anonymous behavior | ONLY `find/find` serves anonymously (Code 0 + hits with dummy/absent credentials). `catalogue/*`, `metadata/*`, `data/*` answer `HTTP 401 {Code:15, "Sie sind nicht berechtigt …"}` without header credentials — and the OpenAPI default guest `GAST/GAST` is NOT honored (tested with explicit and absent headers) |
+| Envelope | `{Ident:{Service,Method}, Status:{Code,Content,Type}, Parameter:{echo, credentials masked}, Copyright:"© Statistisches Bundesamt (Destatis), 2026"}`; warnings use `Type:"Warnung"` (e.g. Code 22 "KATEGORIE … angepasst") |
+| Search | `find/find`: body `term`/`category`/`pagelength`/`language`; verified categories: `Tabellen` (Tables[]), `Statistiken` (Statistics[]); `Zeitreihen` returns Code 0 but empty arrays for the probed term; `Variablen` triggers Code 22 + multi-category mixture → tool enum offers Tabellen + Statistiken only |
+| Hits | `Tables: [{Code:"61111-0001", Content:"Verbraucherpreisindex: Deutschland, Jahre", Time:"", Valid:"true"}]`; no `page` parameter anywhere in the OpenAPI (`"page"` appears 0 times) and no total-count service → one bounded shot (default pagelength 50, max offered 200; term "preise" returned 146 of 200) |
+| data/table | Default `format:"datencsv"` is forced (the body field is not in the schema — the echo renames it): JSON envelope with `Object.Content` = the WHOLE table as CSV text + `Object.Structure` (Head `{Code, Content, Type, Structure[]}`, Columns[], Rows[]) and `Object.TableLayout`; German decimal commas, `;` delimiter, `.` for missing values |
+| data/tablefile | Binary ZIP attachment (`Content-Type: application/zip`, `Content-Disposition: attachment; filename=<code>_<stamp>_<lang>.zip`), inside ONE CSV flat file: 6 head lines — `Tabelle: <code>`, title, statistic, region, line 5 = column header, line 6 = caption (e.g. "2020=100") — data from line 7 |
+| Concurrency | `logincheck` documents the policy: more than 3 parallel requests and requests running longer than 15 min are terminated → the PHP endpoint serializes destatis calls and caches |
 
 ## Architecture
 
 ```
-search_datasets(portal:"destatis", query, category?, language?)
-        │  browser-direct POST genesis.destatis.de REST 2020 find/find
-        │  (anonymous; fallback: genesisApi.php passthrough when present)
+search_datasets(portal:"destatis", query, category?)
+        │  browser-direct POST find/find (anonymous, CORS ok, urlencoded)
+        │  fallback: genesisApi.php passthrough when a deployment provides it
         ▼
  rows {portal:"destatis", id, datasetId, title, time, valid,
-       search:"genesis-live"}  (+ bound note; NO url → no provenance)
+       search:"genesis-live"} + bound note (no page/total in API)
+       no url on rows → no provenance seeding
 
-get_genesis_data(code, language?)
-        │  GET /php/genesisData.php?service=…&name=…&format=…   [JWT]
-        ▼  server: config.ini [GENESIS] creds → POST to destatis
-           metadata/statistic (verify) + data/table (preview)
-           cache per md5(params) in php private tmp dir, bounded TTL
+get_genesis_data(code)
+        │  GET /php/genesisData.php?name=<code>&…   [JWT]
+        ▼  server: header credentials from config.ini [GENESIS]
+           data/table  → JSON: parse Object.Content (CSV text)
+                         → bounded preview + counts + Copyright line
+           data/tablefile → unzip → strip the 6 flat-file head lines
+                         → clean CSV, served on a stable same-origin URL
+                         (cache per md5(params), bounded TTL)
         ▼
- {url, rows, columns, time?, attribution, licenseHint}
-        └→ model: addNode(loadcsv) + configureNode(url=…)
-           (DcNode.fetchFile: same-origin GET → loadcsv ingests CSV;
-            loaders unchanged — url/upload mechanics already exist)
+ {preview, rows, columns, time, attribution, loaderUrl}
+        └→ addNode(loadcsv) + configureNode(url=loaderUrl)
+           (DcNode.fetchFile: same-origin GET; loaders unchanged)
 ```
 
 ## Key decisions
 
-- **Browser-direct search, server-held credentials for data.** The
-  anonymous `find` path needs no account at all (static-site compatible);
-  the gated services run through one PHP endpoint that keeps the account
-  in `config.ini` — credentials never reach any browser (the account is
-  shared per deployment; a per-learner localStorage credential variant
-  was rejected: it leaks the shared password into every device and
-  complicates the static path).
-- **CSV bridge instead of new loaders.** `data/tablefile` (CSV attach-
-  ment) + `php/genesisData.php` makes GENESIS data ingestible through the
-  existing `loadcsv` node — the repo already routes cross-origin loads
-  through JWT-guarded same-origin endpoints (`corsProxy*`, `agentSearch*`
-  shapes); `DcNode.fetchFile` resolves relative same-origin URLs and the
-  manual-bridge alert path covers logged-out users.
-- **Bound instead of paging.** Since `find/find` carries no page/total,
-  the search surfaces a bounded list (default `pagelength=50`, maximum
-  offered 200) with an honest "weitere Treffer möglich" note rather than
-  inventing paging that the API ignores.
-- **Single dispatch point.** `ckanSearch()` gains a portal-type switch:
-  `type:"ckan"` → existing `ckanPortalSearch`, `type:"genesis"` →
-  `destatisSearch()`; GovData's chips/contract are untouched. Search
-  chips are NOT extended (category is a tool argument; the pane chip row
-  stays GovData/DB-only) — minimal surface, same trace UX.
-- **Flat file is the loader format; JSON is the preview format.** The
-  tool calls `data/table` (JSON, structured) for the bounded preview and
-  hands out `data/tablefile` CSV — the loaders parse CSV with the
-  existing umlaut-safe decode path (windows-1252 fallback).
+- **Credentials as HTTP headers, held server-side.** The official transport is headers (`username`/`password`) — never body fields. They live in deployment `config.ini` (`[GENESIS]`) and only the PHP endpoint sends them; no browser ever sees the shared account. (A per-learner localStorage variant was considered and rejected: it leaks the shared password and complicates the static path.)
+- **Search is anonymous and serverless.** `find/find` is the only open service, needs no credentials, and runs browser-direct — the static-site mode keeps searching GENESIS.
+- **CSV bridge, not new loaders.** `data/tablefile` is a ZIP whose CSV carries 6 meta lines (delimiter `;`, decimal commas, `.`=missing). The PHP endpoint unzips and normalizes the head lines (line 5 column header + line 6 caption as the single header row, e.g. "Verbraucherpreisindex (2020=100)"), so the standard `loadcsv` pipeline ingests it; the umlaut-safe decode path (UTF-8/1252) already exists loader-side.
+- **Preview from data/table's `Object.Content`** (CSV text in the JSON envelope — no second download), bounded to ≤ 3 rows × ≤ 8 columns in the tool result; `attribution` from the envelope `Copyright` line.
+- **Bound instead of paging.** No page/total exists in the REST API; the search surfaces a bounded list with an honest "weitere Treffer möglich — Suchbegriff eingrenzen" note.
+- **Rate discipline.** The server policy (logincheck text) caps parallel runs and long requests → the PHP endpoint serializes destatis calls and caches per exact parameter set (teaching scenarios hitting the same table repeatedly).
+- **Single dispatch point.** `ckanSearch()` gains a portal-type switch (`type:"genesis"` → `destatisSearch()`); GovData/DB paths stay untouched. No new chips row (category is a tool argument; the pane chip row stays GovData/DB-only) — minimal surface, same trace UX.
+- **Honest failure mapping.** Anonymous Code 15 on gated calls (direct browser case without a server) and a missing `[GENESIS]` configuration both map to one German error naming the fix (login/deployment); API warnings (`Status.Type:"Warnung"`, Code 22) pass their correction note into the result instead of looking like an error.
 
 ## Security / config
 
-- Credentials ONLY in deployment `config.ini` (`[GENESIS]`
-  `username`/`password`); the endpoint never echoes them; the tool result
-  and the loader URL contain only the table code and language.
-- The PHP endpoint is JWT-gated like `agentSearch.php` (same
-  `access.ini`/token pattern) and rate-limits itself via the per-params
-  cache (teaching scenarios hitting the same table repeatedly).
-- Static-site mode: anonymous search works; `get_genesis_data` returns
-  the explicit "server+credentials missing" error — documented in
-  `docs/agent-assistant.md` (deployment note), user-visible text in
-  de-locale phrasing consistent with the loginNeeded doctrine.
+- Credentials only in deployment `config.ini` (`[GENESIS]` `username`/`password`); the endpoint never echoes them (the API's own `Parameter` echo masks them); results and loader URLs contain only the table code.
+- `genesisData.php` is JWT-gated like `agentSearch.php` (same `access.ini`/token pattern) and rate-limits itself via the per-params cache.
+- Static-site mode: anonymous search works; `get_genesis_data` returns the explicit "server + credentials missing" error — documented in `docs/agent-assistant.md` (deployment note), user-visible text in de-locale phrasing consistent with the loginNeeded doctrine.
 
 ## Out of scope
 
-- Cube/Quader (2D/3D) downloads and chart service — tables suffice for
-  the teaching pipeline; the tool surface names tables and statistics
-  only.
-- Any catalog import, any DB write path, any new node class.
-- GENESIS hierarchical category browsing (the `find/find` term search
-  covers the workbench use case; the "Meistgesuchte Statistiken" list
-  from the landing page can be curated later).
-- UI facet chips for GENESIS categories (the model explores; chip row
-  complexity stays with the DB/GovData surface).
+- Cubes/Quader, charts, maps (the `data/chart2*`, `map2*`, `cube*` families) — tables suffice for the teaching pipeline.
+- Any catalog import, DB write path, new node class.
+- GENESIS hierarchical category browsing (the `find/find` term search covers the workbench use case; the "Meistgesuchte Statistiken" list can be curated later).
+- UI facet chips for GENESIS categories (the model explores; chip row complexity stays with the DB/GovData surface).
+- Time-series specific services (`data/timeseries*`) — table hits cover the need; the `Zeitreihen` category search returns empty in practice.
