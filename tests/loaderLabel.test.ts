@@ -132,3 +132,35 @@ describe("loadcsv label column", () => {
     expect(providers).toBeTruthy();
   });
 });
+
+describe("label misuse guard (2026-12-21 live finding)", () => {
+  beforeEach(() => setActivePinia(createPinia()));
+
+  it("a label equal to the file stem is refused with a captured warning (no stem column)", async () => {
+    stubFetchUrl("x", CSV);
+    const node = await makeLoader("lblMisuse1");
+    const stem = "test-65plus"; // equals stemFromName("/data/test-65plus.csv")
+    await node.configure(["/data/test-65plus.csv", "", "", stem]);
+    const rows = await publishedRows(node);
+    // NO label column was created (the option text was the file name)
+    expect(Object.keys(rows[0])).not.toContain(stem);
+    const { DcNode } = await import("@/classes/DcNode");
+    const meta = await DcNode.providers.getMeta("lblMisuse1");
+    expect(String(meta?.warning ?? "")).toContain("Label misuse");
+    expect(String(meta?.warning ?? "")).toContain("COLUMN NAME");
+    console.log("MISUSE-DONE", Object.keys(rows[0]));
+  });
+
+  it("re-labelling with a proper column name applies the stems and clears the warning", async () => {
+    stubFetchUrl("x", CSV);
+    const node = await makeLoader("lblRecover1");
+    await node.configure(["/data/test-65plus.csv", "", "", "test-65plus"]);
+    await node.configure(["/data/test-65plus.csv", "", "", "altersgruppe"]);
+    const rows = await publishedRows(node);
+    expect(rows[0]["altersgruppe"]).toBe("test-65plus");
+    expect(rows[1]["altersgruppe"]).toBe("test-65plus");
+    const { DcNode } = await import("@/classes/DcNode");
+    const meta = await DcNode.providers.getMeta("lblRecover1");
+    expect(meta?.warning).toBeUndefined();
+  });
+});

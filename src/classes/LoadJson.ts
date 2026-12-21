@@ -1,6 +1,7 @@
 // csv node class, extends DcNode
 
-import { DcNode } from "./DcNode";
+import { DcNode } from "./DcNode"
+import { applyLoaderLabel, fileStem } from "@/services/loaderLabel";;
 import { NodeSpec } from "@/services/GlobalDefs";
 import { StorageTypes } from "@/services/GlobalDefs";
 import { decodeText } from "@/services/textDecode";
@@ -40,6 +41,18 @@ export class LoadJson extends DcNode {
           id: "attribution",
           type: "text",
           label: "Attrib.",
+          value: ""
+        },
+        {
+          id: "label",
+          type: "text",
+          label: "Label",
+          value: ""
+        },
+        {
+          id: "labelvalue",
+          type: "text",
+          label: "Label value",
           value: ""
         }
       ],
@@ -114,6 +127,8 @@ export class LoadJson extends DcNode {
       return;
     }
     this.df = new DcNode.dfd.DataFrame(parsed)
+    const label = await applyLoaderLabel(this.id, this.df, this.config.options, fileStem(url))
+    this.df = label.df
     this.df.print();
     if (!(await DcNode.providers.exists(super.id))) {
       // create item in pubstore if not exists
@@ -160,6 +175,8 @@ export class LoadJson extends DcNode {
       // windows-1252 fallback for latin-1 column names/values
       const parsed = JSON.parse(decodeText(new Uint8Array(await file[0].arrayBuffer())))
       this.df = new DcNode.dfd.DataFrame(parsed)
+      const label = await applyLoaderLabel(this.id, this.df, this.config.options, fileStem(name))
+      this.df = label.df
       this.df.print();
       DcNode.print(JSON.stringify(DcNode.dfd.ctypes(this.df)));
       if (!(await DcNode.providers.exists(this.id))) {

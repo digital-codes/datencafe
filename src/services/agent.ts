@@ -16,10 +16,15 @@ import {
   extractToolCalls,
   openAITools,
   getRecipeById,
+  getTools,
+  datasetResourceLines,
+  DATASET_PAGE_HARD_CAP,
+  type DatasetResource,
   type ToolContext,
   type ExtractedCall,
 } from "@/services/agentTools";
 import { agentPrompts, type AgentPrompts } from "@/services/agentPrompts";
+import { capLog, setCapDebug, setCapSink, capResetRun, capSuppressedRepeats, capSuppressedSites } from "@/services/capDebug";
 import { useJournal } from "@/services/journal";
 import { useDesignOps, catalogLine, designFingerprint } from "@/services/designOps";
 import { searchFilters } from "@/services/searchFilters";
@@ -49,6 +54,27 @@ function backendFailureInMessage(content: unknown): boolean {
   return /^\[?\s*ERROR\b/i.test(s) && isTransientBackendError(s);
 }
 
+// coverage pin (fix-dataset-coverage-gaps + numeric-page envelope): the pin
+// keeps the FULL resource list — a same-title get_dataset answer (e.g. a
+// later count page) UNIONS into it instead of shrinking the contract
+function mergeDatasetCoverage(
+  state: { title: string; urls: string[]; dist: DatasetResource[] } | null,
+  title: string,
+  dist: DatasetResource[]
+): { title: string; urls: string[]; dist: DatasetResource[] } | null {
+  const urls = dist.map((d) => d.url).filter((u) => u !== "");
+  if (urls.length === 0) return state;
+  if (state && state.title === title) {
+    const seen = new Set(state.urls);
+    return {
+      title: state.title,
+      urls: [...state.urls, ...urls.filter((u) => !seen.has(u))],
+      dist: [...state.dist, ...dist.filter((d) => d.url !== "" && !seen.has(d.url))],
+    };
+  }
+  return { title, urls, dist };
+}
+
 // write tools change the design structure — the next chat request then
 // carries a debugStatus dump (nodes/edges/configs; no data rows) for the
 // optional server-side debug log (config.ini [DEBUG])
@@ -68,20 +94,10 @@ function traceLiveSuffix(label: string, result: unknown): string {
   return n > 0 ? `${label} (${n} live)` : label;
 }
 
-// tool payload caps: tool results render once at 6000 chars (a complete
-// getCatalog fits — a truncated catalog made small models re-call
-// getCatalog identically until the budget stopped them, live test
-// 2026-12-12), the wire carries tool contents up to 6000 and flattened
-// tagged-path results up to 4000
-const TOOL_RESULT_CAP = 6000;
-const WIRE_TOOL_CAP = 6000;
-const WIRE_FLAT_CAP = 4000;
-
-// loop anti-churn: max tool_calls acted on per assistant message (the rest
-// get protocol-safe "skipped" answers) and how often the SAME deterministic
-// read may repeat before the loop refuses it (reads re-run after writes —
-// the state anchor re-states the design anyway)
-const SALVO_CAP = 3;
+// tool payload bounds (improve-agent-mistral-loop-english-prompts): tool
+// results are bounded by COUNTS (page size, row count, catalog line cap) —
+// a result is never truncated mid-text; the conversation as a whole stays
+// bounded by the configured budget and the server-side message cap
 const SAME_CALL_CAP = 3;
 
 // deterministic reads whose identical repeat adds nothing new (writes in
@@ -273,6 +289,10 @@ export interface ChatMessage {
   trace?: TraceEntry[];
   toolCallId?: string;
   toolName?: string;
+  // display-only cap alert (capDebug): visible in the pane, NEVER on the
+  // model wire (the live 2026-12-21 finding: [cap] notes on the wire fed
+  // the model's injection-style confusion)
+  capNote?: boolean;
   at: number;
 }
 
@@ -313,6 +333,12 @@ async function callProxy(
     });
     const data = await r.json().catch(() => ({ status: "error", error: `HTTP ${r.status}` }));
     if (data.status !== "ok") {
+      // relay-side caps surface as errors — report them with the limit
+      // text while cap-debug is on (owner: alert always when clipped)
+      const err = String(data.error ?? "");
+      if (/exceeds size cap|Invalid (messages|tools) array|Conversation exceeds/i.test(err)) {
+        capLog("public/php/agentChat.php limits (HTTP 4xx cap)", { error: err });
+      }
       return { status: "error", error: String(data.error ?? `HTTP ${r.status}`), code: r.status };
     }
     return data as { status: "ok"; message: any; model: string; provider: string };
@@ -338,7 +364,7 @@ export function extractJsonCandidate(content: string): string {
 // the plan card's steps are validated write-tool calls; the chip runs
 // them in plain TypeScript — the model plans, the harness builds.
 
-export const PLAN_TOOLS = ["addNode", "configureNode", "connectNode"];
+export const PLAN_TOOLS = ["addNode", "configureNode", "connectNode", "removeNode", "removeEdge"];
 
 export interface PlanIssue {
   step: number;
@@ -368,13 +394,14 @@ export function parsePlanSteps(raw: unknown): PlanStep[] {
 export function validatePlanSteps(steps: PlanStep[]): PlanIssue[] {
   let catalog: string[] = [];
   let existing: string[] = [];
+  let existingEdges: string[] = [];
   try {
     catalog = (useDesignOps().getCatalog().classnames ?? []).map((c: any) =>
       String(typeof c === "string" ? c : (c?.classname ?? c?.id ?? c))
     );
-    existing = useDesignOps()
-      .getState()
-      .nodes.map((n: { id: unknown }) => String(n.id));
+    const st = useDesignOps().getState();
+    existing = (st.nodes ?? []).map((n: { id: unknown }) => String(n.id));
+    existingEdges = (st.edges ?? []).map((e: { id: unknown }) => String(e.id));
   } catch {
     /* serverless/no sink: catalog and design unknown — nothing to validate against */
   }
@@ -385,7 +412,7 @@ export function validatePlanSteps(steps: PlanStep[]): PlanIssue[] {
       issues.push({
         step: st.n,
         error:
-          "no usable tool call — a step must be addNode/configureNode/connectNode with schema-shaped arguments",
+          "no usable tool call — a step must be addNode/configureNode/connectNode/removeNode with schema-shaped arguments",
       });
       continue;
     }
@@ -403,6 +430,46 @@ export function validatePlanSteps(steps: PlanStep[]): PlanIssue[] {
           step: st.n,
           error: `configureNode targets "${id}" — no earlier step creates it and no such design node exists`,
         });
+      }
+    } else if (st.tool === "removeNode") {
+      const id = String(a.id ?? "");
+      if (!created.includes(id) && !existing.includes(id)) {
+        issues.push({
+          step: st.n,
+          error: `removeNode targets "${id}" — no earlier step creates it and no such design node exists`,
+        });
+      }
+    } else if (st.tool === "removeEdge") {
+      // by id from getState, or by endpoint pair (endpoints must exist)
+      const id = String(a.id ?? "");
+      const from = String(a.from ?? "");
+      const to = String(a.to ?? "");
+      if (id !== "") {
+        if (!existingEdges.includes(id)) {
+          issues.push({
+            step: st.n,
+            error: `removeEdge targets "${id}" — no such design edge exists`,
+          });
+        }
+      } else {
+        for (const e of ["from", "to"]) {
+          const v = String(a[e] ?? "");
+          if (!created.includes(v) && !existing.includes(v)) {
+            issues.push({
+              step: st.n,
+              error: `removeEdge endpoint "${v}" — no earlier step creates it and no such design node exists`,
+            });
+          }
+        }
+        if (
+          !issues.some((i) => i.step === st.n) &&
+          from === "" && to === ""
+        ) {
+          issues.push({
+            step: st.n,
+            error: "removeEdge needs an edge id or a from/to node pair",
+          });
+        }
       }
     } else {
       for (const e of ["from", "to"]) {
@@ -448,7 +515,7 @@ export const useAgent = defineStore("agent", {
     // answer of the run — "all of X" plans must cover every resource; the
     // nudge counter bounds the re-plan rounds; the harness enumeration
     // search uses the user's own text
-    coverage: null as { title: string; urls: string[] } | null,
+    coverage: null as { title: string; urls: string[]; dist: DatasetResource[] } | null,
     coverageNudges: 0,
     lastUserText: "",
     // "all of X" intent (fix-dataset-coverage-gaps): the user message asks
@@ -572,6 +639,19 @@ export const useAgent = defineStore("agent", {
           args.from = idMap[String(args.from ?? "")] ?? String(args.from);
           args.to = idMap[String(args.to ?? "")] ?? String(args.to);
         }
+        if (st.tool === "removeNode") {
+          // a removal may target a node an earlier plan step created
+          // (symbol name) or an existing design node (real id)
+          args.id = idMap[String(args.id ?? "")] ?? String(args.id);
+        }
+        if (st.tool === "removeEdge" && (args.from || args.to)) {
+          if (args.from !== undefined && args.from !== null) {
+            args.from = idMap[String(args.from ?? "")] ?? String(args.from);
+          }
+          if (args.to !== undefined && args.to !== null) {
+            args.to = idMap[String(args.to ?? "")] ?? String(args.to);
+          }
+        }
         const tool = String(st.tool ?? "");
         const outcome = await executeTool(tool, args, {
           actor: "agent",
@@ -614,11 +694,19 @@ export const useAgent = defineStore("agent", {
     trimmedHistory(prompt: AgentPrompts): ChatMessage[] {
       const keep = prompt.config.historyTurns * 2 + 4;
       const tail = this.messages.slice(-keep);
-      return tail.map((m) =>
+      let replaced = 0;
+      const out = tail.map((m) =>
         m.role === "tool" && m.id < this.nextId - keep
-          ? { ...m, content: "(older tool result trimmed)" }
+          ? (replaced++, { ...m, content: "(older tool result trimmed)" })
           : m
       );
+      if (replaced > 0) {
+        capLog("src/services/agent.ts trimmedHistory (out-of-window tool result)", {
+          historyTurns: String(prompt.config.historyTurns),
+          replaced: replaced,
+        });
+      }
+      return out;
     },
 
     // execute tagged tool calls from small models; failures land as trace
@@ -639,9 +727,25 @@ export const useAgent = defineStore("agent", {
       }
     ): Promise<number> {
       let consec = 0;
+      // per-turn caps as in the native path (reads up to the configured
+      // cap, writes one per turn); refusals inside this batch never
+      // consume a cap slot
+      const readCap = Math.max(1, Number(prompt.config.maxReadCallsPerTurn ?? 3));
+      let executedReads = 0;
+      let executedWrites = 0;
       for (const c of extracted) {
         const isWrite = ["addNode", "configureNode", "connectNode", "removeNode", "removeEdge", "revertDesign"].includes(c.tool);
         const canWrite = writeState.writeAllowed && (isWrite ? writeState.writes.direct === 0 : true);
+        if (isWrite ? executedWrites >= 1 : executedReads >= readCap) {
+          trace.push({
+            tool: c.tool,
+            label: `${c.tool} — turn cap`,
+            detail: JSON.stringify(c.arguments).slice(0, 80),
+            ok: false,
+            at: Date.now(),
+          });
+          continue;
+        }
         if (repeatState) {
           const verdict = repeatGuard(repeatState, JSON.stringify([c.tool, c.arguments]), isWrite);
           if (verdict.skip) {
@@ -674,17 +778,21 @@ export const useAgent = defineStore("agent", {
           ? designFingerprint(useDesignOps().getState())
           : "";
         const toolCtx: ToolContext = { actor: "agent", writeAllowed: canWrite };
+        // cap bookkeeping counts executed attempts (refusals continue
+        // before this point without consuming a slot)
+        if (isWrite) executedWrites++; else executedReads++;
         const outcome = await executeTool(c.tool, c.arguments, toolCtx);
         // coverage capture (fix-dataset-coverage-gaps): the latest
-        // get_dataset answer pins the dataset's full resource list
+        // get_dataset answer pins the dataset's full resource list —
+        // same-title answers (later count pages) union into the pin
         if (c.tool === "get_dataset" && outcome.ok) {
-          const res = (outcome as { result?: { title?: unknown; distributions?: Array<{ url?: unknown }> } }).result;
-          const urls = (res?.distributions ?? [])
-            .map((d) => String(d?.url ?? ""))
-            .filter((u) => u !== "");
-          if (urls.length > 0) {
-            this.$state.coverage = { title: String(res?.title ?? "dataset"), urls };
-          }
+          const res = (outcome as { result?: { title?: unknown; distributions?: unknown } }).result;
+          const dist = Array.isArray(res?.distributions) ? (res.distributions as DatasetResource[]) : [];
+          this.$state.coverage = mergeDatasetCoverage(
+            this.$state.coverage,
+            String(res?.title ?? "dataset"),
+            dist
+          );
         }
         let loopNote = "";
         if (isWrite && loop && outcome.ok) {
@@ -753,10 +861,26 @@ export const useAgent = defineStore("agent", {
           ok: outcome.ok,
           at: Date.now(),
         });
+        const errText = outcome.ok ? "" : String(outcome.error ?? "");
         if (outcome.ok) {
           this.push({
             role: "tool",
-            content: JSON.stringify(outcome.result).slice(0, TOOL_RESULT_CAP) + loopNote,
+            content: JSON.stringify(outcome.result) + loopNote,
+            toolName: c.tool,
+          } as Partial<ChatMessage> as any);
+          const toolMsg: any = this.messages[this.messages.length - 1];
+          toolMsg.__wire = true;
+        } else if (/unknown tool/i.test(errText)) {
+          // recoverable notice on the tagged path as well: the flattened
+          // wire message names the registered tools (native anchored path
+          // refuses with the same template)
+          this.push({
+            role: "tool",
+            content:
+              "ERROR: " +
+              String(prompt.texts.unknownTool ?? "")
+                .replace("{name}", c.tool)
+                .replace("{tools}", getTools().map((t) => t.name).join(", ")),
             toolName: c.tool,
           } as Partial<ChatMessage> as any);
           const toolMsg: any = this.messages[this.messages.length - 1];
@@ -767,12 +891,17 @@ export const useAgent = defineStore("agent", {
     },
 
     // wire assembly shared by both run modes: system (+optional extra
-    // instruction), tool payloads capped, oldest entries dropped until the
-    // context estimate fits the budget — trimming instead of stopping.
+    // instruction), tool payloads complete (count-bounded, never
+    // mid-text truncated), oldest entries dropped until the context
+    // estimate fits the budget — trimming instead of stopping.
     // Every wire re-states the CURRENT design ids (state anchor): trimmed
     // history must never leave the model assuming ids that no longer hold.
     buildWire(prompt: AgentPrompts, extraSystem?: string): Array<Record<string, unknown>> {
-      const systemContent = extraSystem ? `${prompt.system}\n${extraSystem}` : prompt.system;
+      // answer language rides the system prompt (fixed by the app setting,
+      // filled by the loader — no per-question interpretation)
+      const answerLang = String(prompt.texts.answerLanguage ?? "");
+      const base = answerLang ? `${prompt.system}\n${answerLang}` : prompt.system;
+      const systemContent = extraSystem ? `${base}\n${extraSystem}` : base;
       const anchor = this.stateAnchor(prompt);
       const catalog = this.catalogAnchor(prompt);
       const filterLine = this.filterAnchor(prompt);
@@ -791,13 +920,19 @@ export const useAgent = defineStore("agent", {
       ) {
         hist = hist.slice(1);
       }
-      hist = hist.map((m) =>
-        m.role === "tool" ? { ...m, content: String(m.content).slice(0, WIRE_TOOL_CAP) } : m
-      );
       const size = (arr: Array<Record<string, unknown>>) => JSON.stringify(arr).length;
       const limit = prompt.config.maxChars;
+      const histBefore = hist.length;
       while (size([...system, ...hist]) > limit && hist.length > 1) {
         hist = hist.slice(1);
+      }
+      if (histBefore !== hist.length) {
+        capLog("src/services/agent.ts buildWire (oldest-history drop)", {
+          maxChars: limit,
+          wireChars: size([...system, ...hist]),
+          msgsBefore: histBefore,
+          msgsAfter: hist.length,
+        });
       }
       return [...system, ...hist];
     },
@@ -809,6 +944,13 @@ export const useAgent = defineStore("agent", {
       try {
         const st = useDesignOps().getState();
         if (st.nodes.length === 0 && st.edges.length === 0) return "";
+        if (st.nodes.length > 40 || st.edges.length > 40) {
+          capLog("src/services/agent.ts stateAnchor (digest slice)", {
+            cap: 40,
+            nodes: st.nodes.length,
+            edges: st.edges.length,
+          });
+        }
         const nodes = st.nodes
           .map((n) => `${n.id} ${n.classname}`)
           .slice(0, 40)
@@ -859,7 +1001,7 @@ export const useAgent = defineStore("agent", {
       try {
         const cat = useDesignOps().getCatalog();
         if (!cat.classnames.length) return "";
-        const anchorCap = 18000;
+        const anchorCap = 6000;
         const lines: string[] = [];
         let total = prompt.texts.catalogAnchor.length;
         for (const c of cat.classnames) {
@@ -867,6 +1009,13 @@ export const useAgent = defineStore("agent", {
           if (total + line.length + 1 > anchorCap) break;
           lines.push(line);
           total += line.length + 1;
+        }
+        if (lines.length < cat.classnames.length) {
+          capLog("src/services/agent.ts catalogAnchor (line cap)", {
+            anchorCap: anchorCap,
+            classesTotal: cat.classnames.length,
+            classesKept: lines.length,
+          });
         }
         return `${prompt.texts.catalogAnchor}\n${lines.join("\n")}`;
       } catch {
@@ -876,7 +1025,11 @@ export const useAgent = defineStore("agent", {
 
     wireContents(history: ChatMessage[]): Array<Record<string, unknown>> {
       return history
-        .filter((m) => m.role !== "tool" || (m as any).__wire)
+        .filter(
+          (m) =>
+            !(m as any).capNote && // display-only cap alerts never ride the wire
+            (m.role !== "tool" || (m as any).__wire)
+        )
         .map((m) => {
           const wire: Record<string, unknown> = { role: m.role, content: m.content };
           if (m.role === "assistant") {
@@ -891,12 +1044,12 @@ export const useAgent = defineStore("agent", {
             } else {
               // tagged-path result (extracted from model text): no native
               // anchor exists — relay as user context so providers with
-              // strict tool-message validation accept the history
-              // (payload capped: the budget trimming runs on user entries too,
-              // but the cap keeps each blob small from the start)
+              // strict tool-message validation accept the history (the
+              // budget trimming keeps the whole conversation bounded; the
+              // payload itself stays complete)
               return {
                 role: "user",
-                content: `[tool result ${m.toolName ?? ""}] ${String(m.content).slice(0, WIRE_FLAT_CAP)}`,
+                content: `[tool result ${m.toolName ?? ""}] ${String(m.content)}`,
               };
             }
           }
@@ -940,6 +1093,21 @@ export const useAgent = defineStore("agent", {
     async send(userText: string, locale: "de" | "en" = "en"): Promise<void> {
       if (this.running) return;
       const prompt = agentPrompts(locale);
+      // cap-debug alerts (owner 2026-12-21: alert always when capped,
+      // with the exact code line + clip settings, riding the config.ini
+      // [DEBUG] debug flag echoed by the relay). Pane-ONCE per site: the
+      // notes are display-only (capNote, never on the model wire) and
+      // repeats land in the run-end summary instead of flooding the pane
+      // (live finding: one getCatalog build clipped ~30 classes and the
+      // on-wire notes fed the model's injection-style confusion)
+      capResetRun();
+      setCapSink((site, detail) => {
+        this.push({
+          role: "assistant",
+          content: `[cap] ${site} — ${detail}`,
+          capNote: true,
+        } as Partial<ChatMessage> as any);
+      });
       this.push({ role: "user", content: userText });
       this.lastUserText = userText;
       noteUserUrls(userText);
@@ -1040,7 +1208,10 @@ export const useAgent = defineStore("agent", {
           // executor (add-deterministic-plan-execution): the chip runs the
           // plan in plain TypeScript, so every model run is a planning or
           // correction run — no build stage text exists any more.
-          const wire = this.buildWire(prompt, undefined);
+          const wire = this.buildWire(
+            prompt,
+            useTools ? undefined : prompt.texts.textOnlyNote
+          );
           const body: Record<string, unknown> = {
             messages: wire,
             temperature: prompt.config.temperature ?? 0.2,
@@ -1077,6 +1248,8 @@ export const useAgent = defineStore("agent", {
             this.proxyState = "up";
             this.model = res.model;
             this.provider = res.provider;
+            // latch the cap-debug gate from the relay's [DEBUG] echo
+            setCapDebug(Boolean((res as { debug?: unknown }).debug));
           } else if (isTransientBackendError(String(res.error ?? "")) && (res.code ?? 0) !== 0) {
             // relay reachable, MODEL busy/timeout (its own retries exhausted):
             // honest busy-pause — no pointless second 90 s tools-flip retry
@@ -1130,7 +1303,16 @@ export const useAgent = defineStore("agent", {
             lastAssistant.__wire = true;
             lastAssistant.wireToolCalls = msg.tool_calls;
 
-            for (const [idx, call] of msg.tool_calls.entries()) {
+            // per-turn call caps (improve-agent-mistral-loop-english-
+            // prompts): read tools execute up to the configured read cap in
+            // one turn (mistral salvo behavior stops wasting model turns);
+            // writes stay one-per-turn and plan-gated; every cap-refused
+            // call gets the actionable skip note + a wire answer so the
+            // next turn can re-issue it (relay [skipped] repair as backstop)
+            const readCap = Math.max(1, Number(prompt.config.maxReadCallsPerTurn ?? 3));
+            let executedReads = 0;
+            let executedWrites = 0;
+            for (const call of msg.tool_calls) {
               const name = call?.function?.name ?? "";
               let args: Record<string, unknown> = {};
               try {
@@ -1149,17 +1331,25 @@ export const useAgent = defineStore("agent", {
                 } as Partial<ChatMessage> as any);
                 (this.messages[this.messages.length - 1] as any).__wire = true;
               };
-              if (idx >= SALVO_CAP) {
-                // protocol-safe: every tool_call_id needs an answer, but the
-                // loop acts on ONE action per turn (small models emit salvos)
-                pushTool("skipped: send ONE tool call per turn.");
+              const isWrite = WRITE_TOOLS.has(name);
+              if (isWrite ? executedWrites >= 1 : executedReads >= readCap) {
+                pushTool(
+                  String(prompt.texts.skipNote ?? "").replace("{name}", name || "<unnamed>")
+                );
+                roundTrace.push({
+                  tool: name,
+                  label: `${name} — turn cap`,
+                  detail: JSON.stringify(args).slice(0, 80),
+                  ok: false,
+                  at: Date.now(),
+                });
                 continue;
               }
               const sig = JSON.stringify([name, args]);
               const verdict = repeatGuard(
                 repeatState,
                 sig,
-                WRITE_TOOLS.has(name)
+                isWrite
               );
               if (verdict.skip) {
                 // same deterministic read repeated identically — refuse
@@ -1176,7 +1366,6 @@ export const useAgent = defineStore("agent", {
                 });
                 continue;
               }
-              const isWrite = WRITE_TOOLS.has(name);
               if (isWrite) {
                 const stale = writeGate(runLoop.state, runLoop.limits);
                 if (!stale.allow) {
@@ -1201,16 +1390,21 @@ export const useAgent = defineStore("agent", {
                 actor: "agent",
                 writeAllowed: isWrite ? (ctxWriteAllowed() && writeAllowedNow()) : true,
               };
+              // cap bookkeeping counts executed attempts (repeat/write-gate
+              // refusals above continue without consuming a slot)
+              if (isWrite) executedWrites++; else executedReads++;
               const outcome = await executeTool(name, args, toolCtx);
-          if (name === "get_dataset" && outcome.ok) {
-            const res = (outcome as { result?: { title?: unknown; distributions?: Array<{ url?: unknown }> } }).result;
-            const urls = (res?.distributions ?? [])
-              .map((d) => String(d?.url ?? ""))
-              .filter((u) => u !== "");
-            if (urls.length > 0) {
-              this.$state.coverage = { title: String(res?.title ?? "dataset"), urls };
-            }
-          }
+              if (name === "get_dataset" && outcome.ok) {
+                const res = (outcome as { result?: { title?: unknown; distributions?: unknown } }).result;
+                const dist = Array.isArray(res?.distributions)
+                  ? (res.distributions as DatasetResource[])
+                  : [];
+                this.$state.coverage = mergeDatasetCoverage(
+                  this.$state.coverage,
+                  String(res?.title ?? "dataset"),
+                  dist
+                );
+              }
               if (isWrite && outcome.ok) {
                 const step = progressStep(
                   runLoop.state,
@@ -1268,22 +1462,31 @@ export const useAgent = defineStore("agent", {
               }
               if (outcome.ok && WRITE_TOOLS.has(name)) this.statusDirty = true;
               consecErrors = outcome.ok ? 0 : consecErrors + 1;
+              // unknown tool names get the registered-name template so a
+              // small model (mistral: `get_state` for `getState`) can
+              // self-correct in the same run (spec: recoverable notices)
+              const execError = outcome.ok ? "" : String(outcome.error ?? "");
+              const toolError = /unknown tool/i.test(execError)
+                ? String(prompt.texts.unknownTool ?? "")
+                    .replace("{name}", name)
+                    .replace("{tools}", getTools().map((t) => t.name).join(", "))
+                : execError;
               const label =
                 prompt.texts.traceLabels[name] ??
                 prompt.texts.traceLabels[name.replace(/^(add|configure|connect|remove)/, (m0: string) => m0.toLowerCase())] ??
                 name;
               roundTrace.push({
                 tool: name,
-                label: outcome.ok ? traceLiveSuffix(label, outcome.result) : `${label} — ${outcome.error ?? ""}`.slice(0, 60),
+                label: outcome.ok ? traceLiveSuffix(label, outcome.result) : `${label} — ${toolError}`.slice(0, 60),
                 detail: JSON.stringify(args).slice(0, 80),
                 ok: outcome.ok,
                 at: Date.now(),
               });
-              journal.lastError = outcome.ok ? "" : outcome.error ?? "";
+              journal.lastError = outcome.ok ? "" : execError;
               pushTool(
                 outcome.ok
-                  ? JSON.stringify(outcome.result).slice(0, TOOL_RESULT_CAP) + loopNote
-                  : `ERROR: ${outcome.error}`
+                  ? JSON.stringify(outcome.result) + loopNote
+                  : `ERROR: ${toolError}`
               );
             }
             if (runLoop.cycleStop) {
@@ -1404,18 +1607,20 @@ export const useAgent = defineStore("agent", {
             if (typeof cu.url === "string" && cu.url !== "") planUrls.push(cu.url);
           }
           const coverage = this.$state.coverage as
-            | { title: string; urls: string[] }
+            | { title: string; urls: string[]; dist: DatasetResource[] }
             | null;
           if (this.$state.coverageIntent && !coverage && (this.$state.coverageNudges ?? 0) < 2) {
             // deterministic enumeration (fix-dataset-coverage-gaps): the
             // HARNESS runs the discovery itself — search_datasets with the
             // user text (the active scope chips merge as for the model),
-            // then get_dataset on the top candidate — and feeds the full
-            // resource list back as the planning contract
+            // then get_dataset on the top candidate as ONE full page (the
+            // numeric hard cap) — and feeds the compact envelope back as
+            // the planning contract (the harness keeps track, not the
+            // model's memory; no verbatim counts in the teaching)
             this.$state.coverageNudges = (this.$state.coverageNudges ?? 0) + 1;
             const card = this.lastAssistant();
             if (card && card.plan?.length) card.hidden = true;
-            let enumerated: { title: string; urls: string[] } | null = null;
+            let enumerated: { title: string; urls: string[]; dist: DatasetResource[] } | null = null;
             try {
               const search = await executeTool(
                 "search_datasets",
@@ -1429,14 +1634,19 @@ export const useAgent = defineStore("agent", {
               if (top) {
                 const detail = await executeTool(
                   "get_dataset",
-                  { id: String(top.datasetId) },
+                  { id: String(top.datasetId), from: 0, count: DATASET_PAGE_HARD_CAP },
                   { actor: "agent", writeAllowed: false }
                 );
-                const dist = ((detail as { result?: { distributions?: Array<{ url?: unknown }> } }).result?.distributions ?? [])
-                  .map((d) => String(d?.url ?? ""))
-                  .filter((u) => u !== "");
-                if (dist.length > 0) {
-                  enumerated = { title: String(top.title ?? top.datasetId), urls: dist };
+                const res = (detail as { result?: unknown }).result as
+                  | { title?: unknown; distributions?: DatasetResource[] }
+                  | undefined;
+                const dist = Array.isArray(res?.distributions) ? (res.distributions as DatasetResource[]) : [];
+                if (dist.some((d) => d.url !== "")) {
+                  enumerated = {
+                    title: String(top.title ?? top.datasetId),
+                    urls: dist.map((d) => d.url).filter((u) => u !== ""),
+                    dist,
+                  };
                 }
               }
             } catch {
@@ -1447,21 +1657,17 @@ export const useAgent = defineStore("agent", {
               this.push({
                 role: "assistant",
                 hidden: true,
-                content:
-                  `Harness enumeration: the dataset "${enumerated.title}" carries ${enumerated.urls.length} data resources. ` +
-                  "Re-present the FULL plan card with ONE addNode loader step per listed resource (arguments url = each resource URL, name = its file stem). " +
-                  "No further searches needed — build from this list.",
+                content: String(prompt.texts.harnessEnumerated ?? "").replace(
+                  "{resources}",
+                  datasetResourceLines(enumerated.dist).join("\n")
+                ),
               });
               continue; // re-plan round with the enumerated resources
             }
             this.push({
               role: "assistant",
               hidden: true,
-              content:
-                "Coverage contract: the user asked for ALL files/groups of one dataset. " +
-                "Before planning: search with the active scope, call get_dataset for the matching dataset, " +
-                "then re-present the plan with ONE addNode loader step per listed resource (no sampling). " +
-                `(${this.$state.coverageNudges}/2)`,
+              content: String(prompt.texts.coverageContract ?? ""),
             });
             continue; // enumeration round
           }
@@ -1470,37 +1676,43 @@ export const useAgent = defineStore("agent", {
             // partial/wrong set
             this.push({
               role: "assistant",
-              content:
-                "Die Abdeckungs-Anforderung konnte nicht erfüllt werden: es wurde kein Datensatz via get_dataset " +
-                "aufgezählt. Wähle den Datensatz als Karte (oder schicke seine Kennung) und korrigiere den Plan.",
+              content: String(prompt.texts.coverageExhausted ?? ""),
             });
             break;
           }
-          if (coverage) {
+          if (coverage && this.coverageIntent) {
+            // the enforcement is INTENT-GATED (2026-12-21 live finding):
+            // the pin persists across runs so a LATER "alle Dateien"
+            // instruction can use it — but a plan in an UNRELATED run
+            // (e.g. "gesamtstadt: stadtteile summieren" over existing
+            // loaders) must never be gapped/stopped by the leftover pin
             const missing = coverage.urls.filter((u) => !planUrls.includes(u));
             if (missing.length > 0 && this.$state.coverageNudges < 2) {
               this.$state.coverageNudges += 1;
               // the gapped card hides like a recap — the re-plan round
-              // presents the complete card
+              // presents the complete card; the teaching rides the SAME
+              // compact envelope lines the tool result used (no verbatim
+              // counts, complete urls)
               const card = this.lastAssistant();
               if (card && card.plan?.length) card.hidden = true;
+              const missingDist = coverage.dist.filter((d) => !planUrls.includes(d.url));
+              const missingLines = missingDist.length > 0
+                ? datasetResourceLines(missingDist).join("\n")
+                : missing.join("\n");
               this.push({
                 role: "assistant",
                 hidden: true,
-                content:
-                  `Plan incomplete: the dataset "${coverage.title}" carries ` +
-                  `${coverage.urls.length} resources and the plan is missing ${missing.length} of them. ` +
-                  "Re-present the FULL plan card with one addNode loader step per missing resource " +
-                  "(urls: " + missing.join(" | ") + ")",
+                content: String(prompt.texts.planIncomplete ?? "").replace(
+                  "{resources}",
+                  missingLines
+                ),
               });
               continue; // re-plan round
             }
             if (missing.length > 0) {
               this.push({
                 role: "assistant",
-                content:
-                  `Plan unvollständig — es fehlen ${missing.length} von ${coverage.urls.length} ` +
-                  `Ressourcen aus "${coverage.title}". Die fehlenden Dateien lassen sich per Nachfrage ergänzen.`,
+                content: String(prompt.texts.coverageGapStop ?? ""),
               });
             }
           }
@@ -1513,6 +1725,10 @@ export const useAgent = defineStore("agent", {
           // NO chat message: the pane footer carries a short marker only
           // when a run was truly truncated (owner: drop the annoying note)
           this.budgetTruncated = true;
+          capLog("src/services/agent.ts budgetStop (step budget)", {
+            maxSteps: prompt.config.maxSteps,
+            stepsUsed: steps,
+          });
         }
       } finally {
         this.runController = null;
@@ -1525,6 +1741,18 @@ export const useAgent = defineStore("agent", {
         // NEXT plan needs its own chip, and mid-run re-presented cards stay
         // recaps of THIS run only
         this.planApproved = false;
+        // cap-debug run summary: one line for the suppressed repeat alerts
+        const repeats = capSuppressedRepeats();
+        if (repeats > 0) {
+          this.push({
+            role: "assistant",
+            content:
+              `[cap] run summary: ${repeats} repeat alert(s) at ` +
+              `${capSuppressedSites()} site(s) suppressed in the pane — ` +
+              "console.warn carries every occurrence.",
+            capNote: true,
+          } as Partial<ChatMessage> as any);
+        }
       }
     },
 
@@ -1565,6 +1793,14 @@ export const useAgent = defineStore("agent", {
     async sendJsonFallback(userText: string, locale: "de" | "en" = "en"): Promise<void> {
       if (this.running) return;
       const prompt = agentPrompts(locale);
+      capResetRun();
+      setCapSink((site, detail) => {
+        this.push({
+          role: "assistant",
+          content: `[cap] ${site} — ${detail}`,
+          capNote: true,
+        } as Partial<ChatMessage> as any);
+      });
       this.push({ role: "user", content: userText });
       this.lastUserText = userText;
       noteUserUrls(userText);
@@ -1685,13 +1921,13 @@ export const useAgent = defineStore("agent", {
           const toolCtx: ToolContext = { actor: "agent", writeAllowed: envCanWrite };
           const outcome = await executeTool(String(action.tool), action.arguments ?? {}, toolCtx);
           if (action.tool === "get_dataset" && outcome.ok) {
-            const res = (outcome as { result?: { title?: unknown; distributions?: Array<{ url?: unknown }> } }).result;
-            const urls = (res?.distributions ?? [])
-              .map((d) => String(d?.url ?? ""))
-              .filter((u) => u !== "");
-            if (urls.length > 0) {
-              this.$state.coverage = { title: String(res?.title ?? "dataset"), urls };
-            }
+            const res = (outcome as { result?: { title?: unknown; distributions?: unknown } }).result;
+            const dist = Array.isArray(res?.distributions) ? (res.distributions as DatasetResource[]) : [];
+            this.$state.coverage = mergeDatasetCoverage(
+              this.$state.coverage,
+              String(res?.title ?? "dataset"),
+              dist
+            );
           }
           if (outcome.ok && envIsWrite && !this.planApproved) writesForFallback.direct++;
           if (outcome.ok && String(action.tool) === "addNode") {
@@ -1713,7 +1949,7 @@ export const useAgent = defineStore("agent", {
           });
           this.push({
             role: "tool",
-            content: outcome.ok ? JSON.stringify(outcome.result).slice(0, TOOL_RESULT_CAP) : `ERROR: ${outcome.error}`,
+            content: outcome.ok ? JSON.stringify(outcome.result) : `ERROR: ${outcome.error}`,
             toolName: String(action.tool),
             // no trace on tool messages: the accumulated chips surface once
             // on the final assistant message, not stacked on every result
@@ -1730,6 +1966,18 @@ export const useAgent = defineStore("agent", {
         // NEXT plan needs its own chip, and mid-run re-presented cards stay
         // recaps of THIS run only
         this.planApproved = false;
+        // cap-debug run summary: one line for the suppressed repeat alerts
+        const repeats = capSuppressedRepeats();
+        if (repeats > 0) {
+          this.push({
+            role: "assistant",
+            content:
+              `[cap] run summary: ${repeats} repeat alert(s) at ` +
+              `${capSuppressedSites()} site(s) suppressed in the pane — ` +
+              "console.warn carries every occurrence.",
+            capNote: true,
+          } as Partial<ChatMessage> as any);
+        }
       }
     },
   },

@@ -2,6 +2,8 @@
 // curated procedures loaded from the committed locale JSON (en base, de
 // override); the filter-by-data-class recipe is pinned here because the
 // live owner flow (csv -> selvalues -> selrows port B) depends on it.
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, it, expect } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 
@@ -177,13 +179,21 @@ describe("agent recipes (skills layer)", () => {
     }
   });
 
-  it("german locale serves the german recipe text (merge override)", async () => {
+  it("recipes are single-language English for every locale (no de override)", async () => {
+    // the registry is initialized once with the English set
     agentPrompts("de");
     const out = (await executeTool("list_recipes", {}, ctx)) as {
-      ok: boolean;
-      result?: { recipes: Array<{ id: string; title: string }> };
+      ok: boolean; result?: { recipes: Array<{ id: string; title: string }> };
     };
     const entry = out.result!.recipes.find((r) => r.id === "filter-by-data-class");
-    expect(entry?.title).toContain("Datenklasse");
+    // titles serve the model in English — not the old German merge override
+    expect(entry?.title).toBeTruthy();
+    expect(entry?.title).not.toContain("Datenklasse");
+    expect(entry!.title.length).toBeGreaterThan(5);
+    // the de recipe file is pruned to an empty set
+    const deRaw = JSON.parse(
+      readFileSync(resolve(__dirname, "../src/assets/agent/recipes.de.json"), "utf-8")
+    ) as { recipes: unknown[] };
+    expect(deRaw.recipes.length).toBe(0);
   });
 });

@@ -37,11 +37,13 @@ describe("plan try chip (same gate, different flavor)", () => {
     expect(agent.planApproved).toBe(false);
   });
 
-  it("prompts teach the chips + canvas-review mode in the plan stage", () => {
+  it("prompts teach the chips + canvas-review mode in the plan stage (English model surface)", () => {
     for (const loc of ["en", "de"] as const) {
       const plan = agentPrompts(loc).stages.plan;
-      expect(plan).toContain("Ausprobieren");
-      expect(plan.includes("canvas") || plan.includes("Leinwand")).toBe(true);
+      // single-language English model surface for both locales
+      expect(plan).toContain("approve");
+      expect(plan).toContain("try it on the canvas");
+      expect(plan).toContain("canvas");
       expect(plan).toContain("arguments");
     }
   });

@@ -468,14 +468,13 @@ is introduced.
 
 
 ### Requirement: LoadCsv label column
-
-The CSV loader SHALL offer a static text option `label`. When it is
-empty (the default) the published DataFrame is unchanged. When non-empty,
-both publish paths (URL load and file upload) SHALL append ONE constant
-string column whose NAME is the option's text and whose VALUE is the
-file-name stem of the loaded source; loaded columns keep their names.
-The option is stored with the node configuration like every loader
-option and survives design import.
+The FILE loaders (loadcsv, loadjson, loadtext, loadexcel) SHALL offer
+the label PAIR: `label` = the COLUMN NAME of a constant origin column,
+`labelvalue` = an optional explicit VALUE (empty = the file-name stem).
+Empty `label` keeps the table unchanged; a non-empty label appends ONE
+constant string column on both publish paths, loaded columns keep their
+names, and a label equal to the file name is refused with a captured
+node warning that a proper re-label clears.
 
 #### Scenario: Label column from a URL load
 

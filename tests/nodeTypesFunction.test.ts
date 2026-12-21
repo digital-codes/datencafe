@@ -5,25 +5,20 @@
 import { describe, it, expect } from "vitest";
 import nodeTypes from "@/assets/nodes/nodeTypes.json";
 import {
+  boundCatalogBrief,
   boundCatalogInfo,
   boundCatalogFunction,
   catalogLine,
 } from "@/services/designOps";
 
-const defs = nodeTypes as unknown as Record<
-  string,
-  {
-    implemented?: boolean;
-    function?: string;
-  }
->;
+const defs = nodeTypes as unknown as Record<string, any>;
 
 describe("nodeTypes function field contract", () => {
   it("every implemented class carries a non-trivial function text", () => {
     const implemented = Object.entries(defs).filter(
       ([, d]) => d.implemented !== false
     );
-    expect(implemented.length).toBeGreaterThanOrEqual(29);
+    expect(implemented.length).toBeGreaterThanOrEqual(30);
     for (const [id, d] of implemented) {
       expect(d.function, `function text for ${id}`).toBeTruthy();
       expect((d.function ?? "").trim().length, `function text for ${id}`).toBeGreaterThanOrEqual(40);
@@ -48,34 +43,47 @@ describe("nodeTypes function field contract", () => {
     }
   });
 
-  it("digest lines carry the function text and the full catalog fits one tool result", () => {
-    let total = 0;
+  it("two-tier catalog: the brief digest stays in the anchor budget, details ride per class", () => {
+    // brief anchor: id [group] label: short info — bounded at 110 chars
+    // per class, HEAD + 30 classes must fit the 6000-char anchor cap
+    // (factor 3-5 smaller than the old 18000 full catalog)
+    const HEADER = 420; // prompts.texts.catalogAnchor length estimate
+    let briefTotal = 0;
     for (const [id, d] of Object.entries(defs)) {
       if (d.implemented === false) continue;
+      const line = `${id} [${d.group}] ${d.en.label}: ${boundCatalogBrief(String(d.en.info ?? ""))}`;
+      expect(line).not.toContain("| fn: ");
+      briefTotal += line.length + 1;
+    }
+    expect(briefTotal + HEADER).toBeLessThan(6000);
+  });
+
+  it("every implemented class keeps its full bounded fn contract (detail tier)", () => {
+    for (const [id, d] of Object.entries(defs)) {
+      if (d.implemented === false || !d.function) continue;
+      const catalogFn = boundCatalogFunction(d.function);
+      expect(catalogFn.length).toBeLessThanOrEqual(420);
+      expect(catalogFn.length).toBeGreaterThan(40);
+      // the detail line (with fn) renders via the existing catalogLine
       const line = catalogLine({
         id,
-        group: "display",
-        label: id,
-        info: boundCatalogInfo("x"),
+        group: d.group,
+        label: d.en.label,
+        info: d.en.info,
         function: boundCatalogFunction(d.function),
         inputs: [{ id: "A", kind: "dataframe" }],
         out: "dataframe",
       });
-      expect(line).toContain(`| fn: `);
-      const catalogFn = d.function ? boundCatalogFunction(d.function) : "";
-      if (d.function) expect(catalogFn.length).toBeLessThanOrEqual(280);
-      total += line.length;
+      expect(line).toContain("| fn: ");
+      expect(line.length).toBeLessThan(800);
     }
-    // the chat loop caps ONE tool result at 30000 chars — the catalog plus
-    // its function texts must stay well below, or models re-read getCatalog
-    expect(total).toBeLessThan(22000);
   });
 
   it("boundCatalogFunction truncates and normalizes whitespace", () => {
     expect(boundCatalogFunction(undefined)).toBe("");
     expect(boundCatalogFunction("a\n  b   c")).toBe("a b c");
-    const long = boundCatalogFunction("f".repeat(400));
-    expect(long.length).toBe(280);
+    const long = boundCatalogFunction("f".repeat(500));
+    expect(long.length).toBe(420);
     expect(long.endsWith("…")).toBe(true);
   });
 });

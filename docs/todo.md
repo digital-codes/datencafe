@@ -8,7 +8,144 @@
 > update their state). Newest evidence/commands per item; keep entries
 > thorough enough to resume cold. Never report "done" with a stale list.
 
-## 18. [REMOTE-TEST] mistral-5 evaluation (DONE 2026-12-19, follow-ups open)
+## 18b. improve-agent-mistral-loop-english-prompts — APPLIED + ARCHIVED 2026-12-21
+
+- **What (proposed + applied 2026-12-21, owner decisions in the change Q&A)**:
+  after the mistral wire fix the tool loop still degraded the 12:07
+  AlterPyramide session (salvo waste, `get_state` unknown-tool, mid-URL
+  char-cut of the 25-resource get_dataset answer, >180 s reasoning hangs,
+  "no tools" degeneration after the tools-flip fallback). The change
+  hardens the loop and fixes the model language: English-only model-facing
+  prompts (system/stages/tools/cards/recipes/model catalog; de file keeps
+  only user-facing texts), answer language fixed by the app setting
+  (`Write your final answers in German/English.` suffix), read-tool salvo
+  (default 3/turn) with writes one-per-turn, actionable skip note,
+  unknown-tool notice naming the registry, text-only fallback note,
+  compact GENERIC dataset envelope with numeric `from`/`count` pagination
+  (count bounds only, no char truncation anywhere on tool results),
+  harness messages from templates with no verbatim counts, and the relay
+  `reasoning_effort` knob (mistral urls only, enum-validated).
+- **Applied**: all code+test tasks of tasks.md; gates: vue-tsc clean,
+  vitest 570 passed / 7 skipped; new tests tests/agentLoopHardened.test.ts
+  (6) + tests/datasetEnvelope.test.ts (4); relay knob verified in the
+  /tmp/opencode/mistral-relay wire-capture sandbox (4 scenarios: mistral
+  low, invalid value omitted, no key omitted, deepinfra url never sees the
+  field) + one LIVE mistral call with reasoning_effort=low (4xx-free,
+  0.7 s).
+- **Cap-debug scope decision (owner: "previewing 5 rows is not
+  clipping")**: the by-design bounded preview (spec ≤10 items / ≤5 rows,
+  geo features 5) no longer alerts — cap alerts mark clipping/events that
+  CUT content (wire trim, digest bounds, page caps, truncate, budget
+  stop, relay size caps), not the read-context contract.
+
+- **Cap-triage round 2 (owner live report)**: pyramidplot fn 430 (>420)
+  re-trimmed (388, assert kept this time); boundCatalogBrief (110) is a
+  by-design clip — no alert (the detail contract rides the classid
+  fetch); fn sweep clean. Detail-tier boundCatalogFunction alerts stay
+  as the genuine tripwire.
+
+- **Story smoke 22/22 (owner: "did you test with the stories?")**: the
+  CDP harness storysmoke.mjs drove the REAL app: brief catalog anchor
+  (<6000, no fn lines), getCatalog classid detail, label pair (stem
+  default published), pyramidplot end-to-end through the real seams
+  (mirrored echarts option verified + screenshot), plan-card
+  removals (edge+node) on the live design, and the committed stories
+  a4 / story-tpKa1 / story1 importing clean with zero page exceptions.
+  Fix on the way: the loadcsv fn/info texts had lost the labelvalue
+  wording (re-applied, bounds-checked; pins aligned). Visual: the
+  rendered Pyramide screenshot (mirrored bars + per-bar labels,
+  0-3 on top).
+- **Two-tier model catalog (owner: anchor factor 3-5 smaller)**: brief
+  digest lines only in the anchor + no-arg getCatalog (110-char info,
+  no fn) — anchor cap 6000, measured ~4.6k; the full fn: contract per
+  class rides getCatalog(classid) (prompts teach fetching the contract
+  BEFORE configuring). Spec synced; suite green.
+
+- **PyramidPlot display class (owner side add-on)**: mirrored horizontal
+  bars per the tmp pyramid demo — pyramidplot registered end-to-end
+  (factory/nodeTypes/port map/locales/tile), defaults = two last numeric
+  columns (story: male/female) + category axis first-row-on-top; unit
+  tests on the echarts option payload (3), node catalog floor 30.
+- **Loader label pair (owner side-fix)**: label option = column NAME,
+  labelvalue = optional explicit VALUE (empty = automatic file stem;
+  visible + editable in the popover). Shared module loaderLabel.ts;
+  wired into loadcsv + loadjson + loadtext + loadexcel (both publish
+  paths; loadgeo = featureset, skip), catalog texts updated, data-engine
+  spec synced, 5 new tests, excel pins updated.
+
+- **Plan-card edge removals + intent-gated coverage (owner)**:
+  removeEdge is a validated plan step (id or from/to, pre-write
+  refusal on unknown references, symbol-aware endpoints); the coverage
+  pin enforcement now checks the per-run "alle/intent" flag so leftover
+  pins can never block unrelated plans (the "Coverage incomplete" stop
+  on the summing run). Executor tests 14/14; spec synced.
+
+- **Label-misuse guard (owner report: all 10 label values "the
+  same")**: the loaders' label option text had received the per-file
+  STEMS (option = column name; stems-as-names -> one constant column
+  per file after the addrows stack). LoadCsv now refuses label == file
+  stem with a captured warning (getState-visible, self-correct loop)
+  and clear stale warnings on relabel; the loadcsv catalog texts spell
+  out the contract (same short label on all loaders, value = automatic
+  stem).
+
+- **Plan-card removals (owner report "cannot remove nodes")**: the plan
+  executor accepted only addNode/configureNode/connectNode, so a removal
+  card got refused ("no usable tool call"). removeNode steps are now
+  validated + executable plan steps (target = plan symbol or real
+  design id; pre-write refusal naming the step), prompts teach card
+  removals, spec synced; 4 executor tests green (576 -> 579).
+
+- **Cap-debug second round (owner report: 2 remaining cap notes)**: the
+  dedupe pane showed only the per-site FIRST offenders; behind them 12 fn
+  texts (427-578) and 2 info texts (349/360) still exceeded the raised
+  bounds. All 14 texts now compressed WITHIN their bounds with options,
+  defaults, limits and warnings intact (aggvalues/bagofwords/dfmath/
+  geocreate/joindata/kmeanscluster/linregress/loadexcel/pointmap/
+  randomgen/realtime/selrows fn; joindata/selrows en info) — the sweep
+  now runs cap-free: boundCatalogFunction/Info have nothing left to cut
+  (tool digest ~15.9k). The cap alerts therefore stay quiet by default
+  and would only fire on genuinely NEW over-long catalog texts.
+- **Cap-debug optimization (same day, owner: "alert works: we have to
+  optimize!")**: cap notes are now display-only (capNote flag, excluded
+  from the model wire — the original notes-as-assistant-messages fed the
+  model's injection-style confusion stream), pane dedupe per site with
+  one run-end summary (`[cap] run summary: N repeat alert(s) at M
+  site(s) suppressed — console.warn carries every occurrence`), and the
+  real cuts got relief: boundCatalogFunction 280 -> 420, info 240 -> 300
+  (the fn: texts are the planning contract; ~25/29 classes were cut at
+  the old bound), catalogAnchor 18000 -> 24000 within the 60000 budget
+  (tool digest ~17.3k, anchor ~17.6k).
+- **Cap-debug alerting (owner request 2026-12-21)**: with config.ini
+  `[DEBUG] debug=true` the relay echoes the flag and every capped/truncated
+  surface alerts in the pane as `[cap] <code site> — <clip settings>`
+  (wire trim, trimmedHistory replacement, stateAnchor slice, catalog
+  anchor cap, budget stop, relay 4xx size caps, catalog digest bounds,
+  getPreview rows, dataset page cap, truncate()). Implemented in
+  src/services/capDebug.ts + agentChat.php echo; tests
+  tests/agentCapDebug.test.ts (4); sandbox-verified echo (debug true and
+  false).
+- **Deployment follow-ups**: (a) pass the updated
+  `public/php/agentChat.php` (+ `dist/php/config.ini.example`) to the
+  server at next deploy; (b) owner may set `[REMOTE] reasoning_effort =
+  low` in the deployment config.ini to cut the reasoning hangs (default
+  unset); (c) dist/php/agentChat.php already synced; (d) the FRONT-END
+  changes (English model surface, 60000 maxChars, loadcsv label texts,
+  dataset envelope) need a REBUILD + redeploy of the static app before
+  they are live (src/assets is vite-bundled — the deployed bundle still
+  runs the pre-change client).
+- **Live-session fixes folded in (2026-12-21 14:3x mistral run)**: wire
+  budget 30000 -> 60000 (the 19k system block stripped the run to a few
+  messages -> model restart loop, user's label instruction lost) and
+  loadcsv catalog-text fidelity (label option id invisible through the
+  digest bounds -> "cannot set label for loadcsv"); verified by new pins
+  in tests/datasetEnvelope.test.ts. The label mechanism itself was already
+  correct in code (tests/loaderLabel).
+- **Owner feedback watch**: mistral-5 build discipline with English
+  prompts + read salvo + low effort is the next live observation target
+  (same dimensions as the 2026-12-19 eval record).
+
+## 18. [REMOTE-TEST] mistral-5 evaluation (DONE 2026-12-19; relay shipped 2026-12-21)
 
 - **Result**: both mistral candidates (mistral-5-0-nano, mistral-5-flash)
   tested against the REMOTE baseline `Qwen/Qwen4-35B-A3B` along the owner's
@@ -19,22 +156,42 @@
   and plan/recipe phases are strong; BUILD-stage discipline is the weak
   side on the live wire (stalls/narration, flash wrong filter value in the
   harness); baseline Qwen harness 3/3 again.
-- **Deployment blocker documented**: mistral-5 needs a FOUR-part relay
-  adaptation (temperature-3051 retry, typed-block content normalization,
-  message-order sanitizer incl. salvo `[skipped]` flush + `prefix: true`,
-  tool-schema reset of the php empty-map round-trip `properties: []`). The
-  eval diff was applied to `public/php/agentChat.php` and REVERTED after the
-  tests per owner instruction; reference copy with all parts:
-  `/tmp/opencode/modeltest/backup/agentChat.php.eval-final.php`; durable
-  in-repo copy with the five-part header note:
-  `tools/agentChatRemoteTest.php`.
-  `config.ini` + `users.csv` restored byte-identical (sha256 verified).
-- **Owner decision pending**: keep the adapted relay as the `[REMOTE-TEST]`
-  tier implementation (role `test`) or leave mistral out until its build
-  discipline improves (item 16a/16b interactions got hard evidence).
-- **Note**: a minted role-`test` JWT (720 min, 2026-12-19 ~21:00 UTC+1)
-  stays valid temporarily; harmless after revert (maps into the REMOTE
-  branch). Regenerate via `/tmp/opencode/modeltest/mkToken.php` if needed.
+- **RESOLVED 2026-12-21 (owner: "[REMOTE] -> mistral5-nano")**: the
+  deployment `config.ini` `[REMOTE]` now serves
+  `https://api.mistral.ai` (`mistral-5-0-nano`, alt `mistral-5-flash`), and
+  the production relay `public/php/agentChat.php` (+ synced
+  `dist/php/agentChat.php`) carries the four-part mistral-5 adaptation,
+  gated on "mistral" in the url — message-order sanitizer (orphaned tool
+  results dropped, salvo call ids flushed as synthetic `[skipped]` after
+  the answered run, trailing plain assistant = `prefix: true`), tool-schema
+  guard (php empty-map round-trip `properties: []` rebuilt to `{}`, empty
+  `required` lists dropped), temperature-3051 bounded retry (chain then
+  stays temperature-free), typed-block content normalization (text blocks
+  joined, thinking dropped). Documented in `docs/agent-assistant.md`
+  "Mistral REMOTE tier support (owner decision, 2026-12-21)". deepinfra
+  `[REMOTE]` keeps the byte-for-byte historic wire.
+- **Verification 2026-12-21**: php -l clean; wire-capture upstream sandbox
+  (`/tmp/opencode/mistral-relay/`, harness `mkSandboxLiveConfig.php`) asserts
+  sanitizer ordering (tool A1 then `[skipped]` A2 before the next user
+  turn), orphan drop, `prefix: true`, `"properties":{}` + kept
+  `"required":["url"]` + dropped empty `required` + preserved `items`,
+  temperature retained for mistral but 3051 -> retry without (mock returns
+  400/3051 first), and deepinfra regression (`properties: []`, orphan kept,
+  no prefix, seed/random_seed). LIVE mistral (deployment url/key exchanged,
+  15 real client tools): getCatalog tool-call round 200 through the fixed
+  relay with the 3051 retry logged, plain-text answer content normalized
+  from typed blocks to a plain string. NOTE: the deployed server php dir
+  still needs this file on next deploy (repo + dist updated).
+- **Reference-copy state corrected 2026-12-21**: the former "durable copy"
+  `tools/agentChatRemoteTest.php` never contained the adaptation body (only
+  the header + a stray `REMOTE-TEST` section read — the /tmp backups were
+  reverted baselines too, the diff was lost at revert time and was
+  reimplemented from the documented findings); its header now marks it
+  OBSOLETE/SUPERSEDED by the production implementation.
+- **Config note**: `users.csv`/config `config.ini` `[REMOTE-TEST]` section
+  remains in the deployment (harmless unused; the relay branch for role
+  `test` was never shipped). The minted role-`test` JWT maps into the
+  REMOTE branch (Navigates the same adapted wire).
 
 ## 19. add-loader-utf8-normalization — DONE 2026-12-19 (applied + archived)
 

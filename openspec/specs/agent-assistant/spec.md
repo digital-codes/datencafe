@@ -29,12 +29,14 @@ canvas.
 - **THEN** the pane identifies the active model and the caller's access tier
 
 ### Requirement: OpenAI-compatible provider
-The assistant SHALL talk to a configurable OpenAI-compatible chat-completions
-endpoint (models, endpoints and keys held in a `config.ini`-style server
-configuration), SHALL keep credentials server-side where a server is
-available, and SHALL work with backends that support native tool-calling as
-well as those that only return plain text (strict-JSON action fallback,
-validated per step).
+
+The assistant SHALL talk to a configurable OpenAI-compatible
+chat-completions endpoint (models, endpoints and keys held server-side),
+SHALL keep credentials server-side where a server is available, and SHALL
+work with native tool-calling and text-only backends (strict-JSON action
+fallback). An optional reasoning_effort knob is forwarded only to
+reasoning-model (mistral) endpoints; the shipped mistral reasoning
+adaptations are part of the relay contract.
 
 #### Scenario: Configured endpoint
 - **WHEN** an endpoint and model are configured
@@ -80,11 +82,14 @@ configuration, and the proxy SHALL enforce the tier limits.
 - **THEN** the assistant is disabled with a clear message while the rest of the workbench works
 
 ### Requirement: Prompts from locale files
-All prompts the assistant sends — system prompt, per-stage instructions
-(search/scope/plan/build/review), tool descriptions, message-card templates
-and canned replies — SHALL be loaded from committed locale JSON files
-(de/en); code SHALL contain only the loader and the tool implementations
-keyed by name, not prompt text.
+
+All prompts the assistant sends SHALL be loaded from committed locale JSON
+files; code contains only the loader and the tool implementations keyed by
+name, not prompt text. Strings the MODEL reads (system, stages, tools, cards, recipes, model
+catalog) are single-language English and do not vary with the UI locale.
+User-facing assistant strings stay localized and follow the UI locale; the
+system prompt ends with the fixed answer-language instruction from the app
+setting.
 
 #### Scenario: Locale file holds the prompts
 - **WHEN** the assistant is invoked
@@ -142,12 +147,17 @@ that are valid for the current data, explaining each suggestion.
 ### Requirement: Deterministic plan execution
 
 A presented plan card SHALL carry every step as one validated
-write-tool call (`addNode`, `configureNode` or `connectNode`) with
-schema-shaped arguments. Pressing either approval chip SHALL execute the
-plan deterministically in plain TypeScript through the SAME validated
-tool paths — no model call or discovery call during execution. The plan
-SHALL be validated before the first write (see scenarios); each step
-renders one trace chip.
+write-tool call (`addNode`, `configureNode`, `connectNode`,
+`removeNode` or `removeEdge`) with schema-shaped arguments. Pressing either approval chip
+SHALL execute the plan deterministically in plain TypeScript through the
+SAME validated tool paths — no model call or discovery call during
+execution. The plan SHALL be validated before the first write (see
+scenarios); each step renders one trace chip. Removal targets are
+validated like every other reference: a removeNode step must reference a
+node an earlier plan step created or an existing design node, and a
+removeEdge step either an existing edge id or a from/to pair whose
+endpoints exist, so multi-node removals ride the card (one step per
+target) while single removals may stay one direct write.
 
 #### Scenario: Plan steps are tool calls
 - **WHEN** the model presents a plan card
@@ -180,6 +190,26 @@ renders one trace chip.
 - **THEN** the next model run reads the flow state and answers with a
   correction plan card (executed the same way on its chip) or a single
   direct write
+
+#### Scenario: Edge removal plan executes on the chip
+- **WHEN** the plan card carries removeEdge steps (by edge id or a from/to
+  pair) and the user presses the chip
+- **THEN** the executor removes those edges through the same validated
+  removeEdge tool path; a step whose id or endpoints do not exist refuses
+  the whole plan before the first write
+
+#### Scenario: Removal plan executes on the chip
+- **WHEN** the model presents a plan card whose steps include removeNode
+  steps with existing design node ids and the user presses the chip
+- **THEN** the executor removes those nodes through the same validated
+  removeNode tool path (journal + undo preserved, one trace chip per
+  step, stop at the first failing step)
+
+#### Scenario: Removal target validated before any write
+- **WHEN** a removeNode step references an id no earlier step creates and
+  no design node carries
+- **THEN** the executor refuses the whole plan before the first write,
+  naming the offending step
 
 ### Requirement: Interactive build flow
 
@@ -351,13 +381,14 @@ the agent pane keeps its current behavior.
 - **THEN** the assistant plans the modification against the current journaled state and applies it like any build
 
 ### Requirement: Small-model run discipline
-The agent loop SHALL keep a run protocol-conformant and honest regardless of
-model size by enforcing, client-side, the documented compensations for small
-models: a bounded tool-call salvo per turn, a deterministic-read repeat guard,
-a write-progress guard against unchanged designs, oscillation (cycle) stop, a
-consecutive tool-error stop, a pause-without-pollution on backend failure
-wrappers and relay busy answers, a user stop, fence-tolerant card and action
-envelopes, and automatic recipe context surfacing on trigger nodes.
+
+The agent loop SHALL keep every run protocol-conformant and honest
+regardless of model size, enforced client-side: a bounded per-turn
+tool-call salvo (reads up to a configured read cap; writes one per turn,
+plan-gated), deterministic-read repeat guard, no-progress and oscillation
+stops, consecutive tool-error stop, clean backend-failure pauses, user
+stop, fence-tolerant envelopes, recipe autosurfacing, recoverable
+protocol notices, and compact generic harness messages.
 
 #### Scenario: Tool salvo capped
 - **WHEN** a model turn carries more tool calls than the configured per-turn cap
@@ -401,9 +432,13 @@ envelopes, and automatic recipe context surfacing on trigger nodes.
 
 
 ### Requirement: Bounded context and budget
-The assistant SHALL operate with a bounded read context (≤5 preview rows per
-node, a compact catalog digest) and SHALL bound each run with a conservative
-step/token cap, reporting gracefully when a cap stops a run.
+
+The assistant SHALL operate with a bounded read context (at most five
+preview rows per node, a compact catalog digest) and SHALL bound each run
+with a conservative step/token cap, reporting gracefully when a cap stops
+a run. Tool results are never truncated mid-text: bounds are counts (rows,
+resources, pages), every carried element stays whole, and oversized
+answer surfaces paginate on a numeric page contract.
 
 #### Scenario: Bounded preview
 - **WHEN** the assistant reads node data
@@ -422,13 +457,18 @@ step/token cap, reporting gracefully when a cap stops a run.
 - **THEN** the error is surfaced in the pane without leaving the design half-configured
 
 ### Requirement: Catalog fidelity
-The node catalog texts SHALL state each node class's real capability,
-including what it cannot do: `grpitems` SHALL be described as a
-distinct-value list helper with no aggregation, and `joindata` as the
-single two-input combine node, described with both methods' real
-semantics and limits — no aggregation, no constant or literal columns.
-The catalog digest and NODE CATALOG anchor SHALL also carry each class's
-bounded `function` description so the catalog fits one tool result.
+
+The node catalog texts SHALL state each node class's real capability and
+limits (`grpitems`: distinct-value list helper, no aggregation; `joindata`:
+the single two-input combine node with both methods' real semantics, no
+aggregation, no constant or literal columns); all texts are served to the
+model in English only, localized texts stay user-facing. The catalog is
+TWO-TIER: the brief digest (anchor lines and the getCatalog answer) keeps
+a SHORT per-class description bounded by the anchor budget (factor 3-5
+smaller than the full contract); the full `function` (fn:) contract
+travels per CLASS on demand — `getCatalog` with a classid answers that
+one class's entry with every option id, default, limit and port kind, so
+the model fetches the detail before configuring or planning a class.
 
 #### Scenario: No invented aggregation capability
 - **WHEN** the catalog digest for `grpitems` or `joindata` is read
@@ -443,12 +483,17 @@ bounded `function` description so the catalog fits one tool result.
   row position, identical row counts AND key order required), and
   `addcols` no longer appears as a separate class
 
-#### Scenario: Digest carries the function text
-- **WHEN** the `getCatalog` digest or the NODE CATALOG anchor is read
-- **THEN** each implemented class line includes its bounded `function`
-  description alongside the localized label/info and port kinds, and the
-  whole catalog still fits a single tool result without triggering repeat
-  re-reads
+#### Scenario: Brief digest fits the context budget
+- **WHEN** the NODE CATALOG anchor is built for all implemented classes
+- **THEN** every line carries id, group, label and a SHORT description
+  (no fn text), and the whole anchor stays within its line cap (~6000
+  chars) with history room left in the wire budget
+
+#### Scenario: Full per-class contract on demand
+- **WHEN** the model calls getCatalog with a classid
+- **THEN** the answer carries that one class's entry with its bounded
+  full `function` description (every option id, default, limit) and port
+  kinds; an unknown classid fails with the registered class ids
 
 ### Requirement: Multi-file totals recipe
 The curated recipe set SHALL include a recipe for totals across several

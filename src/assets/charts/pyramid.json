@@ -1,0 +1,11 @@
+{
+  "id": "pyramid",
+  "titleKey": "charts.pyramid.title",
+  "xlabelKey": "charts.common.values",
+  "ylabelKey": "charts.axis.x",
+  "series": {
+    "type": "bar",
+    "lineWidth": 0
+  },
+  "tooltip": "axis"
+}

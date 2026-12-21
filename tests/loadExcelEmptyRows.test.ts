@@ -65,8 +65,11 @@ describe("LoadExcel with library-strip semantics (no loader cleaning)", () => {
     ]);
     const meta: any = await (providers as any).getMeta("LEX1");
     expect(meta.warning ?? "").toBe("");
-    // the loader config keeps its four positional options, nothing appended
-    expect(inst.config.options.map((o: any) => o.id)).toEqual(["url", "sheet", "license", "attribution"]);
+    // the loader config: the base four positional options plus the label
+    // pair (owner side-fix 2026-12-21: editable label value)
+    expect(inst.config.options.map((o: any) => o.id)).toEqual([
+      "url", "sheet", "license", "attribution", "label", "labelvalue",
+    ]);
   });
 
   it("legacy saved design: 4-entry positional configure() still maps url..attribution and load output is identical", async () => {

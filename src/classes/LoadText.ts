@@ -4,6 +4,7 @@
 // fallback)
 
 import { DcNode } from "./DcNode"
+import { applyLoaderLabel, fileStem } from "@/services/loaderLabel";
 import { NodeSpec } from '@/services/GlobalDefs';
 import { StorageTypes } from "@/services/GlobalDefs";
 import { decodeText } from "@/services/textDecode";
@@ -62,6 +63,18 @@ export class LoadText extends DcNode {
           type: "text",
           label: "Attrib.",
           value: ""
+        },
+        {
+          id: "label",
+          type: "text",
+          label: "Label",
+          value: ""
+        },
+        {
+          id: "labelvalue",
+          type: "text",
+          label: "Label value",
+          value: ""
         }
       ]
     }
@@ -115,7 +128,7 @@ export class LoadText extends DcNode {
       const bytes = fetchResult.data instanceof ArrayBuffer
         ? new Uint8Array(fetchResult.data)
         : fetchResult.data
-      await this.loadBytes(bytes)
+      await this.loadBytes(bytes, url)
     }
   }
   // overwrite upload function
@@ -128,12 +141,14 @@ export class LoadText extends DcNode {
       alert("Not a text file?")
       return
     }
-    await this.loadBytes(new Uint8Array(await file[0].arrayBuffer()))
+    await this.loadBytes(new Uint8Array(await file[0].arrayBuffer()), file[0].name)
   }
   // bytes -> decode -> non-empty line frame -> publish (single path shared
   // by URL load and upload)
-  async loadBytes(bytes: Uint8Array) {
+  async loadBytes(bytes: Uint8Array, stemSource = "") {
     this.df = this.linesFrame(decodeText(bytes))
+    const label = await applyLoaderLabel(this.id, this.df, this.config.options, fileStem(stemSource))
+    this.df = label.df
     DcNode.print(JSON.stringify(DcNode.dfd.ctypes(this.df)))
     if (!await DcNode.providers.exists(this.id)) {
       // create item in pubstore if not exists

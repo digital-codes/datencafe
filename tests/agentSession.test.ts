@@ -108,8 +108,14 @@ describe("full session replay (owner scenarios)", () => {
     })));
     await agent.send("lade und baue jetzt", "de");
     const toolContents = agent.messages.filter((m) => m.role === "tool").map((m) => String(m.content));
-    expect(toolContents.some((c) => c.includes('"ok":true'))).toBe(true);
-    expect(toolContents.some((c) => c.includes("ONE tool call per turn"))).toBe(true);
+    // writes are one-per-turn now (turn cap): the FIRST write executes, the
+    // excess write calls get the actionable skip note + a wire answer,
+    // re-issuable next turn
+    expect(toolContents.some((c) => c.includes("Refused 'configureNode'"))).toBe(true);
+    expect(toolContents.some((c) => c.includes("Refused 'connectNode'"))).toBe(true);
+    expect(toolContents.some((c) => c.includes(prompts.texts.skipNote.split("'{name}'")[0]))).toBe(true);
+    // the first salvo call still executed (answered with a result, not an error)
+    expect(toolContents.some((c) => !c.startsWith("ERROR") && !c.startsWith("Refused '"))).toBe(true);
 
     // 5. backend HTTP-200 wrapper failure: busy note, junk out of history
     vi.stubGlobal("fetch", vi.fn(async () => ok({
@@ -324,28 +330,20 @@ describe("target-design replay (filter -> drop categories -> bar plot)", () => {
         },
       }),
     });
-    // the build arrives over SEVERAL rounds (three tool calls per turn max:
-    // the loop's salvo cap) then a plain finisher ends the run
+    // one write call per relay round (the new turn cap); round 2 adds a
+    // READ alongside the write to show reads execute while writes cap
     const buildRounds: Array<any[]> = [
-      [
-        ...tc("s1", "addNode", '{"type":"loadcsv"}'),
-        ...tc("s2", "configureNode", JSON.stringify({ id: "N1", currents: { url: CSV_URL } })),
-        ...tc("s3", "addNode", '{"type":"selrows"}'),
-      ],
-      [
-        ...tc("s4", "connectNode", '{"from":"N1","to":"N2"}'),
-        ...tc("s5", "configureNode", JSON.stringify({ id: "N2", currents: { mode: "equal", columns: "Stadtteil", filter: STADTTEIL } })),
-        ...tc("s6", "addNode", '{"type":"renamecols"}'),
-      ],
-      [
-        ...tc("s7", "connectNode", '{"from":"N2","to":"N3"}'),
-        ...tc("s8", "configureNode", JSON.stringify({ id: "N3", currents: { Stadtteil: "" } })),
-        ...tc("s9", "addNode", '{"type":"barplot"}'),
-      ],
-      [
-        ...tc("s10", "connectNode", '{"from":"N3","to":"N4"}'),
-        ...tc("s11", "configureNode", JSON.stringify({ id: "N4", currents: { xaxis: "Jahr", yaxis: "Anzahl" } })),
-      ],
+      [...tc("s1", "addNode", '{"type":"loadcsv"}')],
+      [...tc("s2", "configureNode", JSON.stringify({ id: "N1", currents: { url: CSV_URL } }))],
+      [...tc("s3", "addNode", '{"type":"selrows"}')],
+      [...tc("s4", "getState", "{}"), ...tc("s5", "connectNode", '{"from":"N1","to":"N2"}')],
+      [...tc("s6", "configureNode", JSON.stringify({ id: "N2", currents: { mode: "equal", columns: "Stadtteil", filter: STADTTEIL } }))],
+      [...tc("s7", "getState", "{}"), ...tc("s8", "addNode", '{"type":"renamecols"}')],
+      [...tc("s9", "connectNode", '{"from":"N2","to":"N3"}')],
+      [...tc("s10", "configureNode", JSON.stringify({ id: "N3", currents: { Stadtteil: "" } }))],
+      [...tc("s11", "addNode", '{"type":"barplot"}')],
+      [...tc("s12", "connectNode", '{"from":"N3","to":"N4"}')],
+      [...tc("s13", "configureNode", JSON.stringify({ id: "N4", currents: { xaxis: "Jahr", yaxis: "Anzahl" } }))],
     ];
     const buildRelay = async () => {
       const round = buildRounds.shift();

@@ -2,6 +2,7 @@
 
 import { RandomGen } from "@/classes/RandomGen";
 import { LinePlot } from "@/classes/LinePlot";
+import { PyramidPlot } from "@/classes/PyramidPlot";
 import { DataInfo } from "@/classes/DataInfo";
 import { BarPlot } from "@/classes/BarPlot";
 import { TablePlot } from "@/classes/TablePlot";
@@ -43,6 +44,8 @@ export const nodeFactory = async (id: string, type: any) => {
       return await new LinePlot(id, type);
     case "barplot":
       return await new BarPlot(id, type);
+    case "pyramidplot":
+      return await new PyramidPlot(id, type);
     case "tableplot":
       return await new TablePlot(id, type);
     case "wordcloud":

@@ -95,13 +95,13 @@ when unset.
 
 ### Requirement: Dataset detail lists every resource
 
-The `get_dataset` answer SHALL list the parent dataset's data resources
-completely — the bound for the distributions list is 25 entries (every
-real multi-file dataset, e.g. the Karlsruhe age-group CSV family, fits
-under it) — never a truncated sample that hides later files from the
-planning stage. Each entry carries title, format and URL; the urls stay
-registered as known provenance so the loaders the plan proposes pass
-the provenance gate.
+The `get_dataset` answer SHALL present the parent dataset's data
+resources in a compact generic contract supporting ANY resource count:
+one line per resource (title, format, url), bounded by COUNT per numeric
+page (never truncated mid-text), stating the total and the page window,
+with a numeric offset for later pages in dataset order. Every served url
+stays registered provenance; no resource count is quoted verbatim in
+descriptions, prompts or harness messages.
 
 #### Scenario: A multi-file dataset lists all of its resources
 - **WHEN** a dataset carries 12 downloadable CSV resources

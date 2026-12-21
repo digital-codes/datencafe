@@ -40,6 +40,14 @@ url = https://api.mistral.ai/v1/chat/completions
 model = mistral-small-latest
 key = CHANGE-ME
 timeout = 180
+; reasoning_effort (improve-agent-mistral-loop-english-prompts): optional
+; knob for reasoning-model endpoints — forwarded ONLY when the url is a
+; mistral endpoint, values none|minimal|low|medium|high|xhigh|max.
+; Mistral-5 reasoning models control sampling by reasoning_effort (an
+; explicit temperature is refused); a low effort markedly cuts the
+; long reasoning hangs on interactive turns. Leave unset for the
+; server default or on non-reasoning backends (deepinfra never sees it).
+; reasoning_effort = low
 ; model fallback chain on upstream errors/timeouts (owner decision
 ; 2026-12-15): SAME url + key, tried in order after the primary model
 ; fails (0-bytes timeout, 5xx, busy). Leave empty for the plain
@@ -140,6 +148,13 @@ relatedMinSimilarity = 0.55
 ; queries with result titles, client debugStatus (nodes/edges/journal, no
 ; data rows). logfile must be an absolute path OUTSIDE the web root —
 ; in-web-root paths are refused; default is <basedir>/agent.log.
+;
+; debug=true ALSO activates the client cap-alerts (improve-agent-mistral-
+; loop-english-prompts): the relay echoes the flag with every reply and
+; the agent pane then shows one visible "[cap] <code site> — <clip
+; settings>" note whenever anything is capped or truncated (wire trim,
+; catalog digest bounds, dataset page cap, preview rows, step budget,
+; relay size caps). Debug-only: with debug=false nothing is alerted.
 debug = false
 ; logfile = /var/log/datencafe/agent.log
 

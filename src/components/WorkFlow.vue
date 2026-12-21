@@ -60,12 +60,14 @@ import {
   validatePort,
   boundCatalogInfo,
   boundCatalogFunction,
+  boundCatalogBrief,
   uniqueIdWithin,
   clipTableRows,
   agentProtocolHtml,
   escBr,
   printMeta,
-} from "@/services/designOps"; const designOps = useDesignOps();
+} from "@/services/designOps";
+const designOps = useDesignOps();
 
 // story labels (agent protocol headings) for the printable story
 import labelsJson from "@/assets/stories/catsAndTags.json";
@@ -1982,6 +1984,76 @@ journal.registerExecutor({
 // design-operations sink for the agent tools (reads; the validated writes
 // reuse wireEdge/removeFlowNode/createFlowNode/configure with the agent
 // actor, so the journal records agent-labelled entries like manual ones)
+
+// two-tier model catalog closure (shared by the sink's getCatalog/getClass)
+const catalogMethods = (() => {
+  const catalogEntries = (classid?: string, detail = false) => {
+    // two-tier model catalog (2026-12-21): the digest answer carries
+    // BRIEF lines (short info, no fn:) so the anchor and the tool result
+    // fit the context budget; getClass(classid) (and getCatalog with the
+    // optional classid) answers ONE class with the FULL fn: contract
+    // (420 bound) once it is selected for planning
+    const INPUT_PORTS: Record<string, string[]> = {
+      loadcsv: [], loadjson: [], loadgeo: [], loadexcel: [], loadtext: [],
+      randomgen: [], realtime: [],
+      datainfo: ["A"], tableplot: ["A"], wordcloud: ["A"], lineplot: ["A"], barplot: ["A"],
+      scatterplot: ["A"], histoplot: ["A"], linregress: ["A"],
+      kmeanscluster: ["A"], pointmap: ["A"], pyramidplot: ["A"],
+      addrows: ["A", "B"], joindata: ["A", "B"],
+      renamecols: ["A"], grpitems: ["A"], aggvalues: ["A"], bagofwords: ["A", "B"], selrows: ["A", "B"], selvalues: ["A"],
+      geocreate: ["A", "B"], gpcopy: ["A"], gpmerge: ["A", "B"],
+    };
+    const all = Object.entries(nodeTypeDefs)
+      .filter(([, defs]) => (defs as any).implemented !== false)
+      .map(([id, defs]) => {
+        const texts = ((defs as any).en ?? (defs as any)[userStore.getLang()] ?? {}) as {
+          label?: string;
+          info?: string;
+        };
+        const inKinds = (defs as any).in as Record<string, string> | undefined;
+        return {
+          id,
+          group: String((defs as any).group ?? ""),
+          display: (defs as any).display === true,
+          label: String(texts.label ?? id),
+          info: boundCatalogInfo(String(texts.info ?? "")),
+          fn: boundCatalogFunction((defs as any).function as string | undefined),
+          inputs: (INPUT_PORTS[id] ?? []).map((p) => ({
+            id: p,
+            ...(inKinds?.[p] ? { kind: inKinds[p] } : {}),
+          })),
+          out: catalogOutKind(id),
+        };
+      });
+    if (classid !== undefined && classid !== "") {
+      const hit = all.find((e) => e.id === classid);
+      if (!hit) {
+        throw new Error(
+          `unknown class "${classid}" — registered: ${all.map((e) => e.id).join(", ")}`
+        );
+      }
+      return { classnames: [{ ...hit, function: hit.fn }] };
+    }
+
+    // digest answer: BRIEF — short info, the fn: contract rides the
+    // per-class detail fetch (boundCatalogBrief caps at 110 chars)
+    return {
+      classnames: all.map((e) => ({
+        id: e.id,
+        group: e.group,
+        display: e.display,
+        label: e.label,
+        info: boundCatalogBrief(e.info),
+        inputs: e.inputs,
+        out: e.out,
+      })),
+    };
+  };
+  return {
+    getCatalog: (classid?: string) => catalogEntries(classid),
+  };
+})();
+
 designOps.register({
   async addNode(type: string, actor: JournalActor = "agent"): Promise<string | null> {
     if (!nodeTypeDefs[type]) return null;
@@ -2080,6 +2152,9 @@ designOps.register({
     const items = nodeId
       ? providers.json().filter((i: any) => i.id === nodeId)
       : providers.json();
+    // bounded preview (spec: ≤10 items, ≤5 rows) is the app's read
+    // CONTEXT contract, not a clip — cap-debug does NOT alert here
+    // (owner 2026-12-21: "previewing 5 rows is not clipping")
     return items.slice(0, 10).map((i: any) => {
       const warning = (i.meta?.warning as string) ?? undefined;
       const data = i.data;
@@ -2114,46 +2189,7 @@ designOps.register({
       return { id: i.id, columns: [], rows: [], ...(warning ? { warning } : {}) };
     });
   },
-  getCatalog() {
-    // input ports per class (mirror the class constructors — same values
-    // the drag-edge/port validation works with); generators have none
-    const INPUT_PORTS: Record<string, string[]> = {
-      loadcsv: [], loadjson: [], loadgeo: [], loadexcel: [], loadtext: [],
-      randomgen: [], realtime: [],
-      datainfo: ["A"], tableplot: ["A"], wordcloud: ["A"], lineplot: ["A"], barplot: ["A"],
-      scatterplot: ["A"], histoplot: ["A"], linregress: ["A"],
-      kmeanscluster: ["A"], pointmap: ["A"],
-      addrows: ["A", "B"], joindata: ["A", "B"],
-      renamecols: ["A"], grpitems: ["A"], aggvalues: ["A"], bagofwords: ["A", "B"], selrows: ["A", "B"], selvalues: ["A"],
-      geocreate: ["A", "B"], gpcopy: ["A"], gpmerge: ["A", "B"],
-    };
-    const lang = userStore.getLang();
-    return {
-      classnames: Object.entries(nodeTypeDefs)
-        .filter(([, defs]) => (defs as any).implemented !== false)
-        .map(([id, defs]) => {
-          const texts = ((defs as any)[lang] ?? (defs as any).en ?? {}) as {
-            label?: string;
-            info?: string;
-          };
-          const inKinds = (defs as any).in as Record<string, string> | undefined;
-          return {
-            id,
-            group: String((defs as any).group ?? ""),
-            display: (defs as any).display === true,
-            label: String(texts.label ?? id),
-            info: boundCatalogInfo(String(texts.info ?? "")),
-            function: boundCatalogFunction((defs as any).function as
-              string | undefined),
-            inputs: (INPUT_PORTS[id] ?? []).map((p) => ({
-              id: p,
-              ...(inKinds?.[p] ? { kind: inKinds[p] } : {}),
-            })),
-            out: catalogOutKind(id),
-          };
-        }),
-    };
-  },
+  ...catalogMethods,
   getPorts(classname: string): string[] {
     // static default ports per class (loadcsv A, joindata A/B, ...);
     // classes export them from their constructor constants indirectly —

@@ -444,28 +444,30 @@ describe("wire budget trimming (buildWire)", () => {
     // the system prompt always survives; the newest entries are the last
     expect(wire[0].role).toBe("system");
     expect(wire.length > 2).toBe(true);
-    // flattened tool results carry the 4000-char flat cap + the label prefix
-    expect(String((wire[wire.length - 1] as any).content).length).toBeLessThanOrEqual(4100);
+    // flattened tool results ride the wire COMPLETE (no mid-text cap)
+    expect(String((wire[wire.length - 1] as any).content).startsWith("[tool result getCatalog]")).toBe(true);
+    expect(String((wire[wire.length - 1] as any).content).endsWith("y".repeat(4000))).toBe(true);
   });
 
-  it("caps individual tool payloads on the wire", async () => {
+  it("tool payloads ride the wire complete — trimming applies to history, not text", async () => {
     setActivePinia(createPinia());
     const { useAgent } = await import("@/services/agent");
     const prompt = (await import("@/services/agentPrompts")).agentPrompts("en");
     const agent = useAgent();
     agent.push({ role: "tool", content: "z".repeat(20000), toolName: "getState", __wire: true } as any);
     // non-anchored (tagged-path) tool results are flattened user context;
-    // the flat cap (4000) must still swallow a complete getCatalog digest
+    // the payload stays complete (improve-agent-mistral-loop-english-prompts:
+    // bounds are counts, never char truncation)
     agent.push({ role: "tool", content: "z".repeat(5000), toolName: "getCatalog", __wire: true } as any);
     const wire = agent.buildWire(prompt);
     const flat = wire.find((m) => String(m.content).startsWith("[tool result getCatalog]"));
     expect(flat).toBeTruthy();
     const body = String(flat?.content);
-    expect(body.length).toBeLessThanOrEqual(4100);
-    expect(body.length).toBeGreaterThan(4000);
-    // the raw 20000-char payload cannot survive any cap
-    const big = wire.find((m) => String(m.content).startsWith("[tool result getState]"));
-    expect(String(big?.content).length).toBeLessThanOrEqual(4100);
+    expect(body.endsWith("z".repeat(5000))).toBe(true);
+    // the 20000-char payload, when it survives the budget trim, arrives
+    // complete — trimming drops whole messages, never slices text
+    const big = wire.find((m) => String(m.content).startsWith("zzz"));
+    if (big) expect(String(big.content).endsWith("z".repeat(20000))).toBe(true);
   });
 });
 

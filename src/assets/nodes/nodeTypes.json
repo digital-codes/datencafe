@@ -5,14 +5,14 @@
     "implemented": true,
     "thumb": "/img/widgets/CSVFile.png",
     "consent": false,
-    "function": "loadcsv(url, license?, attribution?): fetch the CSV (direct -> login proxy -> manual bridge), decode the bytes umlaut-safe (strict UTF-8, windows-1252 fallback — latin-1 column names/values arrive correct), sniff the delimiter (comma/semicolon/tab, RFC quoting), take row 1 as column names, coerce number-looking data cells, drop all-empty rows. Output: a DataFrame with ALL columns, dtypes inferred (int32 when all integers, else float32/string). Same path for .csv upload. Label option: constant origin column (name = its text, value = file-name stem; empty = off) for addrows stacks.",
+    "function": "loadcsv(url, license?, attribution?, label?, labelvalue?): fetch + decode umlaut-safe (latin-1 fallback), sniff delimiter, row 1 = columns. label = COLUMN NAME of a constant origin column (same short name on every loader you stack); labelvalue = optional VALUE (empty = the file-name stem). File name in the label option is refused with a warning. Loaded columns win; feeds addrows stacks.",
     "en": {
       "label": "Load CSV file",
-      "info": "Loads a CSV by URL (latin-1/windows-1252 files decode umlaut-safe). Options (url, license, attribution). Output: the parsed table with ALL columns. Label option: names a constant column carrying the file-name stem (empty = off) - label each file before stacking with addrows."
+      "info": "Loads a CSV by URL/upload (umlaut-safe). Options: url, license, attribution, label (+ labelvalue optional; empty = the file stem). Keep ONE short label on every loader before addrows stacks; label = file name refused with a warning."
     },
     "de": {
       "label": "CSV Datei laden",
-      "info": "Lädt eine CSV per URL (Latin-1-/Windows-1252-Dateien werden umlautsicher dekodiert). Optionen (url, license, attribution). Ausgabe: die geparste Tabelle mit ALLEN Spalten. Label-Option: benennt eine Konstantenspalte mit dem Dateinamen-Stamm als Wert (leer = aus) - benenne jede Datei vor dem addrows-Stapel."
+      "info": "Lädt eine CSV per URL/Upload (umlautsicher). Optionen: url, license, attribution, label (+ labelvalue optional; leer = der Dateinamen-Stamm). Vor dem addrows-Stapel alle Loader mit DEMSELBEN kurzen Label benennen; Label = Dateiname wird mit Warnung abgelehnt."
     },
     "expert": false,
     "exturl": true,
@@ -24,7 +24,7 @@
     "implemented": true,
     "thumb": "/img/widgets/JSONFile.png",
     "consent": false,
-    "function": "loadjson(url, license?, attribution?): fetch the JSON (direct -> login proxy -> manual bridge), decode the bytes umlaut-safe (strict UTF-8, windows-1252 fallback); objects with type==FeatureCollection are REFUSED (alert + node warning; use loadgeo). Otherwise the payload (array of row objects) becomes a DataFrame, columns from the object keys, dtypes inferred. Upload accepts .json/.geojson without that refusal check.",
+    "function": "loadjson(url, license?, attribution?, label?, labelvalue?): fetch JSON, decode umlaut-safe (strict UTF-8, windows-1252 fallback); FeatureCollection REFUSED (use loadgeo). Rows become a DataFrame, dtypes inferred; .json/.geojson upload accepted. label/labelvalue: constant origin column (label = shared column name; labelvalue = explicit value, empty = file stem).",
     "en": {
       "label": "Load JSON file",
       "info": "Loads a JSON array of row objects as a table (latin-1 files decode umlaut-safe); REFUSES GeoJSON FeatureCollections (use loadgeo)."
@@ -67,7 +67,7 @@
       "A": "dataframe",
       "B": "dataframe"
     },
-    "function": "geocreate(A properties, B coordinates): builds Point features positionally — row i of A gets geometry from row i of B (differing row counts truncate to the smaller, warning). ALL A columns become feature properties. Options lat/lon list ONLY B's columns once BOTH ports carry data (never guessed; empty selection -> warning, no output); crs = EPSG:4326 (default) | EPSG:25832 | EPSG:3857. Empty/non-numeric coordinate rows are skipped with a warning. Output: FeatureCollection of Point features in WGS84.",
+    "function": "geocreate(A properties, B coordinates): Point features positionally — row i of A gets geometry from row i of B (differing rows truncate to the smaller, warning). ALL A columns become feature properties. Options lat/lon list ONLY B's columns once BOTH ports carry data (empty -> warning, no output); crs = EPSG:4326 (default) | EPSG:25832 | EPSG:3857. Non-numeric rows skipped. Output: Point FeatureCollection in WGS84.",
     "en": {
       "label": "Create point features",
       "info": "Point feature builder: port A = properties table (its columns become feature properties), port B = coordinates table (its columns feed the lat/lon selects once connected). Rows pair positionally; same source on both ports is fine."
@@ -153,7 +153,7 @@
     "implemented": true,
     "thumb": "/img/widgets/XLSFile.png",
     "consent": false,
-    "function": "loadexcel(url, sheet?, license?, attribution?): fetch the .xlsx (direct -> login proxy), parse via the in-house xlsxReader. Sheet option empty = first sheet; once the workbook is known the option upgrades to a select of its sheet names (stale value -> first). Missing first header cell becomes Index, rows padded/truncated to header width, number-looking cells coerced, fully-empty rows/columns cannot occur. Output: DataFrame of that sheet. .xls/.xlsx upload supported.",
+    "function": "loadexcel(url, sheet?, license?, attribution?, label?, labelvalue?): fetch the .xlsx, parse via the in-house xlsxReader. Sheet empty = first; once known a select of sheet names (stale -> first). First header cell becomes Index, rows padded/truncated, numbers coerced. label/labelvalue: constant origin column (label = shared column name; labelvalue = explicit value, empty = file stem).",
     "en": {
       "label": "Load Excel file",
       "info": "Loads an .xlsx file (sheet option) as a table via the in-house xlsxReader."
@@ -305,7 +305,7 @@
     "implemented": true,
     "thumb": "/img/widgets/LinearRegression.png",
     "consent": false,
-    "function": "linregress(A): ordinary least-squares fit y = a*x + b (NumPy polyfit-style) over two numeric columns. Options xaxis = Independent Var (default LAST column), yaxis = Dependent Var (default FIRST column); invalid picks fall back to numeric columns with y != x. Needs >= 2 columns, else the node stays unconfigured. It draws its OWN scatter of (x, y) points plus the trend line and shows the equation as chart subtitle. No output port.",
+    "function": "linregress(A): ordinary least-squares y = a*x + b (NumPy polyfit-style) over two numeric columns. Options xaxis = Independent Var (default LAST column), yaxis = Dependent Var (default FIRST); invalid picks fall back to numeric columns with y != x. Needs >= 2 columns else unconfigured. Draws its own scatter + trend line, shows the equation as chart subtitle. No output port.",
     "en": {
       "label": "Trendline",
       "info": "Linear regression fit over the connected table (x/y column options). No outgoing port."
@@ -324,7 +324,7 @@
     "implemented": true,
     "thumb": "/img/widgets/CategoryVisualize.png",
     "consent": false,
-    "function": "kmeanscluster(A): k-means on the two numeric option columns, drawn as a scatter. Options xaxis/yaxis (defaults LAST/FIRST column, numeric fallback keeps y != x) and clusters k (default 3, range 2-5). Initial centroids are k random points, Euclidean distance, a FIXED 10 iterations (no convergence loop). Renders per-cluster point series plus black diamond centroids. Nothing is published — the data gains no cluster column. No output port.",
+    "function": "kmeanscluster(A): k-means on the two numeric option columns, drawn as scatter. Options xaxis/yaxis (defaults LAST/FIRST column, numeric fallback keeps y != x), clusters k (default 3, range 2-5). Initial centroids k random points, Euclidean distance, FIXED 10 iterations (no convergence loop). Renders per-cluster point series + black diamond centroids. Publishes nothing (no cluster column). No output port.",
     "en": {
       "label": "Clustering (K-Means)",
       "info": "k-means clustering on two numeric option columns (xaxis/yaxis, k = 2-5, default 3), drawn as a scatter with centroids. Nothing is published - the data gains no cluster column. No outgoing port."
@@ -346,7 +346,7 @@
     "in": {
       "A": "featureset"
     },
-    "function": "pointmap(A featureset): renders a GeoJSON FeatureCollection on the map. Polygons are coloured by feature index, or by the optional colour-col option (numeric -> min-max scale, categorical -> sorted classes); points are circle markers. Popup text from the optional text1-3 property selects, else popupContent | NAME | name. Max 1000 features (alert); the view auto-fits the bounding box once per NEW collection, later re-renders keep the panned view. No output port.",
+    "function": "pointmap(A featureset): renders a GeoJSON FeatureCollection on the map. Polygons coloured by feature index, or by the optional colour-col option (numeric -> min-max scale, categorical -> sorted classes); points are circle markers. Popup via optional text1-3 selects, else popupContent | NAME | name. Max 1000 features (alert); the view auto-fits once per NEW collection, later re-renders keep the pan. No output port.",
     "en": {
       "label": "Geo Map",
       "info": "Map view of point data (lat/lon options over a table, or GeoJSON input). No outgoing port."
@@ -475,10 +475,10 @@
     "implemented": true,
     "thumb": "/img/widgets/Join.png",
     "consent": false,
-    "function": "joindata(A, B): the SINGLE two-input combine node — method: keys (default) | index. keys = SQL JOIN: mode inner (default) | left | outer (no right join), roles per column Ignore | First | Second; First marks the join key (required). index = row-aligned column combination over the row position (NO join key): identical row counts AND identical key order required, mismatch defers; shared cols Ignore | Only-A | Only-B | Append, one-sided col_A/col_B Ignore | Append. No aggregation, no constants.",
+    "function": "joindata(A, B): single two-input combine node — method keys (default) | index. keys = SQL JOIN: mode inner (default) | left | outer (no right), roles Ignore | First | Second; First = join key (required). index = row-aligned combine (NO key): identical row counts AND key order required, mismatch defers; shared cols Ignore | Only-A | Only-B | Append, one-sided col_A/col_B Ignore | Append. No aggregation, no constants.",
     "en": {
       "label": "Join Data",
-      "info": "SQL: A JOIN B ON keyA = keyB — method keys: mode inner | left | outer, one role per column (Ignore | First | Second), First marks the join key. method index: the former separate combiner — identical row counts AND identical key order required; per column Ignore | Only-A | Only-B | Append (one-sided col_A/col_B: Ignore | Append). No aggregation, no constants."
+      "info": "A JOIN B ON keyA = keyB — keys: mode inner | left | outer, roles per column Ignore | First | Second; First = join key. index: row-aligned combine — identical row counts AND key order required; per column Ignore | Only-A | Only-B | Append. No aggregation, no constants."
     },
     "de": {
       "label": "Daten zusammenführen",
@@ -513,7 +513,7 @@
     "implemented": true,
     "thumb": "/img/widgets/AggregateColumns.png",
     "consent": false,
-    "function": "aggvalues(A): SELECT keys, AGG(values) FROM A GROUP BY keys. Node option fillna: 0 (default) | Backfill | Forwardfill — applied to every aggregate column before aggregating (Count stays raw, Group keys are never filled). Per input column a role: numeric -> Group | Ignore | Sum | Count | Min | Max | Mean | Median (default Sum); non-numeric -> Group | Ignore (default Group). No Group column -> EMPTY output. One output row per distinct key combination (first-appearance order), key columns first.",
+    "function": "aggvalues(A): SELECT keys, AGG(values) FROM A GROUP BY keys. fillna: 0 (default) | Backfill | Forwardfill — fills aggregate columns before aggregating (Count raw, keys never filled). Roles per column: numeric -> Group | Ignore | Sum | Count | Min | Max | Mean | Median (default Sum); non-numeric -> Group | Ignore. No Group column -> EMPTY output. One row per distinct key combination (first-appearance order).",
     "en": {
       "label": "Aggregate values (GROUP BY)",
       "info": "SQL: SELECT <Group keys>, AGG(values) FROM A GROUP BY keys. Options per column: Group | Ignore | Sum | Count | Min | Max | Mean | Median (aggregates on numerics only), plus fillna = 0 | Backfill | Forwardfill. Output: one row per distinct key combination."
@@ -537,7 +537,7 @@
       "A": "dataframe",
       "B": "dataframe"
     },
-    "function": "bagofwords(A, B?): joins all non-empty values of the chosen text column (option textcol, default FIRST column) into one corpus, tokenizes lowercased unicode letters+digits (punctuation splits) and counts tokens. Optional port B: stopwords, one per row of its first column, same normalization, removed case-insensitively; an unreadable stopword input never breaks the bag. Output: columns word + count sorted by count desc (ties keep first appearance).",
+    "function": "bagofwords(A, B?): joins all non-empty values of the chosen text column (textcol, default FIRST) into one corpus, tokenizes lowercased unicode letters+digits (punctuation splits), counts tokens. Optional port B: stopwords (first column, one per row, same normalization, removed case-insensitively; unreadable input never breaks the bag). Output: word + count sorted by count desc (ties keep first appearance).",
     "en": {
       "label": "Bag of words",
       "info": "Joins the selected text column into one corpus, counts word occurrences (umlaut-safe, punctuation splits). Optional stopword input B: one stopword per row. Output: word + count sorted. Feeds wordcloud."
@@ -592,10 +592,10 @@
     "implemented": true,
     "thumb": "/img/widgets/SelectRows.png",
     "consent": false,
-    "function": "selrows(A, B?): SELECT * FROM A WHERE <column> <mode> <filter>. Options: mode = equal (default) | not equal | less | less or equal | greater | greater or equal; columns (default FIRST column); filter — choices come from optional port B (exactly 1 column) or the distinct values of the chosen column of A. The filter value is coerced to the column dtype. ALL columns are kept, the filter column included; output = the matching rows.",
+    "function": "selrows(A, B?): SELECT * FROM A WHERE <column> <mode> <filter>. mode equal (default) | not equal | less | less or equal | greater | greater or equal; columns (default FIRST); filter — choices from optional port B (exactly 1 column) or the distinct values of the chosen column of A. Filter value coerced to the column dtype. ALL columns kept; output = the matching rows.",
     "en": {
       "label": "Select rows",
-      "info": "SQL: SELECT * FROM A WHERE columns <mode> filter. mode: equal | not equal | less | less or equal | greater | greater or equal. Keeps ALL columns - the filter column STAYS (one distinct value). Remove it downstream (renamecols with empty target) when a chart must not slice by it. Port B (optional) takes a 1-column value list, e.g. selvalues output."
+      "info": "SQL: SELECT * FROM A WHERE columns <mode> filter — mode: equal | not equal | less | less or equal | greater | greater or equal. Keeps ALL columns; the filter column STAYS (one distinct value) — drop it downstream (renamecols, empty target) before charts. Port B (optional): value list (selvalues)."
     },
     "de": {
       "label": "Zeilen auswählen",
@@ -648,7 +648,7 @@
     "implemented": true,
     "thumb": "/img/widgets/FeatureConstructor.png",
     "consent": false,
-    "function": "dfmath(A): derived columns, pandas-style, up to 3 independent lines; input columns ALWAYS pass through unchanged. Per line: primary column + optional second column ((none) parks the line) + operator + - * / (numeric coercion, x/0 -> NaN), or a scalar (single column), or a conversion off | to-number | to-string | round | floor | ceil. Results land in their OWN columns (auto names COL1_div_COL2, COL1_mul_2, COL1_round...; user-typed target names are kept as typed). Line 1 proposes a two-column op, line 2 a scalar op, line 3 a conversion; later lines can use earlier results.",
+    "function": "dfmath(A): derived columns, pandas-style, up to 3 lines; input columns ALWAYS pass through. Per line: primary column + optional second column ((none) parks the line) + operator + - * / (numeric coercion, x/0 -> NaN), or a scalar, or a conversion off | to-number | to-string | round | floor | ceil. Results land in their OWN columns (auto names COL1_div_COL2…; typed names kept as typed). Lines can use earlier results.",
     "en": {
       "label": "Derive columns (df ops)",
       "info": "Pandas-style derived columns: column x column or column x scalar arithmetic into a new column, and dtype conversions (parse strings to numbers, years as category strings)."
@@ -793,7 +793,7 @@
     "implemented": true,
     "thumb": "/img/widgets/RandomData.png",
     "consent": false,
-    "function": "randomgen: synthetic data source, no input. Options: cols = numeric columns 1-5 (default 1), text = text columns 0-1 (default 1), rows 1-30 (default 10), period seconds 1-60 (default 5), run 0/1 (default 0). With run=1 it publishes a fresh table every period seconds: COL1..COLn random floats 0-100 and TCOL1..TCOLm random 5-character strings; each tick REPLACES the whole output. run=0 stops and clears it. No seed option (not reproducible).",
+    "function": "randomgen: synthetic source, no input. Options: cols numeric 1-5 (default 1), text 0-1 (default 1), rows 1-30 (default 10), period seconds 1-60 (default 5), run 0/1 (default 0). run=1 publishes a fresh table every period seconds: COL1..COLn random floats 0-100, TCOL1..TCOLm random 5-char strings; each tick REPLACES the output. run=0 stops and clears. No seed (not reproducible).",
     "en": {
       "label": "Random Data Generator",
       "info": "Random data generator (no seed, not reproducible) - small synthetic tables, each tick REPLACES the whole output. No incoming port."
@@ -812,7 +812,7 @@
     "implemented": true,
     "thumb": "/img/widgets/Mqtt.png",
     "consent": false,
-    "function": "realtime: streaming source, no input. Options: device, pwd, endpoint (default wss://daten.cafe/ws), run 0/1. run=1 subscribes via WebSocket to topic dcaf; every message appends a row plus a timestamp column (seconds since connect); the column set is the intersection of all message keys so far; the output GROWS unboundedly until run=0 unsubscribes. Rows/keys sit in a shared static buffer across realtime nodes in one session.",
+    "function": "realtime: streaming source, no input. Options: device, pwd, endpoint (default wss://daten.cafe/ws), run 0/1. run=1 subscribes via WebSocket to topic dcaf; every message appends a row plus a timestamp column (seconds since connect); the column set is the intersection of all message keys so far; the output GROWS unboundedly until run=0 unsubscribes. Rows/keys share a static buffer across realtime nodes.",
     "en": {
       "label": "IoT Realtime",
       "info": "Streaming source (push interval). Output grows; inputs have no incoming port."
@@ -824,5 +824,25 @@
     "expert": true,
     "exturl": false,
     "backend": true
+  },
+  "pyramidplot": {
+    "id": "pyramidplot",
+    "name": "pyramidplot",
+    "group": "display",
+    "implemented": true,
+    "thumb": "/img/widgets/Pyramid.png",
+    "display": true,
+    "in": {
+      "A": "dataframe"
+    },
+    "en": {
+      "label": "Pyramid",
+      "info": "Mirrored horizontal bars around a central axis — the classic age pyramid. Options (after data connects): categories (shared axis), Left (negated series) and Right; defaults take the two last numeric columns, e.g. male/female beside the age groups."
+    },
+    "de": {
+      "label": "Pyramide",
+      "info": "Gespiegelte horizontale Balken um eine Mittelachse — die klassische Alterspyramide. Optionen (erst nach Datenanschluss): Kategorien (gemeinsame Achse), Links (negierte Reihe) und Rechts; die Defaults nehmen die beiden letzten numerischen Spalten, z. B. männlich/weiblich neben den Altersgruppen."
+    },
+    "function": "pyramidplot(A): mirrored horizontal bars for a category pyramid. Options after data connects: xaxis = the category column (default FIRST non-numeric), leftcol = the LEFT series (rendered NEGATED, default second-to-last numeric), rightcol = the RIGHT series (default last numeric). Category axis bottom-up, first row on top; the stack grows both bars from the central axis. No output port."
   }
 }

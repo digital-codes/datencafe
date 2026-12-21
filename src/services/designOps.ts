@@ -8,6 +8,7 @@ import { defineStore } from "pinia";
 import { marked } from "marked";
 import type { JournalActor } from "@/services/journal";
 import { storyScalar } from "@/services/StringUtils";
+import { capLog } from "@/services/capDebug";
 
 // one serialised node for getState(): id, class, display, live options,
 // listening signals and per-port data schemas (specs, phase 07)
@@ -90,6 +91,12 @@ export interface CatalogDigest {
   classnames: CatalogEntry[];
 }
 
+// two-tier catalog (2026-12-21): with a class id the digest answer carries
+// THIS class's full entry (label + full info + bounded fn text + ports)
+export interface CatalogDetail {
+  classname: CatalogEntry;
+}
+
 export interface DesignOpsSink {
   addNode(type: string, actor?: JournalActor): Promise<string | null>;
   configureNode(
@@ -107,7 +114,7 @@ export interface DesignOpsSink {
   removeEdge(id: string, actor?: JournalActor): Promise<boolean>;
   getState(): DesignState;
   getPreview(nodeId?: string): PreviewData[];
-  getCatalog(): CatalogDigest;
+  getCatalog(classid?: string): CatalogDigest;
   getPorts(classname: string): string[];
 }
 
@@ -140,23 +147,49 @@ export function mapCurrents(
 }
 
 // compact per-node description bound for the catalog digest: the whole
-// catalog must fit ONE tool result (the chat loop caps result strings;
-// a truncated catalog used to trigger identical getCatalog re-calls
-// until the step budget stopped the run — live test 2026-12-12)
-export function boundCatalogInfo(info: string, max = 240): string {
+// catalog must fit ONE tool result; a truncated catalog used to trigger
+// identical getCatalog re-calls until the step budget stopped the run
+// (live test 2026-12-12). Cap-debug alert when the bound actually cuts.
+export function boundCatalogInfo(info: string, max = 300): string {
   const s = info.replace(/\s+/g, " ").trim();
-  return s.length > max ? s.slice(0, max - 1) + "…" : s;
+  if (s.length > max) {
+    capLog("src/services/designOps.ts boundCatalogInfo", {
+      cap: String(max),
+      originalLen: String(s.length),
+    });
+    return s.slice(0, max - 1) + "…";
+  }
+  return s;
 }
 
 // bound for the machine-oriented function description in the catalog
 // digest: the full nodeTypes.json text may be longer, but the digest copy
 // is truncated here so the whole catalog still fits ONE tool result
-// (30000-char chat cap; a truncated catalog used to trigger identical
-// getCatalog re-calls until the budget stopped the run)
-export function boundCatalogFunction(fn: string | undefined, max = 280): string {
+// (a truncated catalog used to trigger identical getCatalog re-calls
+// until the budget stopped the run). Cap-debug alert when it cuts.
+// brief per-class digest line bound (two-tier catalog, 2026-12-21):
+// the model-facing NODE CATALOG anchor carries a SHORT description so the
+// anchor fits the context budget with room for history; the full fn:
+// contract per class rides the getCatalog(classid) detail answer
+export function boundCatalogBrief(info: string, max = 110): string {
+  // NO cap-debug alert here: the short line IS the two-tier contract —
+  // the clip pair with the full per-class detail fetch (owner decision
+  // 2026-12-21, same family as "previewing 5 rows is not clipping")
+  const s = info.replace(/\s+/g, " ").trim();
+  return s.length > max ? s.slice(0, max - 1) + "…" : s;
+}
+
+export function boundCatalogFunction(fn: string | undefined, max = 420): string {
   if (!fn) return "";
   const s = fn.replace(/\s+/g, " ").trim();
-  return s.length > max ? s.slice(0, max - 1) + "…" : s;
+  if (s.length > max) {
+    capLog("src/services/designOps.ts boundCatalogFunction", {
+      cap: String(max),
+      originalLen: String(s.length),
+    });
+    return s.slice(0, max - 1) + "…";
+  }
+  return s;
 }
 
 // one catalog-anchor line per node class: ports render as "id:kind"
@@ -401,8 +434,8 @@ export const useDesignOps = defineStore("designOps", {
     getPreview(nodeId?: string): PreviewData[] {
       return this.require().getPreview(nodeId);
     },
-    getCatalog(): CatalogDigest {
-      return this.require().getCatalog();
+    getCatalog(classid?: string): CatalogDigest {
+      return this.require().getCatalog(classid);
     },
     getPorts(classname: string): string[] {
       return this.require().getPorts(classname);

@@ -41,7 +41,7 @@ describe("LoadExcel sheet options for the config dialog", () => {
     const sheet = sheetOption(options);
     expect(sheet.type).toBe("select");
     expect(sheet.choices).toEqual(["", "alter-0-3 (2)", "alter-0-3"]);
-    expect(options.map((o: any) => o.id)).toEqual(["url", "sheet", "license", "attribution"]);
+    expect(options.map((o: any) => o.id)).toEqual(["url", "sheet", "license", "attribution", "label", "labelvalue"]);
   });
 
   it("blank stored value stays blank (pick-first-sheet fallback)", async () => {

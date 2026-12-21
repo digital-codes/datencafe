@@ -670,13 +670,17 @@ describe("oscillation loop guard (A->B->A)", () => {
     const { useAgent } = await import("@/services/agent");
     const agent = useAgent();
     agent.approvePlan(); // the oscillation guard, not the plan gate, is the subject here
-    // single direct write allowed without a plan:
-    const calls = [
+    // single direct write allowed without a plan; writes run ONE per turn
+    // (turn cap) so the oscillating pair spans two relay rounds
+    const round1 = [
       { id: "1", type: "function", function: { name: "configureNode", arguments: '{"id":"N1","currents":{"mode":"not equal"}}' } },
+    ];
+    const round2 = [
       { id: "2", type: "function", function: { name: "configureNode", arguments: '{"id":"N1","currents":{"mode":"equal"}}' } },
     ];
     const seq = [
-      { ok: true, status: 200, json: async () => ({ status: "ok", model: "m", provider: "p", message: { role: "assistant", content: "", tool_calls: calls } }) },
+      { ok: true, status: 200, json: async () => ({ status: "ok", model: "m", provider: "p", message: { role: "assistant", content: "", tool_calls: round1 } }) },
+      { ok: true, status: 200, json: async () => ({ status: "ok", model: "m", provider: "p", message: { role: "assistant", content: "", tool_calls: round2 } }) },
       { ok: true, status: 200, json: async () => ({ status: "ok", model: "m", provider: "p", message: { role: "assistant", content: "done", tool_calls: null } }) },
     ];
     let i = 0;

@@ -2,34 +2,22 @@
 declare(strict_types=1);
 
 // ---------------------------------------------------------------------------
-// REFERENCE COPY, NOT WIRED INTO THE RUNTIME (owner decision 2026-12-19,
-// model eval session): this is the adapted agentChat.php that was live
-// during the [REMOTE-TEST] mistral-5 evaluation and reverted afterwards —
-// public/php/agentChat.php stays at the committed baseline. Name it
-// agentChat.php in a deployment php dir to activate the tier.
+// OBSOLETE SNAPSHOT (state corrected 2026-12-21): this copies the BASELINE
+// agentChat.php plus a HEADER ONLY — the mistral adaptation diff was applied
+// to public/php/agentChat.php for the [REMOTE-TEST] mistral-5 evaluation
+// (2026-12-19) and reverted; when this snapshot was taken the diff body was
+// already gone (backups under /tmp/opencode/modeltest/backup/ are reverted
+// baselines too, only the header note survived).
 //
-// What it adds on top of the baseline (diff documented in
-// docs/model-eval-remote-test-2026-12-19.md, "deployment findings"):
-//   1. [REMOTE-TEST] tier: role "test" in the JWT routes to the
-//      [REMOTE-TEST] config section (own url/model/key/timeout + section
-//      model_alt chain); needs a users.csv row "name,bcrypt,test,*,*" or a
-//      minted role-test token.
-//   2. Temperature-3051 retry: mistral-5 reasoning models reject any
-//      explicit temperature (sampling is reasoning_effort-controlled) —
-//      one bounded retry without the field.
-//   3. Content normalization: mistral-5 answers message.content as an
-//      array of typed blocks; joined to the plain string the client
-//      expects (text blocks only, thinking dropped).
-//   4. Message-order sanitizer: drops orphaned tool results after history
-//      trimming and appends synthetic "[skipped]" results for salvo call
-//      ids the client caps away (mistral codes 3230); marks a trailing
-//      plain assistant message "prefix": true (continuation prefill).
-//   5. Tool-schema guard: php's json round-trip turns the client's
-//      properties {} into []; mistral (code 3260) needs them rebuilt as
-//      JSON objects; empty required lists dropped.
-// Without 1-5 a [REMOTE-TEST] mistral run DEGRADES to the client's
-// text-mode fallback (tool wires answer HTTP 400). deepinfra [REMOTE] is
-// unaffected — quirks are gated on "mistral" in the url.
+// SUPERSEDED by the owner decision 2026-12-21: the production relay
+// public/php/agentChat.php now carries the mistral-5 support for the
+// [REMOTE] mistral tier (message-order sanitizer, tool-schema guard,
+// temperature-3051 retry, typed-block content normalization, all gated on
+// "mistral" in the url; documented in docs/agent-assistant.md "Mistral
+// REMOTE tier support"). The parts NOT shipped: the [REMOTE-TEST] tier
+// wiring itself (role "test" -> dedicated config section) — this file's
+// stray `REMOTE-TEST` section read is the only remnant of part 1.
+// Reference for the four wire findings: docs/model-eval-remote-test-2026-12-19.md.
 // ---------------------------------------------------------------------------
 
 // AGENT chat proxy (phase 08): thin, stateless relay in front of

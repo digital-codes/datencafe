@@ -148,6 +148,9 @@
     "map": {
       "title": "Map",
       "empty": "No GeoJSON data available"
+    },
+    "pyramid": {
+      "title": "Pyramid"
     }
   },
   "searchFilters": {

@@ -12,6 +12,7 @@ import { useJournal } from "@/services/journal";
 import testFetch from "@/services/TestFetch";
 import { sniffDelimiter, parseCsv } from "@/services/csvParse";
 import { searchFilters, STRUCTURED_FORMATS } from "@/services/searchFilters";
+import { capLog } from "@/services/capDebug";
 
 // structured-data chip narrowing helper (agent-pane-reset-scope-chips): a
 // stored mimetype matches when it contains one of the loader-backed kind
@@ -71,6 +72,39 @@ export function loadDatasetTemplate(): DatasetTemplate {
 // distributions/variants/results arrays) into the provenance registry —
 // called ONLY on successful tool results, so a failed fetch never makes a
 // fabricated url count as verified
+// dataset detail page contract (improve-agent-mistral-loop-english-prompts):
+// the model-facing envelope is COMPACT (one line per resource) and bounded
+// by COUNT only — a numeric page (from + count) serves any resource size;
+// tool results are never truncated mid-text. The default page size comes
+// from the prompts config (setDatasetPageDefaults), the hard cap is a
+// numeric safety bound.
+const DATASET_PAGE_HARD_CAP = 200;
+const DATASET_PAGE_DEFAULT = 25;
+export { DATASET_PAGE_HARD_CAP };
+let datasetPageSize = DATASET_PAGE_DEFAULT;
+
+// prompts loader wires the configured default page size (count, never chars)
+export function setDatasetPageDefaults(cfg: { pageSize?: number } | undefined): void {
+  const n = Math.floor(Number(cfg?.pageSize ?? DATASET_PAGE_DEFAULT));
+  if (Number.isFinite(n) && n >= 1) datasetPageSize = Math.min(n, DATASET_PAGE_HARD_CAP);
+}
+
+export interface DatasetResource {
+  title: string;
+  format: string;
+  url: string;
+}
+
+// the ONE envelope builder the tool result and the harness messages share
+// (spec: harness re-present lines and tool lines are the same shape)
+export function datasetResourceLines(resources: DatasetResource[]): string[] {
+  return resources.map((r) => {
+    const title = r.title && r.title !== r.url ? `${r.title} | ` : "";
+    const format = r.format ? `${r.format} | ` : "";
+    return `${title}${format}${r.url}`;
+  });
+}
+
 function noteResultUrls(value: unknown, depth = 0): void {
   if (depth > 3 || value == null) return;
   if (Array.isArray(value)) {
@@ -246,8 +280,14 @@ export async function fetchFacets(match = ""): Promise<Record<string, any>> {
   return r?.facets ?? {};
 }
 
-const truncate = (s: unknown, n: number) =>
-  String(s ?? "").length > n ? String(s).slice(0, n) + "…" : String(s ?? "");
+const truncate = (s: unknown, n: number) => {
+  const v = String(s ?? "");
+  if (v.length > n) {
+    capLog("src/services/agentTools.ts truncate", { cap: String(n), originalLen: String(v.length) });
+    return v.slice(0, n) + "…";
+  }
+  return v;
+};
 
 // geo two-port contract at wire time (owner request 2026-12-16, change
 // geo-points-from-table): when a geocreate still misses its coordinates input
@@ -779,8 +819,17 @@ export function buildTools(): Tool[] {
       name: "getCatalog",
       description: "",
       write: false,
-      inputSchema: { type: "object", properties: {} },
-      execute: async () => ops().getCatalog(),
+      inputSchema: {
+        type: "object",
+        properties: {
+          classid: {
+            type: "string",
+            description:
+              "ONE node classname to fetch the FULL contract for (fn text with every option id, defaults, limits); omit for the brief digest",
+          },
+        },
+      },
+      execute: async (args) => ops().getCatalog(args.classid ? String(args.classid) : undefined),
     },
     {
       name: "getState",
@@ -1032,6 +1081,11 @@ export function buildTools(): Tool[] {
       },
     },
     {
+      // get_dataset (compact numeric-page envelope): details of one
+      // dataset as header (id/title/total/from/count) plus one compact
+      // line per resource, `from`/`count` page window over the resource
+      // list — count-bounded, never mid-text truncated. Every served url
+      // (first page and later pages alike) registers as known provenance.
       name: "get_dataset",
       description: "",
       write: false,
@@ -1040,6 +1094,15 @@ export function buildTools(): Tool[] {
         properties: {
           id: { type: "string", description: "CKAN dataset name" },
           portal: { type: "string" },
+          from: {
+            type: "number",
+            description: "zero-based resource index to start the page at (default 0)",
+          },
+          count: {
+            type: "number",
+            description:
+              "maximum resources for this page; the answer states total and the applied window when the dataset has more resources (default page size from the app config)",
+          },
         },
         required: ["id"],
       },
@@ -1052,20 +1115,41 @@ export function buildTools(): Tool[] {
         );
         if (!data?.success) throw new Error("CKAN package_show refused");
         const d = data.result ?? {};
+        const all: DatasetResource[] = (d.resources ?? [])
+          .map((r: any) => ({
+            title: truncate(r.name ?? r.description, 100),
+            format: r.format ?? "",
+            url: r.url ?? "",
+          }))
+          .filter((r: DatasetResource) => r.url !== "");
+        const from = Math.max(0, Math.floor(Number(args.from ?? 0)) || 0);
+        const reqCount =
+          args.count === undefined
+            ? datasetPageSize
+            : Math.max(1, Math.floor(Number(args.count)) || 1);
+        const count = Math.min(reqCount, DATASET_PAGE_HARD_CAP);
+        const page = all.slice(from, from + count);
+        if (page.length < all.length) {
+          // numeric page cap: the answer states total/window and a
+          // follow-up `from` lists the rest (spec: count bounds, never
+          // mid-text truncation)
+          capLog("src/services/agentTools.ts get_dataset (numeric page)", {
+            total: String(all.length),
+            from: String(from),
+            served: String(page.length),
+          });
+        }
+        // count-bounded compact page (improve-agent-mistral-loop-english-
+        // prompts): no description/notes narration — one line per resource
         const dataset = {
           portal: portal.id,
           id: d.name,
           title: truncate(d.title, 120),
-          notes: truncate(d.notes, 300),
-          // full resource coverage (fix-dataset-coverage-gaps): the
-          // bound is 25 — every real multi-file dataset (e.g. the
-          // Karlsruhe age-group CSV family) fits, so the planner never
-          // loses files to a truncation sample
-          distributions: (d.resources ?? []).slice(0, 25).map((r: any) => ({
-            title: truncate(r.name ?? r.description, 100),
-            format: r.format ?? "",
-            url: r.url ?? "",
-          })),
+          total: all.length,
+          from,
+          count: page.length,
+          resources: datasetResourceLines(page),
+          distributions: page,
         };
         noteResultUrls(dataset);
         return dataset;

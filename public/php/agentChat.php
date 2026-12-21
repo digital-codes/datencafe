@@ -13,6 +13,14 @@ declare(strict_types=1);
 //     client-side; the proxy is stateless) and optional `tools`/`tool_choice`
 //   - provider body quirks (mistral: temperature only; deepinfra:
 //     temperature+seed; ollama: stream=false) and server-side size caps
+//   - mistral-5 reasoning adaptations, gated on "mistral" in the url
+//     (deepinfra is lenient on all four and keeps the plain wire; see
+//     docs/model-eval-remote-test-2026-12-19.md "deployment findings"):
+//     message-order sanitizer (orphaned tool results dropped, un-answered
+//     salvo call ids flushed as [skipped] results, trailing plain
+//     assistant marked prefix=true), tool-schema guard (php's empty-map
+//     round-trip {} -> [] rebuilt as {}), 3051 temperature retry and
+//     typed-block content normalization
 // The client owns the tool loop; the proxy never interprets tool semantics.
 
 header("Access-Control-Allow-Headers: *");
@@ -266,12 +274,127 @@ if (is_array($tools) && count($tools) > 0) {
         $body['tool_choice'] = $toolChoice;
     }
 }
+$isMistral = stripos($url, 'mistral') !== false;
+if ($isMistral) {
+    $body['messages'] = mistralSanitizeMessages($body['messages']);
+    if (isset($body['tools']) && is_array($body['tools'])) {
+        $body['tools'] = mistralFixToolSchemas($body['tools']);
+    }
+}
+// reasoning_effort knob (improve-agent-mistral-loop-english-prompts):
+// an optional per-section config value forwarded ONLY to reasoning-model
+// (mistral) endpoints — deepinfra and other providers never see the field
+// and an out-of-enum value fails safe (omitted). Cuts reasoning-model
+// latency (observed >180 s hangs) when the deployment sets e.g. "low".
+$REASONING_EFFORTS = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
+$reasoningEffort = strtolower(trim((string) ($REMOTE['reasoning_effort'] ?? '')));
+if ($isMistral && !$useLocal && in_array($reasoningEffort, $REASONING_EFFORTS, true)) {
+    $body['reasoning_effort'] = $reasoningEffort;
+}
 
 // LOCAL tier is serialized by a file lock (one shared model instance);
 // logging goes to the server error log, never into the web root.
 function agentLog(string $msg): void
 {
     error_log("[agentChat] " . $msg);
+}
+
+// --- mistral-5 reasoning adaptations (mistral urls only) -------------------
+
+// one tool response per call id (mistral codes 3230): drop tool results
+// orphaned by client history trimming (no assistant tool_calls before
+// them) and flush un-answered salvo call ids the client capped away with
+// synthetic [skipped] results; a trailing plain assistant message gets
+// mistral's prefix=true continuation flag (last role must be User, Tool
+// or Assistant-with-prefix for serving)
+function mistralCallAnnounced(array $messages, int $pos, $callId): bool
+{
+    for ($j = $pos - 1; $j >= 0; $j--) {
+        $p = $messages[$j];
+        if (($p['role'] ?? '') === 'assistant'
+            && isset($p['tool_calls']) && is_array($p['tool_calls'])) {
+            foreach ($p['tool_calls'] as $tc) {
+                if (is_array($tc) && ($tc['id'] ?? null) === $callId) return true;
+            }
+        }
+    }
+    return false;
+}
+
+function mistralSanitizeMessages(array $messages): array
+{
+    $n = count($messages);
+    $out = [];
+    $pending = [];
+    $flush = function () use (&$out, &$pending): void {
+        foreach ($pending as $synth) $out[] = $synth;
+        $pending = [];
+    };
+    for ($i = 0; $i < $n; $i++) {
+        $m = $messages[$i];
+        if (($m['role'] ?? '') === 'tool'
+            && !mistralCallAnnounced($messages, $i, $m['tool_call_id'] ?? null)) {
+            continue; // orphaned result: its assistant call was trimmed away
+        }
+        if (($m['role'] ?? '') !== 'tool') $flush();
+        $out[] = $m;
+        if (($m['role'] ?? '') === 'assistant'
+            && isset($m['tool_calls']) && is_array($m['tool_calls'])) {
+            $ids = [];
+            foreach ($m['tool_calls'] as $tc) {
+                if (is_array($tc) && isset($tc['id'])) $ids[$tc['id']] = $tc;
+            }
+            $answered = [];
+            $j = $i + 1;
+            while ($j < $n && ($messages[$j]['role'] ?? '') === 'tool') {
+                $answered[(string) ($messages[$j]['tool_call_id'] ?? '')] = true;
+                $j++;
+            }
+            foreach ($ids as $id => $tc) {
+                if (isset($answered[$id])) continue;
+                $pending[] = [
+                    'role' => 'tool',
+                    'tool_call_id' => $id,
+                    'name' => (string) ($tc['function']['name'] ?? ''),
+                    'content' => '[skipped]',
+                ];
+            }
+        }
+    }
+    $flush();
+    $last = count($out) - 1;
+    if ($last >= 0 && ($out[$last]['role'] ?? '') === 'assistant'
+        && !isset($out[$last]['tool_calls'])) {
+        $out[$last]['prefix'] = true;
+    }
+    return $out;
+}
+
+// php's json round-trip turns the client's empty maps into lists, so
+// {"type":"object","properties":{}} ships as properties [] — mistral
+// code 3260 ("[] is not of type 'object'"); rebuild the schema
+// dictionaries and drop empty required lists
+function mistralFixSchemaRec($node)
+{
+    if (!is_array($node)) return $node;
+    $out = [];
+    foreach ($node as $k => $v) {
+        if ($k === 'required' && is_array($v) && count($v) === 0) continue;
+        $out[$k] = mistralFixSchemaRec($v);
+    }
+    return count($out) === 0 ? new stdClass() : $out;
+}
+
+function mistralFixToolSchemas(array $tools): array
+{
+    foreach ($tools as $i => $t) {
+        if (!is_array($t) || !is_array($t['function'] ?? null)) continue;
+        if (array_key_exists('parameters', $t['function'])) {
+            $t['function']['parameters'] = mistralFixSchemaRec($t['function']['parameters']);
+        }
+        $tools[$i] = $t;
+    }
+    return $tools;
 }
 
 function remoteQuery(array $cfg, array $body, int $timeoutSec): array
@@ -305,8 +428,24 @@ function remoteQuery(array $cfg, array $body, int $timeoutSec): array
     if (!is_array($result) || !isset($result['choices'][0]['message'])) {
         return ['status' => 'error', 'error' => 'Upstream returned no message'];
     }
+    $message = $result['choices'][0]['message'];
+    // mistral-5 reasoning models answer content as an ARRAY of typed
+    // blocks ([{type:"thinking",...},{type:"text",...}]) — the client
+    // contract is a plain string everywhere (plan parsing, trace, chip
+    // display): join the text blocks, drop the thinking blocks
+    if (isset($message['content']) && is_array($message['content'])) {
+        $texts = [];
+        foreach ($message['content'] as $block) {
+            if (is_array($block)
+                && ($block['type'] ?? '') === 'text'
+                && is_string($block['text'] ?? null)) {
+                $texts[] = $block['text'];
+            }
+        }
+        $message['content'] = implode("\n", $texts);
+    }
     // forward the full message object (content + optional tool_calls) as-is
-    return ['status' => 'ok', 'message' => $result['choices'][0]['message']];
+    return ['status' => 'ok', 'message' => $message];
 }
 
 // transient upstream busy/timeout markers (hosted serverless models cap
@@ -369,6 +508,21 @@ for ($mi = 0; $mi < count($models); $mi++) {
         sleep(3);
     }
     $attempt = remoteQuery($cfg, $body, max(25, min($timeoutSec, $remaining)));
+    // mistral-5 reasoning models reject any explicit temperature (3051:
+    // "temperature is controlled by reasoning_effort") — one bounded
+    // retry without the field; afterwards the whole chain stays
+    // temperature-free
+    $errText = '';
+    if ($attempt['status'] === 'error') {
+        $errText = ($attempt['error'] ?? '') . ' ' . ($attempt['detail'] ?? '');
+        if (isset($body['temperature'])
+            && (strpos($errText, '3051') !== false
+                || strpos($errText, 'temperature is controlled') !== false)) {
+            unset($body['temperature']);
+            debugLog('mistral 3051: retry without temperature');
+            $attempt = remoteQuery($cfg, $body, max(25, min($timeoutSec, $remaining)));
+        }
+    }
     $transient = $attempt['status'] === 'error'
         ? isTransientUpstream(($attempt['error'] ?? '') . ' ' . ($attempt['detail'] ?? ''))
         : isTransientUpstream((string) ($attempt['message']['content'] ?? ''));
@@ -397,9 +551,16 @@ if ($response['status'] !== 'ok') {
     exit(json_encode(['status' => 'error', 'error' => $response['error'] ?? 'Upstream error']));
 }
 
+// DEBUG flag echo (improve-agent-mistral-loop-english-prompts, cap-debug):
+// [DEBUG] debug=true tells the CLIENT to surface every capped/truncated
+// surface in the pane (cap-alert with site + clip settings) — the flag is
+// public metadata (off by default), never keys or endpoints
+$DEBUGFLAG = !empty($INI['DEBUG']['debug']);
+
 echo json_encode([
     'status' => 'ok',
     'message' => $response['message'],
     'model' => $cfg['model'],
     'provider' => $provider,
+    'debug' => $DEBUGFLAG,
 ], JSON_UNESCAPED_UNICODE);

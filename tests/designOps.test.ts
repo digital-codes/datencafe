@@ -135,7 +135,7 @@ describe("boundCatalogInfo (one-result catalog digest)", () => {
     // default cap raised to 240 with the SQL-style option texts
     // (owner request 2026-12-16: semantics incl. every option per node)
     expect(boundCatalogInfo("A  very\nlong   text that exceeds")).toBe("A very long text that exceeds");
-    expect(boundCatalogInfo("x".repeat(400)).length).toBe(240);
+    expect(boundCatalogInfo("x".repeat(400)).length).toBe(300);
     expect(boundCatalogInfo("x".repeat(400)).endsWith("…")).toBe(true);
     expect(boundCatalogInfo("short")).toBe("short");
   });

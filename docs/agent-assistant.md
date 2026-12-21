@@ -63,7 +63,7 @@ comparison the charts need.
 | chat store + tool loop | `src/services/agent.ts` |
 | change journal / undo | `src/services/journal.ts` |
 | prompts loader | `src/services/agentPrompts.ts` |
-| prompt texts (de/en) | `src/assets/agent/prompts.{de,en}.json` |
+| prompt texts (English model surface + de user-facing texts) | `src/assets/agent/prompts.{en,de}.json` |
 | pane | `src/components/agent/AgentPane.vue` (slot: `src/views/WorkPage.vue`) |
 | designed datasets template | `src/assets/datasets.template.json` |
 
@@ -216,6 +216,24 @@ attaches: nodes (id/classname/options), edges, journal tail — **no data
 rows**. The browser sends that field automatically when the design changed
 since the last chat request; in-web-root log paths are refused.
 
+`debug=true` in addition activates the **client cap-alerts**
+(`improve-agent-mistral-loop-english-prompts`, owner request 2026-12-21):
+the relay echoes the flag with every reply and every capped/truncated
+surface then shows ONE visible pane note `[cap] <code site> — <clip
+settings>` PER SITE (repeats are counted and summarized once at run end;
+the notes are display-only and never ride the model wire) — wire trim
+(`buildWire`), out-of-window tool-result replacement (`trimmedHistory`),
+stateAnchor slice, catalog anchor line cap, step-budget stop, relay 4xx
+size caps, catalog digest bounds (`boundCatalogInfo`/`boundCatalogFunction`,
+300/420), the `get_dataset` numeric page cap and the tool name/title
+`truncate()` cuts (site strings are the literal code locations; bundle
+lines are meaningless after minification). By-design bounds do NOT alert:
+the bounded preview (10 items / 5 rows) and the brief-info clip in the
+two-tier catalog (110 chars per class line — the full contract is fetched
+per class via getCatalog classid). With
+`debug=false` nothing is alerted; browser console keeps the `[cap]`
+warnings only while the gate is on (src/services/capDebug.ts).
+
 ## Proxy configuration
 
 `public/php/config.ini.example` → copy to `public/php/config.ini`
@@ -286,6 +304,81 @@ zero server-side session state.
   with a different model an honest switch note ("… weiter mit {model}")
   appears (new `modelSwitched` prompt text, de/en).
 
+## Mistral REMOTE tier support (owner decision, 2026-12-21)
+
+- The deployment's `[REMOTE]` section serves `https://api.mistral.ai`
+  (`mistral-5-0-nano`, `model_alt1 = mistral-5-flash`); `agentChat.php`
+  carries a four-part mistral-5 reasoning adaptation, gated on "mistral"
+  in the section url so deepinfra (and any other provider) keeps the
+  plain wire (findings recorded 2026-12-19 in
+  docs/model-eval-remote-test-2026-12-19.md, applied to the production
+  relay 2026-12-21):
+  - **Message-order sanitizer**: tool results orphaned by client history
+    trimming are dropped, and un-answered salvo call ids (the client's
+    one-call-per-turn cap, todo 16a) are flushed as synthetic
+    `[skipped]` tool results after the answered run — mistral requires
+    one response per call id (code 3230); a trailing plain assistant
+    message gets mistral's `prefix: true` continuation flag.
+  - **Tool-schema guard**: php's json round-trip turns the client's
+    empty maps into lists (`properties: {}` re-ships as `[]`, mistral
+    code 3260); schema dictionaries are rebuilt (empty maps back to
+    `{}`) and empty `required` lists dropped.
+  - **Temperature-3051 retry**: mistral-5 reasoning models reject any
+    explicit temperature (code 3051, "temperature is controlled by
+    reasoning_effort") — one bounded retry without the field; from then
+    on the whole model chain stays temperature-free.
+  - **Content normalization**: mistral-5 answers `content` as an array of
+    typed blocks (`[{type:"thinking",...},{type:"text",...}]`); text
+    blocks are joined to the plain string the client expects everywhere
+    (plan parsing, trace, chip display), thinking blocks are dropped.
+- deepinfra `[REMOTE]` behaviour is byte-for-byte the pre-mistral wire
+  (verified 2026-12-21 with a wire-capture upstream: sanitizer/schema/3051
+  paths all no-ops; `properties: []`, seed/random_seed forwarding intact).
+- **`reasoning_effort` knob** (2026-12-21): an optional per-section config
+  key (`[REMOTE] reasoning_effort = low`) is forwarded ONLY when the
+  section url is a mistral endpoint and the value matches the documented
+  enum (`none|minimal|low|medium|high|xhigh|max`); anything else — and any
+  non-mistral url — never receives the field. Cuts the reasoning-model
+  latency strikes observed on mistral-5 (>180 s hangs) without touching
+  sampling.
+
+## Prompt language: English-only model surface (owner decision, 2026-12-21)
+
+- Everything the MODEL reads is single-language English: system prompt,
+  stage teachings (search/scope/plan/review), tool descriptions, card
+  teachings, recipes and the node-catalog texts served in `getCatalog`
+  and the NODE CATALOG anchor. These do NOT vary with the UI locale.
+- User-facing assistant strings (greeting, busy/stop/repair notes, trace
+  labels, chip labels) stay de/en localized and follow the app language
+  setting as before; the de prompts file now carries ONLY that user-facing
+  subset.
+- The answer language is deterministic: the system prompt ends with
+  "Write your final answers in German/English." derived from the app
+  language setting at send time (width zero interpretation of the question
+  language). A German UI answers German even to English questions.
+- The registry (tool descriptions + recipes) is initialized once from the
+  English set at module load, replacing the old "last locale call wins"
+  mutation.
+- Read tools execute up to `maxReadCallsPerTurn` (default 3) per model
+  turn; writes stay one-per-turn and plan-gated; cap-refused calls get an
+  actionable skip note naming the tool to re-issue next turn. Unknown
+  tool names answer with the registered tool names (mistral
+  `get_state` -> `getState` recovery), a tools-flip fallback wire carries
+  a "tools unavailable in this turn" note, and harness messages
+  (coverage re-present) reuse the compact dataset envelope lines with no
+  verbatim bound counts.
+- **Catalog text fidelity + wire budget (live-session fixes 2026-12-21)**:
+  the loadcsv model-facing texts now carry the `label` option WITH its id
+  inside the digest bounds (the old texts listed url/license/attribution
+  only and the label mention was ellipsized — the model could describe a
+  label but never derive the option id); the client `maxChars` budget
+  rose 30000 -> 60000 because the system block alone (prompt + 18000-char
+  catalog anchor) consumed ~19k and the trim loop stripped the run down
+  to a handful of messages — the model restarted mid-build ("Womit soll
+  ich starten?") and lost the user's per-file label instruction.
+
+
+
 ## Chat tool loop and stages
 
 The loop is client-side (`services/agent.ts`); the page owns the graph.
@@ -297,9 +390,16 @@ executor as the pane's undo button (agent actor, nothing discarded),
 reports exactly which labels it reversed and refuses honestly when the
 journal tip is reached or drifted — the model sees real column/state
 data after every revert, so it plans "modify" flows against actual state.
-`getCatalog` carries per-node knowledge so the model plans correctly:
-localized label + description from `nodeTypes.json` (`en`/`de` info texts
-state what a node does and whether/when it is configurable — e.g.
+`getCatalog` is a two-tier catalog (2026-12-21 owner decision, brief
+anchor + on-demand detail): the no-arg answer and the NODE CATALOG
+anchor carry SHORT per-class lines (bounded info, no fn text — the
+anchor stays within its 6000-char cap), and getCatalog with a classid
+fetches the FULL fn: contract of that one class before it is configured.
+The model-facing text continues here:
+(for the MODEL, since 2026-12-21 always the ENGLISH `en` label + info
+texts from `nodeTypes.json` — the localized de/en entries stay reserved
+for user-facing popovers; the english info texts state what a node does
+and whether/when it is configurable — e.g.
 tableplot has NO options, charts expose axis options only after data is
 connected), plus the declared input ports, plus (2026-12-19) each
 implemented node's machine-oriented `function` text — an operational
@@ -314,11 +414,12 @@ anchor in every system message renders ports as `<port>:<kind>` and the
 output as `out:<kind>` (dataframe = table, featureset = GeoJSON
 FeatureCollection; fix 2026-12-16 — the anchor previously showed
 `[object Object]` for the input objects). The anchor carries every
-implemented class under an 18000-char budget (2026-12-19,
-story-tpKa1-verification finding: the earlier hard 24-entry slice hid
-`selrows`/`selvalues`/`dfmath`/`bagofwords`/`randomgen`/`realtime` and the
-model planned them as "non-existent"); overflow drops entries from the
-END, never a fixed count. `configureNode` sets options by
+implemented class as BRIEF lines within the 6000-char two-tier budget
+(2026-12-21 owner decision: factor 3-5 below the former 18000-char full
+catalog — the 2026-12-19 story-tpKa1 finding that a hard slice hid
+classes stays addressed by the brief-line form, and the per-class fn:
+contracts move to the on-demand detail tier); overflow drops entries
+from the END, never a fixed count. `configureNode` sets options by
 option id — valid ids, ranges and select choices come from
 `getState` (`options[].id/value/current`); unknown ids are refused with
 the valid ids listed, an options-less node names that fact, and real
@@ -354,20 +455,27 @@ design: a pasted "load this: <url>" message notes the URL as source `user`
 and passes the gate; manual popover configuration, the manual
 download-then-upload bridge and design re-import never run the check.
 
-Dataset coverage contract (2026-12-20, `fix-dataset-coverage-gaps`):
-`get_dataset` lists the parent dataset's data resources completely up to
-25 entries (title, format, url — every real multi-file dataset, e.g. the
-25-resource Karlsruhe age-group CSV family, fits; oversized datasets keep
-the first 25 in dataset order), so the planning stage sees later files
-instead of a truncated prefix. The planning prompt teaches the ALL rule:
-when the user asks for all files/groups of one dataset, `get_dataset` runs
-first and the plan carries ONE loader step per listed resource (zero
-sampling, zero "later" deferrals). The client loop enforces the contract:
-it captures the latest `get_dataset` answer, hides gapped plan cards and
-re-plans within two bounded nudges (enumerating via search + get_dataset
-itself when an "all of X" run never captured coverage), and reports
-remaining gaps honestly after the budget instead of silently building a
-partial set.
+Dataset coverage contract (2026-12-20 `fix-dataset-coverage-gaps`, paged
+envelope 2026-12-21 `improve-agent-mistral-loop-english-prompts`):
+`get_dataset` answers in a COMPACT numeric-page envelope — a header line
+(`total/from/count`) plus one line per resource (`title | format | url`),
+bounded by COUNT (default page from `datasetPageSize`, numeric hard cap
+200), never truncated mid-text. Oversized datasets paginate: the answer
+states total and the applied window, and a follow-up call with the numeric
+`from` offset lists the remaining resources in dataset order — every served
+page registers its urls as provenance. The planning prompt teaches the ALL
+rule generically (no verbatim counts): when the user asks for all
+files/groups of one dataset, `get_dataset` runs first and the plan carries
+ONE loader step per listed resource (zero sampling, zero "later"
+deferrals). The client loop enforces the contract: it captures the latest
+`get_dataset` answer (same-title answers union into the pin, so page
+walks grow it), hides gapped plan cards and re-plans within two bounded
+nudges (enumerating via search + a full-cap `get_dataset` itself when an
+"all of X" run never captured coverage), and reports remaining gaps
+honestly after the budget. Tool results are NEVER character-truncated —
+the former 4000/6000-char mid-text caps are gone (bounds are counts:
+rows, resources, pages); the conversation stays bounded by the maxChars
+budget and the server-side cap.
 
 Stages per prompts JSON: **search → scope → plan → review** (the build
 stage retired with the deterministic executor — execution is harness work)

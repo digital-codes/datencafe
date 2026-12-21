@@ -1,6 +1,7 @@
 // csv node class, extends DcNode
 
 import { DcNode } from "./DcNode";
+import { applyLoaderLabel, fileStem } from "@/services/loaderLabel";
 import { NodeSpec } from "@/services/GlobalDefs";
 import { StorageTypes } from "@/services/GlobalDefs";
 
@@ -53,6 +54,18 @@ export class LoadExcel extends DcNode {
           id: "attribution",
           type: "text",
           label: "Attrib.",
+          value: ""
+        },
+        {
+          id: "label",
+          type: "text",
+          label: "Label",
+          value: ""
+        },
+        {
+          id: "labelvalue",
+          type: "text",
+          label: "Label value",
           value: ""
         }
       ],
@@ -169,9 +182,9 @@ export class LoadExcel extends DcNode {
         return;
       }
     }
-    await this.loadXls(fileData);
+    await this.loadXls(fileData, url);
   }
-  async loadXls(file: any) {
+  async loadXls(file: any, stemSource = "") {
     this.fileBytes = file;
     const wantedSheet = this.config.options[1].value;
     try {
@@ -224,6 +237,8 @@ export class LoadExcel extends DcNode {
       // placeholders are stripped upstream, while empty cells inside retained
       // rows/columns come through here untouched (no loader-level cleaning)
       this.df = new DcNode.dfd.DataFrame(data.slice(1), data[0]);
+      const label = await applyLoaderLabel(this.id, this.df, this.config.options, fileStem(stemSource));
+      this.df = label.df;
     } catch (e) {
       await DcNode.print("xlsx failed:" + String(e));
       alert("xlsx failed:" + String(e));
@@ -244,8 +259,11 @@ export class LoadExcel extends DcNode {
     // set storage type of this class
     meta.storagetype = StorageTypes.DATAFRAME
     // warnings that predate the strip-cleaned loader must not ride a reload
-    // (designs saved under the removed row-cleaning toggle can carry them)
-    delete meta.warning;
+    // (designs saved under the removed row-cleaning toggle can carry them);
+    // the label misuse capture (loaderLabel) is current and must survive
+    if (meta.warning && !String(meta.warning).startsWith("Label misuse")) {
+      delete meta.warning;
+    }
     await DcNode.providers.update(this.id, DcNode.dfd.toJSON(this.df),meta)
     await this.messaging.emit(DcNode.signals.NODEANIMATE, this.id)
     await super.messaging.emit((DcNode.signals.UPDPREFIX as string) + this.id);
@@ -291,7 +309,7 @@ export class LoadExcel extends DcNode {
       throw new Error("Load failed2");
     }
 
-    await this.loadXls(buffer);
+    await this.loadXls(buffer, file[0].name);
   }
 
   // getters
