@@ -5,6 +5,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "constants:gen": "node tools/constants/genConstants.mjs",
     "dev": "vite",
     "build": "vue-tsc --noEmit && vite build",
     "bundle": "rm -f datencafe-web-dist.zip && npm run build && zip -rq datencafe-web-dist.zip dist -x \"dist/php/vendor/*\"",

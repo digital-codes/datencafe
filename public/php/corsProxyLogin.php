@@ -1,6 +1,7 @@
 <?php
 
 declare(strict_types=1);
+require_once __DIR__ . '/generatedConstants.php';
 
 header("Access-Control-Allow-Headers: *");
 header('Access-Control-Allow-Origin: *');
@@ -37,7 +38,7 @@ require_once __DIR__ . '/accessLib.php';
 $__FILES = accessFiles();
 // login mints tokens: it needs the full set (public+private+users+jti)
 if (!accessConfigOk($__FILES) || !is_file($__FILES['private']) || !is_file($__FILES['csv'])) {
-    http_response_code(500);
+    http_response_code(Shared::S_HTTP_SERVER_ERROR);
     exit('no config path: provide basedir.txt + access.ini (JTI) + public.pem + private.pem + users.csv in the basedir');
 }
 $csv_file = $__FILES['csv'];
@@ -87,7 +88,7 @@ function parseToken($token) {
   try {
       $tok = $parser->parse($token);
   } catch (CannotDecodeContent | InvalidTokenStructure | UnsupportedHeaderFound $e) {
-      http_response_code(401);
+      http_response_code(Shared::S_HTTP_UNAUTHORIZED);
       echo json_encode(array("error" => "Invalid username or password"));
       die();
   }
@@ -111,14 +112,14 @@ function checkToken($token,$publicKey) {
   $algorithm    = new Sha256();
 
   if (! $validator->validate($tok,  new SignedWith($algorithm,$check))) {
-      http_response_code(401);
+      http_response_code(Shared::S_HTTP_UNAUTHORIZED);
       echo json_encode(array("error" => "Invalid username or password"));
       die();
   }
 
   $clock = new SystemClock(new DateTimeZone(date_default_timezone_get()));
   if (! $validator->validate($tok, new LooseValidAt($clock))) {
-      http_response_code(401);
+      http_response_code(Shared::S_HTTP_UNAUTHORIZED);
       echo json_encode(array("error" => "Invalid username or password"));
       die();
   }
@@ -183,7 +184,7 @@ function login() {
     
     // Check if the username and password are provided
     if (empty($username) || empty($password)) {
-        http_response_code(400);
+        http_response_code(Shared::S_HTTP_BAD_REQUEST);
         echo json_encode(array("error" => "Missing username or password"));
         return;
     }
@@ -194,7 +195,7 @@ function login() {
     
     // Check if the CSV file exists
     if (!file_exists($csv_file)) {
-        http_response_code(500);
+        http_response_code(Shared::S_HTTP_SERVER_ERROR);
         echo json_encode(array("error" => "Internal server error"));
         return;
     }
@@ -227,7 +228,7 @@ function login() {
     }
     
     // If we reach this point, the username or password is invalid
-    http_response_code(401);
+    http_response_code(Shared::S_HTTP_UNAUTHORIZED);
     echo json_encode(array("error" => "Invalid username or password"));
     }
 

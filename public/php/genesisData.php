@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/generatedConstants.php';
 
 // genesisData.php (add-genesis-live-search; domain-gate + cache removal;
 // add-genesis-json-out: JSON loader; switch-genesis-json-to-ffcsv:
@@ -64,8 +65,8 @@ header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
 
 // window merges for huge tables accumulate hundreds of thousands of rows
 // before the size cap aborts them — give the record assembly headroom
-if ((int) ini_get('memory_limit') < 1024 * 1024 * 1024) {
-    ini_set('memory_limit', '1024M');
+if ((int) ini_get('memory_limit') < Shared::S_GENESIS_MEMORY_FLOOR_MB * 1024 * 1024) {
+    ini_set('memory_limit', Shared::S_GENESIS_MEMORY_FLOOR_MB . 'M');
 }
 
 // oversized/aborted requests must reach the user as an explicit error,
@@ -77,7 +78,7 @@ register_shutdown_function(function () {
     if ($e !== null
         && in_array($e['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR], true)
         && !headers_sent()) {
-        http_response_code(500);
+        http_response_code(Shared::S_HTTP_SERVER_ERROR);
         header('Content-Type: application/json; charset=UTF-8');
         $msg = 'GENESIS-Bridge interner Abbruch (vermutlich Speicherlimit bei '
             . 'einer übergroßen Tabelle): ' . $e['message']
@@ -174,14 +175,14 @@ if ($service !== 'json') {
         ?? (function_exists('apache_request_headers') ? (apache_request_headers()['Authorization'] ?? null) : null)
         ?? null;
     if (!$authHeader) {
-        http_response_code(401);
+        http_response_code(Shared::S_HTTP_UNAUTHORIZED);
         exit('Unauthorized');
     }
     $parser = new Parser(new JoseEncoder());
     try {
         $tok = $parser->parse(str_replace('Bearer ', '', $authHeader));
     } catch (CannotDecodeContent | InvalidTokenStructure | UnsupportedHeaderFound $e) {
-        http_response_code(401);
+        http_response_code(Shared::S_HTTP_UNAUTHORIZED);
         exit('Unauthorized');
     }
     assert($tok instanceof UnencryptedToken);
@@ -192,13 +193,13 @@ if ($service !== 'json') {
         && (string) ($CONFIG['jti_claim']) !== ''
         && $validator->validate($tok, new IdentifiedBy((string) $CONFIG['jti_claim']));
     if (!$ok) {
-        http_response_code(401);
+        http_response_code(Shared::S_HTTP_UNAUTHORIZED);
         exit('Unauthorized');
     }
     try {
         $validator->validate($tok, new LooseValidAt(new SystemClock(new DateTimeZone(date_default_timezone_get()))));
     } catch (\Throwable $e) {
-        http_response_code(401);
+        http_response_code(Shared::S_HTTP_UNAUTHORIZED);
         exit('Unauthorized');
     }
 }
@@ -219,7 +220,7 @@ function genesisLock(): array
         if (microtime(true) > $deadline) {
             genesisError('GENESIS-Brückendienst beschäftigt — kurz warten und erneut aufrufen', 503);
         }
-        usleep(250000);
+        usleep(Shared::S_GENESIS_PAUSE_MICROS);
     }
     return [$fh];
 }
@@ -459,7 +460,7 @@ function genesisTablefileWindow(string $code, string $language, int $startYear, 
         $status = is_array($env['Status'] ?? null) ? $env['Status'] : [];
         $statusCode = (int) ($status['Code'] ?? 0);
         $content = (string) ($status['Content'] ?? ($env['Content'] ?? 'unbekannt'));
-        if ($statusCode === 98 && $startYear < $endYear) {
+        if ($statusCode === Shared::S_GENESIS_CODE_ZU_GROSS && $startYear < $endYear) {
             // "zu gross" — split along the time axis and merge the halves
             $mid = intdiv($startYear + $endYear, 2);
             return genesisWindowMerge(
@@ -467,13 +468,13 @@ function genesisTablefileWindow(string $code, string $language, int $startYear, 
                 genesisTablefileWindow($code, $language, $mid + 1, $endYear, true)
             );
         }
-        if ($statusCode === 98) {
+        if ($statusCode === Shared::S_GENESIS_CODE_ZU_GROSS) {
             genesisError('Tabelle ' . $code . ': auch ein einzelnes Jahr (' . $startYear
                 . ') übersteigt die Wertgrenze (~40.000 Werte). Die Hintergrund-'
                 . 'Verarbeitung (job=true) ist nicht implementiert — bitte eine '
                 . 'kleinere Tabelle wählen.', 502);
         }
-        if ($statusCode === 104 && $inSplit) {
+        if ($statusCode === Shared::S_GENESIS_CODE_KEINE_OBJEKTE && $inSplit) {
             // "keine Objekte" inside the split — the window holds no data
             return ['kind' => 'empty', 'header' => [], 'rows' => []];
         }
@@ -553,7 +554,7 @@ function genesisWindowMerge(array $a, array $b): array
 // loadable payload size (see design decision 5)
 function genesisMaxRecords(): int
 {
-    return 250000;
+    return Shared::S_GENESIS_RECORD_CAP;
 }
 
 function genesisJsonRecords(string $code, string $language): array

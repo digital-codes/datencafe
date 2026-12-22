@@ -1,3 +1,4 @@
+import { SEARCH_HISTORY_CAP } from "@/services/generatedConstants";
 // URL provenance registry for the agent tool seam (add-url-provenance-guard):
 // the assistant must copy loader URLs byte-for-byte from search/inspection
 // results, the curated catalogue or the user's chat link — never invent one.
@@ -15,7 +16,8 @@ export type UrlSource = "search" | "catalogue" | "user";
 
 // search-sourced entries are bounded (FIFO); user/catalogue entries are
 // never evicted — few, and user intent must stay sticky for the session
-const SEARCH_CAP = 512;
+
+const SEARCH_CAP = SEARCH_HISTORY_CAP;
 
 const known = new Map<string, UrlSource>();
 

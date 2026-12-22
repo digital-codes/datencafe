@@ -1,3 +1,4 @@
+import { LOADGEO_FEATURE_MAX } from "@/services/generatedConstants";
 // map node class, extends DcNode — Leaflet rewrite
 // raster tile base from the tile template config (mapTiles.ts), GeoJSON
 // points/lines/polygons overlay, chroma-js colour scales preserved; the
@@ -7,7 +8,8 @@
 import * as L from "leaflet";
 import "leaflet/dist/leaflet.css";
 
-import { DcNode } from "./DcNode";
+import { DcNode } from "./DcNode"
+;
 import { SigPort } from "./DcNode";
 import { NodeSpec } from "@/services/GlobalDefs";
 
@@ -35,7 +37,7 @@ import { tileLayerConfig, exportMapImage } from "@/services/mapTiles";
 const tileIdx = 2 // which tiles to use (BKG basemapde)
 
 // feature-truncation guard: 1000 features max (parity with LoadGeo)
-const MAX_FEATURES = 1000;
+const MAX_FEATURES = LOADGEO_FEATURE_MAX;
 
 export class PointMap extends DcNode {
   // properties

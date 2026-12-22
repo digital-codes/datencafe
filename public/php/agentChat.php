@@ -42,13 +42,14 @@ use Lcobucci\JWT\Signer\Rsa\Sha256;
 use Lcobucci\JWT\Validation\Constraint\SignedWith;
 
 require 'vendor/autoload.php';
+require_once __DIR__ . '/generatedConstants.php';
 
 // deployment configuration via accessLib: basedir-first (basedir.txt),
 // ./-dev copies for local access only; fail safe: "no config path" 500
 require_once __DIR__ . '/accessLib.php';
 $__FILES = accessFiles();
 if (!accessConfigOk($__FILES)) {
-    http_response_code(500);
+    http_response_code(Shared::S_HTTP_SERVER_ERROR);
     exit('no config path: provide basedir.txt + access.ini (JTI) + public.pem + users.csv in the basedir');
 }
 $CONFIG['jti_claim'] = $__FILES['jti'];
@@ -57,7 +58,7 @@ $CONFIG['public_pem'] = $__FILES['public'];
 // agent configuration (config.ini.example; basedir copy wins when deployed,
 // see accessLib accessConfigIniFile(); fail safe: 500)
 if (!is_file(accessConfigIniFile())) {
-    http_response_code(500);
+    http_response_code(Shared::S_HTTP_SERVER_ERROR);
     exit('Agent not configured: copy config.ini.example to config.ini');
 }
 $INI = parse_ini_file(accessConfigIniFile(), true, INI_SCANNER_TYPED);
@@ -65,7 +66,7 @@ $LOCAL = is_array($INI['LOCAL'] ?? null) ? $INI['LOCAL'] : null;
 $REMOTE = is_array($INI['REMOTE'] ?? null) ? $INI['REMOTE'] : null;
 $LIMITS = is_array($INI['LIMITS'] ?? null) ? $INI['LIMITS'] : [];
 if (!$LOCAL || !$REMOTE) {
-    http_response_code(500);
+    http_response_code(Shared::S_HTTP_SERVER_ERROR);
     exit('Agent config invalid: [LOCAL] and [REMOTE] sections required');
 }
 
@@ -87,16 +88,16 @@ function checkToken($token, $publicKey)
     $check = InMemory::plainText($publicKey);
     $validator = new Validator();
     if (!$validator->validate($tok, new SignedWith(new Sha256(), $check))) {
-        http_response_code(401);
+        http_response_code(Shared::S_HTTP_UNAUTHORIZED);
         exit('Unauthorized');
     }
     if (!$validator->validate($tok, new IdentifiedBy($jti_claim))) {
-        http_response_code(401);
+        http_response_code(Shared::S_HTTP_UNAUTHORIZED);
         exit('Unauthorized');
     }
     $clock = new SystemClock(new DateTimeZone(date_default_timezone_get()));
     if (!$validator->validate($tok, new LooseValidAt($clock))) {
-        http_response_code(401);
+        http_response_code(Shared::S_HTTP_UNAUTHORIZED);
         exit('Unauthorized');
     }
 }
@@ -108,7 +109,7 @@ function parseTokenFull($token): array
     try {
         $tok = $parser->parse($token);
     } catch (CannotDecodeContent | InvalidTokenStructure | UnsupportedHeaderFound $e) {
-        http_response_code(401);
+        http_response_code(Shared::S_HTTP_UNAUTHORIZED);
         exit('Unauthorized');
     }
     assert($tok instanceof UnencryptedToken);
@@ -130,51 +131,51 @@ $authHeader = $_SERVER['HTTP_AUTHORIZATION']
     ?? (function_exists('apache_request_headers') ? (apache_request_headers()['Authorization'] ?? null) : null)
     ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? null;
 if (!$authHeader) {
-    http_response_code(401);
+    http_response_code(Shared::S_HTTP_UNAUTHORIZED);
     exit('Unauthorized');
 }
 $claims = parseTokenFull(str_replace('Bearer ', '', $authHeader));
 $user = $claims['user'];
 $role = $claims['role'];
 if ($user === '') {
-    http_response_code(401);
+    http_response_code(Shared::S_HTTP_UNAUTHORIZED);
     exit('Unauthorized');
 }
 
 // body
 $data = json_decode(file_get_contents('php://input'), true);
 if (!is_array($data)) {
-    http_response_code(400);
+    http_response_code(Shared::S_HTTP_BAD_REQUEST);
     exit(json_encode(['status' => 'error', 'error' => 'Invalid JSON body']));
 }
 
 // limits (server-side hard caps; the client applies its own softer budget)
-$maxMessages = (int) ($LIMITS['maxMessages'] ?? 32);
-$maxChars = (int) ($LIMITS['maxChars'] ?? 120000);
-$maxTools = (int) ($LIMITS['maxTools'] ?? 16);
+$maxMessages = (int) ($LIMITS['maxMessages'] ?? Shared::S_AGENT_MAX_MESSAGES);
+$maxChars = (int) ($LIMITS['maxChars'] ?? Shared::S_AGENT_MAX_CHARS_TOTAL);
+$maxTools = (int) ($LIMITS['maxTools'] ?? Shared::S_AGENT_MAX_TOOLS);
 
 $messages = $data['messages'] ?? null;
 if (!is_array($messages) || count($messages) === 0 || count($messages) > $maxMessages) {
-    http_response_code(400);
+    http_response_code(Shared::S_HTTP_BAD_REQUEST);
     exit(json_encode(['status' => 'error', 'error' => 'Invalid messages array']));
 }
 $totalChars = 0;
 foreach ($messages as $m) {
     if (!is_array($m) || !isset($m['role'])) {
-        http_response_code(400);
+        http_response_code(Shared::S_HTTP_BAD_REQUEST);
         exit(json_encode(['status' => 'error', 'error' => 'Invalid message']));
     }
     // forward messages intact after a light structural check: assistant
     // messages may carry tool_calls, tool messages must carry tool_call_id
     $r = (string) $m['role'];
     if (!in_array($r, ['system', 'user', 'assistant', 'tool'], true)) {
-        http_response_code(400);
+        http_response_code(Shared::S_HTTP_BAD_REQUEST);
         exit(json_encode(['status' => 'error', 'error' => 'Invalid message role']));
     }
     // tool results arrive anchored (native tool_calls) or as labelled user
     // context (tagged-path results) — the relay forwards either as-is
     if (($r === 'system' || $r === 'user') && !is_string($m['content'] ?? null)) {
-        http_response_code(400);
+        http_response_code(Shared::S_HTTP_BAD_REQUEST);
         exit(json_encode(['status' => 'error', 'error' => 'Message without content']));
     }
     $totalChars += strlen((string) ($m['content'] ?? ''));
@@ -183,14 +184,14 @@ foreach ($messages as $m) {
     }
 }
 if ($totalChars > $maxChars) {
-    http_response_code(413);
+    http_response_code(Shared::S_HTTP_PAYLOAD_TOO_LARGE);
     exit(json_encode(['status' => 'error', 'error' => 'Conversation exceeds size cap']));
 }
 
 $tools = $data['tools'] ?? null;
 if ($tools !== null) {
     if (!is_array($tools) || count($tools) > $maxTools) {
-        http_response_code(400);
+        http_response_code(Shared::S_HTTP_BAD_REQUEST);
         exit(json_encode(['status' => 'error', 'error' => 'Invalid tools array']));
     }
 }
@@ -200,7 +201,7 @@ $temperature = null;
 if (isset($data['temperature'])) {
     $temperature = filter_var($data['temperature'], FILTER_VALIDATE_FLOAT);
     if ($temperature === false || $temperature < 0 || $temperature > 2) {
-        http_response_code(400);
+        http_response_code(Shared::S_HTTP_BAD_REQUEST);
         exit(json_encode(['status' => 'error', 'error' => 'Invalid temperature']));
     }
 }
@@ -219,12 +220,12 @@ if ($useLocal) {
     // outside it is refused, never silently downgraded
     $requestModel = isset($data['model']) ? (string) $data['model'] : '';
     if ($requestModel !== '' && $requestModel !== (string) ($LOCAL['model'] ?? '')) {
-        http_response_code(400);
+        http_response_code(Shared::S_HTTP_BAD_REQUEST);
         exit(json_encode(['status' => 'error', 'error' => 'Model not available for this tier']));
     }
     $cfg = ['url' => (string) ($LOCAL['url'] ?? ''), 'model' => (string) ($LOCAL['model'] ?? ''), 'key' => (string) ($LOCAL['key'] ?? '')];
     if ($cfg['url'] === '' || $cfg['model'] === '') {
-        http_response_code(500);
+        http_response_code(Shared::S_HTTP_SERVER_ERROR);
         exit(json_encode(['status' => 'error', 'error' => 'LOCAL model not configured']));
     }
 } else {
@@ -232,12 +233,12 @@ if ($useLocal) {
     if ($requestModel === '' || $requestModel === (string) ($REMOTE['model'] ?? '')) {
         $cfg = ['url' => (string) ($REMOTE['url'] ?? ''), 'model' => (string) ($REMOTE['model'] ?? ''), 'key' => (string) ($REMOTE['key'] ?? '')];
         if ($cfg['url'] === '' || $cfg['model'] === '') {
-            http_response_code(500);
+            http_response_code(Shared::S_HTTP_SERVER_ERROR);
             exit(json_encode(['status' => 'error', 'error' => 'REMOTE model not configured']));
         }
     } else {
-        if (!preg_match('/^[A-Za-z0-9._-]{1,64}$/', $requestModel)) {
-            http_response_code(400);
+        if (!preg_match('/^[A-Za-z0-9._-]{1,' . Shared::S_AGENT_MODEL_ID_PATTERN_MAX_LEN . '}$/', $requestModel)) {
+            http_response_code(Shared::S_HTTP_BAD_REQUEST);
             exit(json_encode(['status' => 'error', 'error' => 'Invalid model id']));
         }
         $entryUrl = $REMOTE[$requestModel . '.url'] ?? null;
@@ -245,7 +246,7 @@ if ($useLocal) {
         $entryKey = $REMOTE[$requestModel . '.key'] ?? '';
         $entryTier = (string) ($REMOTE[$requestModel . '.tier'] ?? 'user');
         if ($entryUrl === null || $entryModel === null || !in_array($entryTier, ['any', 'user'], true) || $entryTier !== 'user') {
-            http_response_code(400);
+            http_response_code(Shared::S_HTTP_BAD_REQUEST);
             exit(json_encode(['status' => 'error', 'error' => 'Model not available for this tier']));
         }
         $cfg = ['url' => (string) $entryUrl, 'model' => (string) $entryModel, 'key' => (string) $entryKey];
@@ -405,7 +406,7 @@ function remoteQuery(array $cfg, array $body, int $timeoutSec): array
     curl_setopt($ch, CURLOPT_POST, true);
     curl_setopt($ch, CURLOPT_FOLLOWLOCATION, false);
     curl_setopt($ch, CURLOPT_PROTOCOLS, CURLPROTO_HTTP | CURLPROTO_HTTPS);
-    curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 10);
+    curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, Shared::S_AGENT_CONNECT_TIMEOUT);
     curl_setopt($ch, CURLOPT_TIMEOUT, $timeoutSec);
     curl_setopt($ch, CURLOPT_HTTPHEADER, [
         'Content-Type: application/json',
@@ -421,7 +422,7 @@ function remoteQuery(array $cfg, array $body, int $timeoutSec): array
         return [
             'status' => 'error',
             'error' => 'Upstream error (' . $httpCode . ')',
-            'detail' => $curlErr !== '' ? $curlErr : substr((string) $response, 0, 400),
+            'detail' => $curlErr !== '' ? $curlErr : substr((string) $response, 0, Shared::S_AGENT_UPSTREAM_ERROR_DETAIL_CUT),
         ];
     }
     $result = json_decode((string) $response, true);
@@ -460,12 +461,12 @@ function isTransientUpstream(string $text): bool
     return false;
 }
 
-$timeoutSec = (int) ($useLocal ? ($LOCAL['timeout'] ?? 180) : ($REMOTE['timeout'] ?? 180));
+$timeoutSec = (int) ($useLocal ? ($LOCAL['timeout'] ?? Shared::S_AGENT_LOCAL_TIMEOUT) : ($REMOTE['timeout'] ?? Shared::S_AGENT_DEFAULT_TIMEOUT));
 if ($useLocal) {
     require __DIR__ . '/locking.php';
     $lock = acquireLock('agent');
     if (!$lock) {
-        http_response_code(503);
+        http_response_code(Shared::S_HTTP_UNAVAILABLE);
         exit(json_encode(['status' => 'error', 'error' => 'Server busy, try again later']));
     }
 }
@@ -505,9 +506,9 @@ for ($mi = 0; $mi < count($models); $mi++) {
     if ($mi > 0) {
         debugLog("model fallback: {$models[$mi - 1]} failed -> trying {$attemptModel} (remaining {$remaining}s)");
         $body['model'] = $attemptModel;
-        sleep(3);
+        sleep(Shared::S_AGENT_FALLBACK_PAUSE_SECONDS);
     }
-    $attempt = remoteQuery($cfg, $body, max(25, min($timeoutSec, $remaining)));
+    $attempt = remoteQuery($cfg, $body, max(Shared::S_AGENT_ATTEMPT_MIN_BUDGET, min($timeoutSec, $remaining)));
     // mistral-5 reasoning models reject any explicit temperature (3051:
     // "temperature is controlled by reasoning_effort") — one bounded
     // retry without the field; afterwards the whole chain stays
@@ -520,7 +521,7 @@ for ($mi = 0; $mi < count($models); $mi++) {
                 || strpos($errText, 'temperature is controlled') !== false)) {
             unset($body['temperature']);
             debugLog('mistral 3051: retry without temperature');
-            $attempt = remoteQuery($cfg, $body, max(25, min($timeoutSec, $remaining)));
+            $attempt = remoteQuery($cfg, $body, max(Shared::S_AGENT_ATTEMPT_MIN_BUDGET, min($timeoutSec, $remaining)));
         }
     }
     $transient = $attempt['status'] === 'error'
@@ -532,7 +533,7 @@ for ($mi = 0; $mi < count($models); $mi++) {
         break;
     }
     $err = $attempt['status'] === 'error' ? ($attempt['error'] ?? '') . ' ' . ($attempt['detail'] ?? '') : (string) ($attempt['message']['content'] ?? '');
-    debugLog("upstream failed on model={$attemptModel}: " . substr($err, 0, 200));
+    debugLog("upstream failed on model={$attemptModel}: " . substr($err, 0, Shared::S_AGENT_DEBUG_SUMMARY_CUT));
     $response = $attempt;
 }
 
@@ -542,12 +543,12 @@ if ($useLocal) {
 if ($response['status'] === 'ok') {
     debugLog("response model=" . $cfg['model'] . ' message=' . json_encode($response['message']));
 } else {
-    debugLog("response FAILED: " . ($response['error'] ?? '') . ' ' . substr((string) ($response['detail'] ?? ''), 0, 400));
+    debugLog("response FAILED: " . ($response['error'] ?? '') . ' ' . substr((string) ($response['detail'] ?? ''), 0, Shared::S_AGENT_DEBUG_DETAIL_CUT));
 }
 
 if ($response['status'] !== 'ok') {
     agentLog('upstream failure: ' . ($response['error'] ?? '?') . ' ' . ($response['detail'] ?? ''));
-    http_response_code(502);
+    http_response_code(Shared::S_HTTP_BAD_GATEWAY);
     exit(json_encode(['status' => 'error', 'error' => $response['error'] ?? 'Upstream error']));
 }
 

@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/generatedConstants.php';
 
 // agentRelated.php (faceted-dataset-search change): related-dataset
 // endpoint — JWT gated like agentSearch.php, same auth tiering and [DB]
@@ -60,14 +61,14 @@ require_once __DIR__ . '/searchRowLib.php';
 require_once __DIR__ . '/accessLib.php';
 $__FILES = accessFiles();
 if (!accessConfigOk($__FILES)) {
-    http_response_code(500);
+    http_response_code(Shared::S_HTTP_SERVER_ERROR);
     exit('no config path: provide basedir.txt + access.ini (JTI) + public.pem + users.csv in the basedir');
 }
 $CONFIG['jti_claim'] = $__FILES['jti'];
 $CONFIG['public_pem'] = $__FILES['public'];
 
 if (!is_file(accessConfigIniFile())) {
-    http_response_code(500);
+    http_response_code(Shared::S_HTTP_SERVER_ERROR);
     exit('Agent not configured: copy config.ini.example to config.ini');
 }
 $INI = parse_ini_file(accessConfigIniFile(), true, INI_SCANNER_TYPED);
@@ -84,23 +85,23 @@ function authCheck($token): void
     try {
         $tok = $parser->parse($token);
     } catch (CannotDecodeContent | InvalidTokenStructure | UnsupportedHeaderFound $e) {
-        http_response_code(401);
+        http_response_code(Shared::S_HTTP_UNAUTHORIZED);
         exit('Unauthorized');
     }
     assert($tok instanceof UnencryptedToken);
     $check = InMemory::plainText($publicKey);
     $validator = new Validator();
     if (!$validator->validate($tok, new SignedWith(new Sha256(), $check))) {
-        http_response_code(401);
+        http_response_code(Shared::S_HTTP_UNAUTHORIZED);
         exit('Unauthorized');
     }
     if (!$validator->validate($tok, new IdentifiedBy($jti_claim))) {
-        http_response_code(401);
+        http_response_code(Shared::S_HTTP_UNAUTHORIZED);
         exit('Unauthorized');
     }
     $clock = new SystemClock(new DateTimeZone(date_default_timezone_get()));
     if (!$validator->validate($tok, new LooseValidAt($clock))) {
-        http_response_code(401);
+        http_response_code(Shared::S_HTTP_UNAUTHORIZED);
         exit('Unauthorized');
     }
 }
@@ -119,7 +120,7 @@ function parseTokenFull($token): array
     try {
         $tok = $parser->parse($token);
     } catch (CannotDecodeContent | InvalidTokenStructure | UnsupportedHeaderFound $e) {
-        http_response_code(401);
+        http_response_code(Shared::S_HTTP_UNAUTHORIZED);
         exit('Unauthorized');
     }
     assert($tok instanceof UnencryptedToken);
@@ -133,12 +134,12 @@ $authHeader = $_SERVER['HTTP_AUTHORIZATION']
     ?? (function_exists('apache_request_headers') ? (apache_request_headers()['Authorization'] ?? null) : null)
     ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? null;
 if (!$authHeader) {
-    http_response_code(401);
+    http_response_code(Shared::S_HTTP_UNAUTHORIZED);
     exit('Unauthorized');
 }
 $claims = parseTokenFull(str_replace('Bearer ', '', $authHeader));
 if ($claims['user'] === '') {
-    http_response_code(401);
+    http_response_code(Shared::S_HTTP_UNAUTHORIZED);
     exit('Unauthorized');
 }
 require_once __DIR__ . '/accessLib.php';

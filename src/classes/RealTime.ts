@@ -1,3 +1,4 @@
+import { REALTIME_DEVICE_DEFAULT, REALTIME_START_DELAY_MS } from "@/services/generatedConstants";
 /**
  * @file RealTime.ts
  * @description This file defines the `RealTime` class, which extends the `DcNode` class. 
@@ -18,7 +19,8 @@
 // https://developer.mozilla.org/en-US/docs/Web/API/WebSockets_API/Writing_WebSocket_client_applications
 
 
-import { DcNode } from "./DcNode";
+import { DcNode } from "./DcNode"
+;
 import { NodeSpec } from "@/services/GlobalDefs";
 import { StorageTypes } from "@/services/GlobalDefs";
 
@@ -83,7 +85,7 @@ export class RealTime extends DcNode {
           id: "device",
           type: "string",
           label: "Device",
-          value: "12345678",
+          value: REALTIME_DEVICE_DEFAULT,
         },
         {
           id: "pwd",
@@ -166,7 +168,7 @@ export class RealTime extends DcNode {
     if (this.socket && (this.socket.readyState === WebSocket.OPEN)) {
       DcNode.print("Already connected")
       await this.stop();
-      await DelayTimer(200)
+      await DelayTimer(REALTIME_START_DELAY_MS)
     }
 
     if (!DcNode.providers.exists(this.id)) {

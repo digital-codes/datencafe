@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/generatedConstants.php';
 
 // Set the allowed origin and allowed methods
 
@@ -33,7 +34,7 @@ require 'vendor/autoload.php';
 require_once __DIR__ . '/accessLib.php';
 $__FILES = accessFiles();
 if (!accessConfigOk($__FILES)) {
-    http_response_code(500);
+    http_response_code(Shared::S_HTTP_SERVER_ERROR);
     exit('no config path: provide basedir.txt + access.ini (JTI) + public.pem + users.csv in the basedir');
 }
 require __DIR__ . '/proxyGuard.php';
@@ -52,7 +53,7 @@ function parseToken($token)
     try {
         $tok = $parser->parse($token);
     } catch (CannotDecodeContent | InvalidTokenStructure | UnsupportedHeaderFound $e) {
-        http_response_code(401);
+        http_response_code(Shared::S_HTTP_UNAUTHORIZED);
         echo json_encode(array("error" => "Invalid username or password"));
         die();
     }
@@ -75,14 +76,14 @@ function checkToken($token,$publicKey) {
     $algorithm    = new Sha256();
   
     if (! $validator->validate($tok,  new SignedWith($algorithm,$check))) {
-        http_response_code(401);
+        http_response_code(Shared::S_HTTP_UNAUTHORIZED);
         echo json_encode(array("error" => "Invalid username or password"));
         die();
     }
   
     $clock = new SystemClock(new DateTimeZone(date_default_timezone_get()));
     if (! $validator->validate($tok, new LooseValidAt($clock))) {
-        http_response_code(401);
+        http_response_code(Shared::S_HTTP_UNAUTHORIZED);
         echo json_encode(array("error" => "Invalid username or password"));
         die();
     }
@@ -104,7 +105,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 
 // Check if the request has an Authorization header
 if (!isset($_SERVER['HTTP_AUTHORIZATION'])) {
-    http_response_code(401);
+    http_response_code(Shared::S_HTTP_UNAUTHORIZED);
     exit('Unauthorized');
 }
 
@@ -115,7 +116,7 @@ $token = str_replace('Bearer ', '', $_SERVER['HTTP_AUTHORIZATION']);
 try {
     $user_id = parseToken($token);
 } catch (Exception $e) {
-    http_response_code(401);
+    http_response_code(Shared::S_HTTP_UNAUTHORIZED);
     exit('Unauthorized');
 }
 
@@ -126,13 +127,13 @@ $body = file_get_contents('php://input');
 // Parse the body according to the content type
 $content_type = isset($_SERVER['CONTENT_TYPE']) ? $_SERVER['CONTENT_TYPE'] : '';
 if (strpos($content_type, 'application/json') === false) {
-    http_response_code(400);
+    http_response_code(Shared::S_HTTP_BAD_REQUEST);
     exit('Invalid Request1');
 }
 // Parse the body as JSON
 $data = json_decode($body);
 if (!isset($data->url)) {
-    http_response_code(400);
+    http_response_code(Shared::S_HTTP_BAD_REQUEST);
     exit('Invalid Request2');
 } else {
     $url = $data->url;
@@ -146,7 +147,7 @@ if (isset($data->type)) {
 
 // Make sure the URL is valid
 if (filter_var($url, FILTER_VALIDATE_URL) === false) {
-    http_response_code(400);
+    http_response_code(Shared::S_HTTP_BAD_REQUEST);
     exit('Invalid URL');
 }
 
@@ -163,7 +164,7 @@ if (!$verdict['ok']) {
 // fails CLOSED (500 config error, no credential-less outbound request)
 $targetHost = (string) ($verdict['host'] ?? '');
 if (deniesHost(proxyDenyList(), $targetHost)) {
-    http_response_code(403);
+    http_response_code(Shared::S_HTTP_FORBIDDEN);
     exit('domain denied: ' . $targetHost);
 }
 $mechanism = domainMechanismFor($targetHost);
@@ -171,7 +172,7 @@ $extraHeaders = [];
 if ($mechanism !== null) {
     $cred = domainCredentials($mechanism);
     if (!$cred['ok']) {
-        http_response_code(500);
+        http_response_code(Shared::S_HTTP_SERVER_ERROR);
         header('Content-Type: application/json');
         exit(json_encode(['error' => $cred['msg']]));
     }

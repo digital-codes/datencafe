@@ -1,3 +1,4 @@
+import { BBOX_PAGES_DEFAULT, BBOX_PAGES_MAX, DATASET_PAGE_DEFAULT, DATASET_PAGE_HARD_CAP, GENESIS_CONTENT_CUT, LIVE_SEARCH_TITLE_CUT, NOTES_CUT, NOTE_DEPTH_MAX, NOTE_LIST_CUT, RESOURCE_NAME_CUT, RESOURCE_TITLE_CUT, SEARCH_FACET_ROWS, SEARCH_KEYS_PREVIEW, SEARCH_RELATED_ROWS, SEARCH_ROWS_DEFAULT, SNIFF_PEEK_BYTES } from "@/services/generatedConstants";
 // agent tool registry (phase 08): the tools a small model can call, each
 // with an MCP-shaped manifest {name, description, inputSchema} and a
 // validated implementation over the app's own paths (designOps sink) or
@@ -78,8 +79,7 @@ export function loadDatasetTemplate(): DatasetTemplate {
 // tool results are never truncated mid-text. The default page size comes
 // from the prompts config (setDatasetPageDefaults), the hard cap is a
 // numeric safety bound.
-const DATASET_PAGE_HARD_CAP = 200;
-const DATASET_PAGE_DEFAULT = 25;
+
 export { DATASET_PAGE_HARD_CAP };
 let datasetPageSize = DATASET_PAGE_DEFAULT;
 
@@ -106,9 +106,9 @@ export function datasetResourceLines(resources: DatasetResource[]): string[] {
 }
 
 function noteResultUrls(value: unknown, depth = 0): void {
-  if (depth > 3 || value == null) return;
+  if (depth > NOTE_DEPTH_MAX || value == null) return;
   if (Array.isArray(value)) {
-    value.slice(0, 50).forEach((v) => noteResultUrls(v, depth + 1));
+    value.slice(0, NOTE_LIST_CUT).forEach((v) => noteResultUrls(v, depth + 1));
     return;
   }
   if (typeof value === "object") {
@@ -570,7 +570,7 @@ async function destatisSearch(
 ) {
   const category = opts.category === "Statistiken" ? "Statistiken" : "Tabellen";
   const language = opts.language === "en" ? "en" : "de";
-  const pagelength = Math.min(Math.max(opts.rows ?? 50, 1), 200);
+  const pagelength = Math.min(Math.max(opts.rows ?? SEARCH_ROWS_DEFAULT, 1), DATASET_PAGE_HARD_CAP);
   const form = new URLSearchParams({
     term: query,
     category,
@@ -593,7 +593,7 @@ async function destatisSearch(
   const status = data?.Status ?? data; // the API ships top-level error envelopes, too
   if (status.Type === "ERROR") {
     throw new Error(
-      `GENESIS live search failed (Code ${status.Code ?? "?"}): ${String(status.Content ?? "").slice(0, 120)} — ` +
+      `GENESIS live search failed (Code ${status.Code ?? "?"}): ${String(status.Content ?? "").slice(0, LIVE_SEARCH_TITLE_CUT)} — ` +
         "anonymous find/find only needs no account; a persistent Code 15 hints at a server/proxy setup"
     );
   }
@@ -605,7 +605,7 @@ async function destatisSearch(
     portal: portal.id,
     id: String(h.Code ?? ""),
     datasetId: String(h.Code ?? ""),
-    title: truncate(h.Content, 140),
+    title: truncate(h.Content, GENESIS_CONTENT_CUT),
     time: String(h.Time ?? ""),
     valid: String(h.Valid ?? "true"),
     search: "genesis-live",
@@ -672,7 +672,7 @@ export async function ckanPortalSearch(
     pages?: number;
   }
 ): Promise<any> {
-  const rows = Math.min(Math.max(Math.floor(opts.rows ?? 6), 0), 25);
+  const rows = Math.min(Math.max(Math.floor(opts.rows ?? SEARCH_RELATED_ROWS), 0), SEARCH_FACET_ROWS);
   const params = new URLSearchParams();
   params.set("q", query);
   params.set("rows", String(rows));
@@ -708,8 +708,8 @@ export async function ckanPortalSearch(
       portal: portal.id,
       id: d.name ?? "",
       datasetId: d.id ?? "",
-      title: truncate(d.title, 120),
-      notes: truncate(d.notes, 200),
+      title: truncate(d.title, RESOURCE_TITLE_CUT),
+      notes: truncate(d.notes, NOTES_CUT),
       license: d.license_id ?? "",
       group: d.groups?.[0]?.title || d.groups?.[0]?.name || "",
       resources: d.num_resources ?? rs.length,
@@ -738,7 +738,7 @@ export async function ckanPortalSearch(
     if (!validBbox) {
       throw new Error(`GovData live search: invalid bbox ${JSON.stringify(b)} — need w<=e, s<=n degrees`);
     }
-    const pages = Math.min(Math.max(Math.floor(opts.pages ?? 5), 1), 10);
+    const pages = Math.min(Math.max(Math.floor(opts.pages ?? BBOX_PAGES_DEFAULT), 1), BBOX_PAGES_MAX);
     const hits: Array<Record<string, unknown>> = [];
     // page-bound dedupe: mock/repeated results carry the same datasets on
     // consecutive pages (real-world: stable relevance order over moving windows)
@@ -889,7 +889,7 @@ export function buildTools(): Tool[] {
             return {
               url,
               format: "json",
-              columns: keys.slice(0, 12),
+              columns: keys.slice(0, SEARCH_KEYS_PREVIEW),
               rows: Array.isArray(parsed) ? parsed.slice(0, 3) : [parsed],
               hint: "JSON — use loadjson (warns and refuses FeatureCollections)",
             };
@@ -897,7 +897,7 @@ export function buildTools(): Tool[] {
             /* not JSON after all — fall through to the CSV path */
           }
         }
-        const delim = sniffDelimiter(text.slice(0, 4000));
+        const delim = sniffDelimiter(text.slice(0, SNIFF_PEEK_BYTES));
         const rows = parseCsv(text, { delimiter: delim });
         if (rows.length === 0) throw new Error("resource has no rows");
         const header = rows[0];
@@ -1117,7 +1117,7 @@ export function buildTools(): Tool[] {
         const d = data.result ?? {};
         const all: DatasetResource[] = (d.resources ?? [])
           .map((r: any) => ({
-            title: truncate(r.name ?? r.description, 100),
+            title: truncate(r.name ?? r.description, RESOURCE_NAME_CUT),
             format: r.format ?? "",
             url: r.url ?? "",
           }))
@@ -1144,7 +1144,7 @@ export function buildTools(): Tool[] {
         const dataset = {
           portal: portal.id,
           id: d.name,
-          title: truncate(d.title, 120),
+          title: truncate(d.title, RESOURCE_TITLE_CUT),
           total: all.length,
           from,
           count: page.length,
@@ -1241,7 +1241,7 @@ export function buildTools(): Tool[] {
                 ));
           if (!known) {
             throw new Error(
-              `url not from a verified source: ${truncate(urlValue, 100)} — loader urls must be copied byte-for-byte from search_datasets/get_dataset/find_related_datasets/peek_dataset results, the curated catalogue, or a link the user pasted in chat. Nothing was changed. Re-search, run peek_dataset, or ask the user for the link.`
+              `url not from a verified source: ${truncate(urlValue, RESOURCE_NAME_CUT)} — loader urls must be copied byte-for-byte from search_datasets/get_dataset/find_related_datasets/peek_dataset results, the curated catalogue, or a link the user pasted in chat. Nothing was changed. Re-search, run peek_dataset, or ask the user for the link.`
             );
           }
         }

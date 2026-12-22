@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/generatedConstants.php';
 
 // agentSearch.php (phase 08, search pg-migration): the semantic dataset-
 // search endpoint — JWT gated like agentChat.php. Embeds the query with
@@ -74,14 +75,14 @@ require_once __DIR__ . '/searchRowLib.php';
 require_once __DIR__ . '/accessLib.php';
 $__FILES = accessFiles();
 if (!accessConfigOk($__FILES)) {
-    http_response_code(500);
+    http_response_code(Shared::S_HTTP_SERVER_ERROR);
     exit('no config path: provide basedir.txt + access.ini (JTI) + public.pem + users.csv in the basedir');
 }
 $CONFIG['jti_claim'] = $__FILES['jti'];
 $CONFIG['public_pem'] = $__FILES['public'];
 
 if (!is_file(accessConfigIniFile())) {
-    http_response_code(500);
+    http_response_code(Shared::S_HTTP_SERVER_ERROR);
     exit('Agent not configured: copy config.ini.example to config.ini');
 }
 $INI = parse_ini_file(accessConfigIniFile(), true, INI_SCANNER_TYPED);
@@ -100,23 +101,23 @@ function authCheck($token): void
     try {
         $tok = $parser->parse($token);
     } catch (CannotDecodeContent | InvalidTokenStructure | UnsupportedHeaderFound $e) {
-        http_response_code(401);
+        http_response_code(Shared::S_HTTP_UNAUTHORIZED);
         exit('Unauthorized');
     }
     assert($tok instanceof UnencryptedToken);
     $check = InMemory::plainText($publicKey);
     $validator = new Validator();
     if (!$validator->validate($tok, new SignedWith(new Sha256(), $check))) {
-        http_response_code(401);
+        http_response_code(Shared::S_HTTP_UNAUTHORIZED);
         exit('Unauthorized');
     }
     if (!$validator->validate($tok, new IdentifiedBy($jti_claim))) {
-        http_response_code(401);
+        http_response_code(Shared::S_HTTP_UNAUTHORIZED);
         exit('Unauthorized');
     }
     $clock = new SystemClock(new DateTimeZone(date_default_timezone_get()));
     if (!$validator->validate($tok, new LooseValidAt($clock))) {
-        http_response_code(401);
+        http_response_code(Shared::S_HTTP_UNAUTHORIZED);
         exit('Unauthorized');
     }
 }
@@ -135,7 +136,7 @@ function parseTokenFull($token): array
     try {
         $tok = $parser->parse($token);
     } catch (CannotDecodeContent | InvalidTokenStructure | UnsupportedHeaderFound $e) {
-        http_response_code(401);
+        http_response_code(Shared::S_HTTP_UNAUTHORIZED);
         exit('Unauthorized');
     }
     assert($tok instanceof UnencryptedToken);
@@ -149,12 +150,12 @@ $authHeader = $_SERVER['HTTP_AUTHORIZATION']
     ?? (function_exists('apache_request_headers') ? (apache_request_headers()['Authorization'] ?? null) : null)
     ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? null;
 if (!$authHeader) {
-    http_response_code(401);
+    http_response_code(Shared::S_HTTP_UNAUTHORIZED);
     exit('Unauthorized');
 }
 $claims = parseTokenFull(str_replace('Bearer ', '', $authHeader));
 if ($claims['user'] === '') {
-    http_response_code(401);
+    http_response_code(Shared::S_HTTP_UNAUTHORIZED);
     exit('Unauthorized');
 }
 require_once __DIR__ . '/accessLib.php';
@@ -171,7 +172,7 @@ $facetPackage = trim((string) ($data['facetPackage'] ?? ''));
 try {
     $F = searchFilters($data);
 } catch (UnexpectedValueException $e) {
-    http_response_code(400);
+    http_response_code(Shared::S_HTTP_BAD_REQUEST);
     exit(json_encode(['status' => 'error', 'error' => 'invalid filter field: ' . $e->getMessage() . ' (array of non-empty strings, max 12)'], JSON_UNESCAPED_UNICODE));
 }
 // rows 0 + facets:true = facets-only request (pane bootstrap): no ANN
@@ -179,7 +180,7 @@ try {
 $facetsOnly = $wantFacets && ((int) ($data['rows'] ?? 6)) <= 0;
 $rows = $facetsOnly ? 0 : max(1, min((int) ($data['rows'] ?? 6), 25));
 if ($query === '' && !$facetsOnly) {
-    http_response_code(400);
+    http_response_code(Shared::S_HTTP_BAD_REQUEST);
     exit(json_encode(['status' => 'error', 'error' => 'missing query']));
 }
 debugLog("search user=" . (isset($data['portal']) ? $data['portal'] : '') . " query=" . $query
@@ -219,7 +220,7 @@ function embedQuery(string $url, string $model, string $key, string $query, int 
 
 $EMBED = embedTier($claims);
 if (!$EMBED || (string) ($EMBED['emburl'] ?? '') === '') {
-    http_response_code(500);
+    http_response_code(Shared::S_HTTP_SERVER_ERROR);
     exit(json_encode(['status' => 'error', 'error' => 'semantic search not configured for this tier']));
 }
 function embedTier(array $claims): ?array
@@ -242,7 +243,7 @@ if ($facetsOnly) {
     try {
         $vec = embedQuery((string) $EMBED['emburl'], (string) ($EMBED['embmdl'] ?? 'BAAI/bge-m3'), (string) ($EMBED['embkey'] ?? ''), $query, $timeoutSec);
     } catch (RuntimeException $e) {
-        http_response_code(502);
+        http_response_code(Shared::S_HTTP_BAD_GATEWAY);
         exit(json_encode(['status' => 'error', 'error' => $e->getMessage()]));
     }
     $vecLit = '[' . implode(',', array_map(fn($v) => sprintf('%.9f', $v), $vec)) . ']';
@@ -256,17 +257,17 @@ foreach (['dbname', 'dbuser', 'dbpass'] as $k) {
     if (!isset($DBINI[$k]) || (string) $DBINI[$k] === '') $missing[] = "DB.$k";
 }
 if ($missing !== []) {
-    http_response_code(500);
+    http_response_code(Shared::S_HTTP_SERVER_ERROR);
     exit(json_encode(['status' => 'error', 'error' => 'DB configuration incomplete in config.ini: ' . implode(', ', $missing)]));
 }
 if (!in_array('pgsql', PDO::getAvailableDrivers(), true)) {
-    http_response_code(500);
+    http_response_code(Shared::S_HTTP_SERVER_ERROR);
     exit(json_encode(['status' => 'error', 'error' => 'pdo_pgsql missing: enable the PHP extension']));
 }
 $wv = is_numeric($SEARCH['vectorWeight'] ?? null) ? (float) $SEARCH['vectorWeight'] : 1.0;
 $wt = is_numeric($SEARCH['trigramWeight'] ?? null) ? (float) $SEARCH['trigramWeight'] : 1.0;
 if ($wv < 0 || $wt < 0 || ($wv + $wt) <= 0) {
-    http_response_code(500);
+    http_response_code(Shared::S_HTTP_SERVER_ERROR);
     exit(json_encode(['status' => 'error', 'error' => 'SEARCH weights invalid in config.ini: vectorWeight/trigramWeight must be >= 0 and not both 0']));
 }
 $wvS = sprintf('%.6F', $wv);
@@ -280,7 +281,7 @@ try {
         PDO::ATTR_TIMEOUT => 10,
     ]);
 } catch (PDOException $e) {
-    http_response_code(502);
+    http_response_code(Shared::S_HTTP_BAD_GATEWAY);
     exit(json_encode(['status' => 'error', 'error' => "database unavailable (host=$dbhost port=$dbport, dbname={$DBINI['dbname']})"]));
 }
 function loadSearchBlacklist(string $file, string $portal): array
@@ -445,7 +446,7 @@ try {
             $stmt->execute();
             $results = $stmt->fetchAll(PDO::FETCH_ASSOC);
         } catch (PDOException $e) {
-            http_response_code(502);
+            http_response_code(Shared::S_HTTP_BAD_GATEWAY);
             exit(json_encode(['status' => 'error', 'error' => 'search query failed']));
         }
         if ($wantFacets) {
@@ -456,7 +457,7 @@ try {
         }
     }
 } catch (PDOException $e) {
-    http_response_code(502);
+    http_response_code(Shared::S_HTTP_BAD_GATEWAY);
     exit(json_encode(['status' => 'error', 'error' => 'facet query failed']));
 }
 $results = array_map(function ($r) {

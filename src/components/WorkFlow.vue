@@ -67,6 +67,24 @@ import {
   escBr,
   printMeta,
 } from "@/services/designOps";
+import {
+  PREVIEW_NODE_ITEMS,
+  PREVIEW_ROWS,
+  PREVIEW_GEO_ROWS,
+  PREVIEW_COLUMNS,
+  SMALL_SCREEN_BREAKPOINT,
+  UI_DELAY_MS,
+  UI_DELAY_MS200,
+  UI_DELAY_MS350,
+  UI_DELAY_MS500,
+  IFRAME_CLOSE_WAIT_MS,
+  PAN_STEP,
+  PAN_TRANSLATE_MIN,
+  PAN_TRANSLATE_MAX_X,
+  PAN_TRANSLATE_MAX_Y,
+  VIEWPORT_FALLBACK_W,
+  VIEWPORT_FALLBACK_H,
+} from "@/services/generatedConstants";
 const designOps = useDesignOps();
 
 // story labels (agent protocol headings) for the printable story
@@ -166,7 +184,7 @@ watch(
       wh.value = window.innerHeight;
       console.log("ww,wh", ww.value, wh.value);
       // set variable so we can toggle toolbar etc
-      smallScreen.value = ww.value <= 996 ? true : false;
+      smallScreen.value = ww.value <= SMALL_SCREEN_BREAKPOINT ? true : false;
       console.log("Small:", smallScreen.value);
       if (!flowWrap.value.style) flowWrap.value.style = {};
       const hf = smallScreen.value ? FlowSpec.SHEIGHT : FlowSpec.LHEIGHT;
@@ -184,7 +202,7 @@ const startStory = async () => {
   if (blockStory) return;
   try {
     await clearFlow();
-    await DelayTimer(100);
+    await DelayTimer(UI_DELAY_MS);
     const r = await fetch(story);
     const design = await r.json();
     const flow = await initFlow(design);
@@ -270,8 +288,8 @@ async function applyEdgeStyles(): Promise<void> {
   }
 }
 
-const ww = ref(800);
-const wh = ref(400);
+const ww = ref(VIEWPORT_FALLBACK_W);
+const wh = ref(VIEWPORT_FALLBACK_H);
 const flowWrap = ref();
 const flowLoaded = ref(false);
 
@@ -345,7 +363,7 @@ watch(flowLoaded, async (a) => {
   if (a) {
     // setTimeout(flowInit, 100);
     await nextTick(); // not enough
-    await DelayTimer(100);
+    await DelayTimer(UI_DELAY_MS);
     await flowInit();
     if (userStore.hasStarter()) {
       startStory();
@@ -860,7 +878,7 @@ onMounted(async () => {
   wh.value = window.innerHeight;
   console.log("ww,wh", ww.value, wh.value);
   // set variable so we can toggle toolbar etc
-  smallScreen.value = ww.value <= 996 ? true : false;
+  smallScreen.value = ww.value <= SMALL_SCREEN_BREAKPOINT ? true : false;
   if (!flowWrap.value.style) flowWrap.value.style = {};
   const hf = smallScreen.value ? FlowSpec.SHEIGHT : FlowSpec.LHEIGHT;
   console.log("HF:", hf);
@@ -881,13 +899,13 @@ onMounted(async () => {
   eventBus.on(Signals.URLOADPREFIX, async (data: { id: string; url: string }) => {
     console.log("on bridge download:", data);
     await openIframe(data.url, data.id);
-    setTimeout(closeIframe, 1000);
+    setTimeout(closeIframe, IFRAME_CLOSE_WAIT_MS);
   });
 
   // subscribe to resize
   eventBus.on(Signals.RESIZE, async () => {
     console.log("resize");
-    await DelayTimer(200);
+    await DelayTimer(UI_DELAY_MS200);
     pipeline.value?.fitToContent();
   });
 
@@ -1146,7 +1164,7 @@ const openInputSel = async (ports: Record<string, unknown>) => {
   // distinct step: mount the widget only after the drop tap's synthesized
   // click has been fully dispatched — that click must dismiss nothing
   // (touch click events land after pointerup, i.e. after edgeTarget fires)
-  await new Promise((r) => setTimeout(r, 350));
+  await new Promise((r) => setTimeout(r, UI_DELAY_MS350));
   inputselOpen.value = true;
   popover.value = { open: true, dismiss: inputselFinish };
   const x = await new Promise<PopResult>((resolve) => {
@@ -1273,26 +1291,26 @@ const createEvent = async () => {
 // larger zoom size becomes smaller
 
 function panLeft() {
-  if (pipeline.value!.getView().translateX > 100) {
-    pipeline.value?.pan(-100, 0);
+  if (pipeline.value!.getView().translateX > PAN_TRANSLATE_MIN) {
+    pipeline.value?.pan(-PAN_STEP, 0);
   }
   return pipeline.value?.getView();
 }
 function panRight() {
-  if (pipeline.value!.getView().translateX < 2000) {
-    pipeline.value?.pan(100, 0);
+  if (pipeline.value!.getView().translateX < PAN_TRANSLATE_MAX_X) {
+    pipeline.value?.pan(PAN_STEP, 0);
   }
   return pipeline.value?.getView();
 }
 function panDown() {
-  if (pipeline.value!.getView().translateY < 1000) {
-    pipeline.value?.pan(0, 100);
+  if (pipeline.value!.getView().translateY < PAN_TRANSLATE_MAX_Y) {
+    pipeline.value?.pan(0, PAN_STEP);
   }
   return pipeline.value?.getView();
 }
 function panUp() {
-  if (pipeline.value!.getView().translateY > 100) {
-    pipeline.value?.pan(0, -100);
+  if (pipeline.value!.getView().translateY > PAN_TRANSLATE_MIN) {
+    pipeline.value?.pan(0, -PAN_STEP);
   }
   return pipeline.value?.getView();
 }
@@ -1844,7 +1862,7 @@ async function screenShot() {
     bg: "#ffffff",
     maxWidth: 1920,
   });
-  await DelayTimer(100);
+  await DelayTimer(UI_DELAY_MS);
   await scrotDown.value.click();
 }
 
@@ -2155,12 +2173,12 @@ designOps.register({
     // bounded preview (spec: ≤10 items, ≤5 rows) is the app's read
     // CONTEXT contract, not a clip — cap-debug does NOT alert here
     // (owner 2026-12-21: "previewing 5 rows is not clipping")
-    return items.slice(0, 10).map((i: any) => {
+    return items.slice(0, PREVIEW_NODE_ITEMS).map((i: any) => {
       const warning = (i.meta?.warning as string) ?? undefined;
       const data = i.data;
       if (Array.isArray(data)) {
         // tabular frame: rows are objects
-        const rows = data.slice(0, 5);
+        const rows = data.slice(0, PREVIEW_ROWS);
         return {
           id: i.id,
           columns: rows.length > 0 ? Object.keys(rows[0]) : [],
@@ -2173,7 +2191,7 @@ designOps.register({
         // not rows — preview the feature properties (bounded) so the peek
         // seam never claims "no data" while features are loaded (owner
         // live report 2026-12-13: loadgeo preview showed empty)
-        const feats = ((data as any).features as Array<any>).slice(0, 5);
+        const feats = ((data as any).features as Array<any>).slice(0, PREVIEW_GEO_ROWS);
         const rows = feats.map((f) => ({
           ...(f?.properties ?? {}),
           geometry: f?.geometry?.type ?? "?",
@@ -2181,7 +2199,7 @@ designOps.register({
         const columns: string[] = [];
         for (const r of rows) {
           for (const k of Object.keys(r)) {
-            if (!columns.includes(k) && columns.length < 12) columns.push(k);
+            if (!columns.includes(k) && columns.length < PREVIEW_COLUMNS) columns.push(k);
           }
         }
         return { id: i.id, columns, rows, ...(warning ? { warning } : {}) };
@@ -2316,7 +2334,7 @@ const generateFlowUrl = async () => {
     downUrl.value = newUrl;
     //console.log("downurl updated");
     // Simulate a click on the download link
-    await DelayTimer(100);
+    await DelayTimer(UI_DELAY_MS);
 
     if (!smallScreen.value) {
       //console.log("Click Large")
@@ -2415,7 +2433,7 @@ async function downloadData(instance: DcNode) {
           blob = new Blob([dData], { type: contentType })
           downName.value = "datencafe-" + srcId + ".geojson" // set name for download
           downUrl.value = window.URL.createObjectURL(blob)
-          await DelayTimer(100);
+          await DelayTimer(UI_DELAY_MS);
           if (!smallScreen.value) {
             flowLinkLg.value.click();
           } else {
@@ -2457,7 +2475,7 @@ const openIframe = async (url: string, nodeId = "") => {
     iframeDownload.value = nodeId ? suggested : "";
     iframeUrl.value = url;
     showIframe.value = true;
-    await DelayTimer(200);
+    await DelayTimer(UI_DELAY_MS200);
     linkIframe.value.click();
     // upload hint (owner review obs. 5): the download alone left users
     // without the "what now" — name the node and the routed filename
@@ -2467,7 +2485,7 @@ const openIframe = async (url: string, nodeId = "") => {
       );
     }
   }
-  await DelayTimer(500);
+  await DelayTimer(UI_DELAY_MS500);
   return;
 };
 

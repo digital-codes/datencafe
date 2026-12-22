@@ -1,3 +1,4 @@
+import { BRIEF_BOUND, FUNCTION_BOUND, INFO_BOUND } from "@/services/generatedConstants";
 // design operations seam (phase 08): WorkFlow.vue registers its validated
 // node operations here on setup — the page owns the graph, so all agent
 // tool calls (and any future non-component caller) go through this sink.
@@ -150,7 +151,7 @@ export function mapCurrents(
 // catalog must fit ONE tool result; a truncated catalog used to trigger
 // identical getCatalog re-calls until the step budget stopped the run
 // (live test 2026-12-12). Cap-debug alert when the bound actually cuts.
-export function boundCatalogInfo(info: string, max = 300): string {
+export function boundCatalogInfo(info: string, max = INFO_BOUND): string {
   const s = info.replace(/\s+/g, " ").trim();
   if (s.length > max) {
     capLog("src/services/designOps.ts boundCatalogInfo", {
@@ -171,7 +172,7 @@ export function boundCatalogInfo(info: string, max = 300): string {
 // the model-facing NODE CATALOG anchor carries a SHORT description so the
 // anchor fits the context budget with room for history; the full fn:
 // contract per class rides the getCatalog(classid) detail answer
-export function boundCatalogBrief(info: string, max = 110): string {
+export function boundCatalogBrief(info: string, max = BRIEF_BOUND): string {
   // NO cap-debug alert here: the short line IS the two-tier contract —
   // the clip pair with the full per-class detail fetch (owner decision
   // 2026-12-21, same family as "previewing 5 rows is not clipping")
@@ -179,7 +180,7 @@ export function boundCatalogBrief(info: string, max = 110): string {
   return s.length > max ? s.slice(0, max - 1) + "…" : s;
 }
 
-export function boundCatalogFunction(fn: string | undefined, max = 420): string {
+export function boundCatalogFunction(fn: string | undefined, max = FUNCTION_BOUND): string {
   if (!fn) return "";
   const s = fn.replace(/\s+/g, " ").trim();
   if (s.length > max) {

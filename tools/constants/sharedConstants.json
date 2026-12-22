@@ -1,0 +1,120 @@
+{
+  "_comment": "single source of truth for constants shared across languages (TS client + PHP relay). Never edit the generated files — run `npm run constants:gen`.",
+  "agent": {
+    "maxMessages": 32,
+    "maxCharsTotal": 120000,
+    "maxTools": 16,
+    "defaultTimeout": 180,
+    "localTimeout": 300,
+    "attemptMinBudget": 25,
+    "connectTimeout": 10,
+    "upstreamErrorDetailCut": 400,
+    "debugDetailCut": 400,
+    "debugSummaryCut": 200,
+    "fallbackPauseSeconds": 3,
+    "modelIdPatternMaxLen": 64
+  },
+  "runLoop": {
+    "stateAnchorSlice": 40,
+    "stateAnchorMaxChars": 700,
+    "sameReadRepeatCap": 3,
+    "repairCap": 2,
+    "consecutiveToolErrorCap": 3,
+    "historyWindowPad": 4
+  },
+  "catalog": {
+    "anchorCap": 6000,
+    "infoBound": 300,
+    "functionBound": 420,
+    "briefBound": 110,
+    "detailLineBound": 800
+  },
+  "dataset": {
+    "resourceTitleCut": 120,
+    "resourceNameCut": 100,
+    "genesisContentCut": 140,
+    "loadgeoFeatureMax": 1000,
+    "notesCut": 200,
+    "datasetPageDefault": 25,
+    "datasetPageHardCap": 200
+  },
+  "provenance": {
+    "noteDepthMax": 3,
+    "noteListCut": 50
+  },
+  "misc": {
+    "planDetailCut": 80,
+    "traceLabelCut": 60,
+    "backendFailurePeek": 400,
+    "liveSearchTitleCut": 120
+  },
+  "http": {
+    "ok": 200,
+    "badRequest": 400,
+    "unauthorized": 401,
+    "forbidden": 403,
+    "payloadTooLarge": 413,
+    "unprocessable": 422,
+    "tooManyRequests": 429,
+    "serverError": 500,
+    "badGateway": 502,
+    "unavailable": 503
+  },
+  "genesis": {
+    "memoryFloorMb": 1024,
+    "pauseMicros": 250000,
+    "recordCap": 250000,
+    "valueLimit": 40000,
+    "codeKeineObjekte": 104,
+    "codeZuGross": 98
+  },
+  "ui": {
+    "delayTimerMs": 1000,
+    "resizeDebounceMs": 250,
+    "wordCloudMinPx": 120,
+    "wordCloudMaxFontPx": 18,
+    "wordCloudFontDivisor": 3.2,
+    "wordCloudAbortThreshold": 3000,
+    "wordCloudFallbackText": "#333333",
+    "realtimeStartDelayMs": 200,
+    "realtimeDeviceDefault": "12345678",
+    "uiDelayMs": 100,
+    "uiDelayMs200": 200,
+    "uiDelayMs350": 350,
+    "uiDelayMs500": 500,
+    "smallScreenBreakpoint": 996,
+    "iframeCloseWaitMs": 1000,
+    "panStep": 100,
+    "panTranslateMin": 100,
+    "panTranslateMaxX": 2000,
+    "panTranslateMaxY": 1000,
+    "viewportFallbackW": 800,
+    "viewportFallbackH": 400
+  },
+  "runtime": {
+    "httpOk": 200
+  },
+  "data": {
+    "dfmathPreviewRows": 20,
+    "dfmathUpdateDelayMs": 50,
+    "randomMaxValue": 100,
+    "agentTasksBound": 50,
+    "agentTaskCut": 500,
+    "agentReplyCut": 4000,
+    "searchKeysPreview": 12,
+    "sniffPeekBytes": 4000,
+    "searchRelatedRows": 6,
+    "searchRowsDefault": 50,
+    "searchFacetRows": 25,
+    "bboxPagesMax": 10,
+    "bboxPagesDefault": 5,
+    "searchHistoryCap": 512,
+    "searchQueryCut": 200
+  },
+  "preview": {
+    "previewNodeItems": 10,
+    "previewRows": 5,
+    "previewGeoRows": 5,
+    "previewColumns": 12
+  }
+}

@@ -38,6 +38,23 @@
   CUT content (wire trim, digest bounds, page caps, truncate, budget
   stop, relay size caps), not the read-context contract.
 
+- **Named-constants rule (owner, global) — APPLIED 2026-12-22**: no
+  literal constants anywhere (any language); every value named in a
+  project constants module; cross-language (PHP+TS) values derive from
+  ONE source via codegen. Doing: global skill `named-constants` +
+  AGENTS.md directive; this repo now has
+  tools/constants/sharedConstants.json -> `npm run constants:gen` ->
+  src/services/generatedConstants.ts (+ public/php/generatedConstants.php,
+  dist synced) — 85 named constants. APPLIED in: agent.ts, designOps,
+  agentTools, WorkFlow (incl. preview + pan + screen scalars), UserStore,
+  TestFetch, urlProvenance, LoadGeo, PointMap, WordCloud, RandomGen,
+  RealTime, DfMath, agentChat.php (limits/timeouts/cuts), genesisData.php
+  (memory floor, refusals, pause), HTTP status codes in ALL php endpoints
+  via S_HTTP_*. CONTINUATION (recorded, ~60 spots): the remaining
+  component/view/vendor files (WorkFlow 3, PrintPage 5, flowLayout 5,
+  wordcloud2 vendor 9, popovers/views/app ~30) — mostly UI sizes; next
+  session sweeps them with the same generator keys.
+
 - **DONE 2026-12-21 — items 12 + 21 + agent-tools reference**: item 12
   struck (dataPipes fixed upstream; pin ~0.4.0 already carries it);
   item 21 struck (config.yaml context rewritten: dataPipes canvas,

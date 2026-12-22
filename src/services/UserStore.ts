@@ -1,6 +1,8 @@
+import { AGENT_REPLY_CUT, AGENT_TASKS_BOUND, AGENT_TASK_CUT } from "@/services/generatedConstants";
 // store for source node items
 
-import { defineStore } from "pinia";
+import { defineStore } from "pinia"
+;
 import * as jose from 'jose'
 import { PreFixes } from "@/services/GlobalDefs";
 import { storyScalar, storyScalarList } from "@/services/StringUtils";
@@ -108,8 +110,8 @@ export const UserStore = defineStore({
       const s = String(q ?? "").trim();
       if (s === "") return;
       if (!Array.isArray(this.agentTasks)) this.agentTasks = [];
-      this.agentTasks.push(s.slice(0, 500)); // query bound: stories stay small
-      if (this.agentTasks.length > 50) {
+      this.agentTasks.push(s.slice(0, AGENT_TASK_CUT)); // query bound: stories stay small
+      if (this.agentTasks.length > AGENT_TASKS_BOUND) {
         this.agentTasks.splice(0, this.agentTasks.length - 50);
       }
     },
@@ -122,8 +124,8 @@ export const UserStore = defineStore({
       const s = String(text ?? "").trim();
       if (s === "") return;
       if (!Array.isArray(this.agentReplies)) this.agentReplies = [];
-      this.agentReplies.push(s.slice(0, 4000)); // reply bound: stories stay small
-      if (this.agentReplies.length > 50) {
+      this.agentReplies.push(s.slice(0, AGENT_REPLY_CUT)); // reply bound: stories stay small
+      if (this.agentReplies.length > AGENT_TASKS_BOUND) {
         this.agentReplies.splice(0, this.agentReplies.length - 50);
       }
     },

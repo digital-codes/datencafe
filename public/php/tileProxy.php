@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/generatedConstants.php';
 
 // Set the allowed origin and allowed methods
 
@@ -45,7 +46,7 @@ function parseToken($token)
     try {
         $tok = $parser->parse($token);
     } catch (CannotDecodeContent | InvalidTokenStructure | UnsupportedHeaderFound $e) {
-        http_response_code(401);
+        http_response_code(Shared::S_HTTP_UNAUTHORIZED);
         echo json_encode(array("error" => "Invalid username or password"));
         die();
     }
@@ -68,14 +69,14 @@ function checkToken($token,$publicKey) {
     $algorithm    = new Sha256();
   
     if (! $validator->validate($tok,  new SignedWith($algorithm,$check))) {
-        http_response_code(401);
+        http_response_code(Shared::S_HTTP_UNAUTHORIZED);
         echo json_encode(array("error" => "Invalid username or password"));
         die();
     }
   
     $clock = new SystemClock(new DateTimeZone(date_default_timezone_get()));
     if (! $validator->validate($tok, new LooseValidAt($clock))) {
-        http_response_code(401);
+        http_response_code(Shared::S_HTTP_UNAUTHORIZED);
         echo json_encode(array("error" => "Invalid username or password"));
         die();
     }
@@ -98,20 +99,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 // we use the token from the url
 // Check if the request has an Authorization header
 if (!isset($_GET["token"])) {
-    http_response_code(401);
+    http_response_code(Shared::S_HTTP_UNAUTHORIZED);
     exit('Unauthorized');
 }
 // check parms
 if (!isset($_GET["x"])) {
-    http_response_code(400);
+    http_response_code(Shared::S_HTTP_BAD_REQUEST);
     exit('Invalid Request');
 }
 if (!isset($_GET["y"])) {
-    http_response_code(400);
+    http_response_code(Shared::S_HTTP_BAD_REQUEST);
     exit('Invalid Request');
 }
 if (!isset($_GET["z"])) {
-    http_response_code(400);
+    http_response_code(Shared::S_HTTP_BAD_REQUEST);
     exit('Invalid Request');
 }
 
@@ -129,7 +130,7 @@ $url = $base . $z . "/" . $x . "/" . $y . ".png" . "?attribution=" . $parms;
 
 // Make sure the URL is valid
 if (filter_var($url, FILTER_VALIDATE_URL) === false) {
-    http_response_code(400);
+    http_response_code(Shared::S_HTTP_BAD_REQUEST);
     exit('Invalid URL');
 }
 
