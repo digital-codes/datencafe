@@ -19,10 +19,14 @@ const snake = (s) => s
   .replace(/([A-Z]+)([A-Z][a-z])/g, '$1_$2')
   .toUpperCase();
 
+const seen = new Set();
 for (const [group, entries] of Object.entries(shared)) {
   ts += `// ${group}\n`;
   for (const [key, value] of Object.entries(entries)) {
-    ts += `export const ${snake(key).toUpperCase()} = ${JSON.stringify(value)};\n`;
+    const NAME = `${snake(group).toUpperCase()}_${snake(key).toUpperCase()}`.replace('PREVIEW_PREVIEW', 'PREVIEW').replace('DATASET_DATASET', 'DATASET');
+    if (NAME in seen) throw new Error('duplicate constant name: ' + NAME);
+    seen.add(NAME);
+    ts += `export const ${NAME} = ${JSON.stringify(value)};\n`;
   }
   ts += '\n';
 }
@@ -34,10 +38,14 @@ php += "// GENERATED FILE — do not edit. Source: tools/constants/sharedConstan
 php += "// Regenerate with `npm run constants:gen` (named-constants rule).\n\n";
 php += "ini_set('display_errors', '0');\n\n";
 php += "final class Shared {\n";
+const seenPhp = new Set();
 for (const [group, entries] of Object.entries(shared)) {
   php += `    // ${group}\n`;
   for (const [key, value] of Object.entries(entries)) {
-    const NAME = 'S_' + snake(key);
+    const PNAME = 'S_' + snake(group) + '_' + snake(key);
+    if (PNAME in seenPhp) throw new Error('duplicate constant name: ' + PNAME);
+    seenPhp.add(PNAME);
+    const NAME = PNAME;
     if (typeof value === 'string') php += `    public const ${NAME} = '${value}';\n`;
     else php += `    public const ${NAME} = ${JSON.stringify(value)};\n`;
   }

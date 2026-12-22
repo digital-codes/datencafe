@@ -1,4 +1,11 @@
-import { ANCHOR_CAP, BACKEND_FAILURE_PEEK, CONSECUTIVE_TOOL_ERROR_CAP, DATASET_PAGE_HARD_CAP, HISTORY_WINDOW_PAD, PLAN_DETAIL_CUT, REPAIR_CAP, SAME_READ_REPEAT_CAP, SEARCH_QUERY_CUT, STATE_ANCHOR_SLICE, TRACE_LABEL_CUT } from "@/services/generatedConstants";
+import {
+  CATALOG_ANCHOR_CAP,
+  DATASET_NOTES_CUT,
+  MISC_BACKEND_FAILURE_PEEK,
+  RUN_LOOP_CONSECUTIVE_TOOL_ERROR_CAP,
+  RUN_LOOP_HISTORY_WINDOW_PAD,
+  RUN_LOOP_STATE_ANCHOR_SLICE,
+} from "@/services/generatedConstants";
 // assistant chat/loop service (phase 08): typed message store + the
 // client-side tool loop over the stateless proxy.
 //
@@ -50,7 +57,7 @@ function isTransientBackendError(err: string): boolean {
 // message ("[ERROR: Agent failed (… timed out …), API failed (… None after
 // all retries)]") — catch that wrapper before it pollutes the history
 function backendFailureInMessage(content: unknown): boolean {
-  const s = String(content ?? "").slice(0, BACKEND_FAILURE_PEEK).trim();
+  const s = String(content ?? "").slice(0, MISC_BACKEND_FAILURE_PEEK).trim();
   return /^\[?\s*ERROR\b/i.test(s) && isTransientBackendError(s);
 }
 
@@ -135,7 +142,7 @@ export function repeatGuard(
     return { skip: false };
   }
   state.count++;
-  if (state.count > SAME_READ_REPEAT_CAP) {
+  if (state.count > RUN_LOOP_CONSECUTIVE_TOOL_ERROR_CAP) {
     return {
       skip: true,
       error:
@@ -659,7 +666,7 @@ export const useAgent = defineStore("agent", {
         trace.push({
           tool,
           label: `${tool} — step ${st.n}`,
-          detail: JSON.stringify(args).slice(0, PLAN_DETAIL_CUT),
+          detail: JSON.stringify(args).slice(0, DATASET_NOTES_CUT),
           ok: outcome.ok,
           at: Date.now(),
         });
@@ -691,7 +698,7 @@ export const useAgent = defineStore("agent", {
     // history trim for the next request: system + last N turns with tool
     // payloads dropped once they leave the window
     trimmedHistory(prompt: AgentPrompts): ChatMessage[] {
-      const keep = prompt.config.historyTurns * 2 + HISTORY_WINDOW_PAD;
+      const keep = prompt.config.historyTurns * 2 + RUN_LOOP_HISTORY_WINDOW_PAD;
       const tail = this.messages.slice(-keep);
       let replaced = 0;
       const out = tail.map((m) =>
@@ -739,7 +746,7 @@ export const useAgent = defineStore("agent", {
           trace.push({
             tool: c.tool,
             label: `${c.tool} — turn cap`,
-            detail: JSON.stringify(c.arguments).slice(0, PLAN_DETAIL_CUT),
+            detail: JSON.stringify(c.arguments).slice(0, DATASET_NOTES_CUT),
             ok: false,
             at: Date.now(),
           });
@@ -751,7 +758,7 @@ export const useAgent = defineStore("agent", {
             trace.push({
               tool: c.tool,
               label: `${c.tool} — repeat refused`,
-              detail: JSON.stringify(c.arguments).slice(0, PLAN_DETAIL_CUT),
+              detail: JSON.stringify(c.arguments).slice(0, DATASET_NOTES_CUT),
               ok: false,
               at: Date.now(),
             });
@@ -765,7 +772,7 @@ export const useAgent = defineStore("agent", {
             trace.push({
               tool: c.tool,
               label: `${c.tool} — loop refused`,
-              detail: JSON.stringify(c.arguments).slice(0, PLAN_DETAIL_CUT),
+              detail: JSON.stringify(c.arguments).slice(0, DATASET_NOTES_CUT),
               ok: false,
               at: Date.now(),
             });
@@ -810,7 +817,7 @@ export const useAgent = defineStore("agent", {
             trace.push({
               tool: c.tool,
               label: `${c.tool} — oscillation stop`,
-              detail: JSON.stringify(c.arguments).slice(0, PLAN_DETAIL_CUT),
+              detail: JSON.stringify(c.arguments).slice(0, DATASET_NOTES_CUT),
               ok: false,
               at: Date.now(),
             });
@@ -855,8 +862,8 @@ export const useAgent = defineStore("agent", {
             ? (liveBadge !== ""
                 ? `${label}${liveBadge}`
                 : traceLiveSuffix(label, outcome.result))
-            : `${label} — ${outcome.error ?? ""}`.slice(0, TRACE_LABEL_CUT),
-          detail: JSON.stringify(c.arguments).slice(0, PLAN_DETAIL_CUT),
+            : `${label} — ${outcome.error ?? ""}`.slice(0, DATASET_NOTES_CUT),
+          detail: JSON.stringify(c.arguments).slice(0, DATASET_NOTES_CUT),
           ok: outcome.ok,
           at: Date.now(),
         });
@@ -943,20 +950,20 @@ export const useAgent = defineStore("agent", {
       try {
         const st = useDesignOps().getState();
         if (st.nodes.length === 0 && st.edges.length === 0) return "";
-        if (st.nodes.length > STATE_ANCHOR_SLICE || st.edges.length > STATE_ANCHOR_SLICE) {
+        if (st.nodes.length > RUN_LOOP_STATE_ANCHOR_SLICE || st.edges.length > RUN_LOOP_STATE_ANCHOR_SLICE) {
           capLog("src/services/agent.ts stateAnchor (digest slice)", {
-            cap: String(STATE_ANCHOR_SLICE),
+            cap: String(RUN_LOOP_STATE_ANCHOR_SLICE),
             nodes: st.nodes.length,
             edges: st.edges.length,
           });
         }
         const nodes = st.nodes
           .map((n) => `${n.id} ${n.classname}`)
-          .slice(0, STATE_ANCHOR_SLICE)
+          .slice(0, RUN_LOOP_STATE_ANCHOR_SLICE)
           .join(", ");
         const edges = st.edges
           .map((e) => `${e.from}->${e.to}${e.toPort ? ":" + e.toPort : ""}`)
-          .slice(0, STATE_ANCHOR_SLICE)
+          .slice(0, RUN_LOOP_STATE_ANCHOR_SLICE)
           .join(", ");
         return `${prompt.texts.stateAnchor} ${nodes || "-"} | ${edges || "-"}`;
       } catch {
@@ -1000,7 +1007,7 @@ export const useAgent = defineStore("agent", {
       try {
         const cat = useDesignOps().getCatalog();
         if (!cat.classnames.length) return "";
-        const anchorCap = ANCHOR_CAP;
+        const anchorCap = CATALOG_ANCHOR_CAP;
         const lines: string[] = [];
         let total = prompt.texts.catalogAnchor.length;
         for (const c of cat.classnames) {
@@ -1147,9 +1154,9 @@ export const useAgent = defineStore("agent", {
       this.stopRequested = false;
       const runController = new AbortController();
       this.runController = runController;
-      const repairCap = REPAIR_CAP; // unusable tool calls tolerated before stopping
+      const repairCap = RUN_LOOP_CONSECUTIVE_TOOL_ERROR_CAP; // unusable tool calls tolerated before stopping
       let repairs = 0;
-      const toolErrorCap = CONSECUTIVE_TOOL_ERROR_CAP; // consecutive failed tool calls before an
+      const toolErrorCap = RUN_LOOP_CONSECUTIVE_TOOL_ERROR_CAP; // consecutive failed tool calls before an
                               // honest stop (the live test replay loop)
       let consecErrors = 0;
       const repeatState = { lastSig: "", count: 0 }; // read-repeat guard
@@ -1338,7 +1345,7 @@ export const useAgent = defineStore("agent", {
                 roundTrace.push({
                   tool: name,
                   label: `${name} — turn cap`,
-                  detail: JSON.stringify(args).slice(0, PLAN_DETAIL_CUT),
+                  detail: JSON.stringify(args).slice(0, DATASET_NOTES_CUT),
                   ok: false,
                   at: Date.now(),
                 });
@@ -1359,7 +1366,7 @@ export const useAgent = defineStore("agent", {
                 roundTrace.push({
                   tool: name,
                   label: `${name} — repeat refused`,
-                  detail: JSON.stringify(args).slice(0, PLAN_DETAIL_CUT),
+                  detail: JSON.stringify(args).slice(0, DATASET_NOTES_CUT),
                   ok: false,
                   at: Date.now(),
                 });
@@ -1374,7 +1381,7 @@ export const useAgent = defineStore("agent", {
                   roundTrace.push({
                     tool: name,
                     label: `${name} — loop refused`,
-                    detail: JSON.stringify(args).slice(0, PLAN_DETAIL_CUT),
+                    detail: JSON.stringify(args).slice(0, DATASET_NOTES_CUT),
                     ok: false,
                     at: Date.now(),
                   });
@@ -1423,7 +1430,7 @@ export const useAgent = defineStore("agent", {
                   roundTrace.push({
                     tool: name,
                     label: `${name} — oscillation stop`,
-                    detail: JSON.stringify(args).slice(0, PLAN_DETAIL_CUT),
+                    detail: JSON.stringify(args).slice(0, DATASET_NOTES_CUT),
                     ok: false,
                     at: Date.now(),
                   });
@@ -1476,8 +1483,8 @@ export const useAgent = defineStore("agent", {
                 name;
               roundTrace.push({
                 tool: name,
-                label: outcome.ok ? traceLiveSuffix(label, outcome.result) : `${label} — ${toolError}`.slice(0, TRACE_LABEL_CUT),
-                detail: JSON.stringify(args).slice(0, PLAN_DETAIL_CUT),
+                label: outcome.ok ? traceLiveSuffix(label, outcome.result) : `${label} — ${toolError}`.slice(0, DATASET_NOTES_CUT),
+                detail: JSON.stringify(args).slice(0, DATASET_NOTES_CUT),
                 ok: outcome.ok,
                 at: Date.now(),
               });
@@ -1623,7 +1630,7 @@ export const useAgent = defineStore("agent", {
             try {
               const search = await executeTool(
                 "search_datasets",
-                { query: this.lastUserText?.slice(0, SEARCH_QUERY_CUT) ?? "" },
+                { query: this.lastUserText?.slice(0, DATASET_NOTES_CUT) ?? "" },
                 { actor: "agent", writeAllowed: false }
               );
               const rows = ((search as { result?: unknown }).result ?? []) as Array<{
@@ -1633,7 +1640,7 @@ export const useAgent = defineStore("agent", {
               if (top) {
                 const detail = await executeTool(
                   "get_dataset",
-                  { id: String(top.datasetId), from: 0, count: DATASET_PAGE_HARD_CAP },
+                  { id: String(top.datasetId), from: 0, count: RUN_LOOP_CONSECUTIVE_TOOL_ERROR_CAP },
                   { actor: "agent", writeAllowed: false }
                 );
                 const res = (detail as { result?: unknown }).result as
@@ -1902,7 +1909,7 @@ export const useAgent = defineStore("agent", {
             trace.push({
               tool: String(action.tool),
               label: `${String(action.tool)} — repeat refused`,
-              detail: JSON.stringify(action.arguments ?? {}).slice(0, PLAN_DETAIL_CUT),
+              detail: JSON.stringify(action.arguments ?? {}).slice(0, DATASET_NOTES_CUT),
               ok: false,
               at: Date.now(),
             });
@@ -1942,7 +1949,7 @@ export const useAgent = defineStore("agent", {
           trace.push({
             tool: String(action.tool),
             label: outcome.ok ? String(action.tool) : String(action.tool) + "!",
-            detail: JSON.stringify(action.arguments ?? {}).slice(0, PLAN_DETAIL_CUT),
+            detail: JSON.stringify(action.arguments ?? {}).slice(0, DATASET_NOTES_CUT),
             ok: outcome.ok,
             at: Date.now(),
           });

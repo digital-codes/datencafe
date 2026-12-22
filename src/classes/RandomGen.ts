@@ -1,4 +1,4 @@
-import { RANDOM_MAX_VALUE } from "@/services/generatedConstants";
+import { DATA_RANDOM_MAX_VALUE } from "@/services/generatedConstants";;
 // csv node class, extends DcNode
 
 import {DcNode} from "./DcNode"
@@ -106,7 +106,7 @@ export class RandomGen extends DcNode {
     for (let c=0;c<cols;c++) {
       const cl: number[] = []
       for (let r=0;r<rows;r++) {
-        cl.push(Math.random() * RANDOM_MAX_VALUE)
+        cl.push(Math.random() * DATA_RANDOM_MAX_VALUE)
       }
       const key = "COL" + String(c+1)
       dt[key] = cl

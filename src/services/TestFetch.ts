@@ -1,4 +1,4 @@
-import { HTTP_OK } from "@/services/generatedConstants";
+import { RUNTIME_HTTP_OK } from "@/services/generatedConstants";;
 /**
  * check if we can access the url without or with regular CORS settings
  * return false on cors error or other error
@@ -53,7 +53,7 @@ export default async (
   try {
     const r = await fetch(url, options);
     console.log("Status:", r.status);
-    if (r.status !== HTTP_OK) return { success: false, status: r.text() };
+    if (r.status !== RUNTIME_HTTP_OK) return { success: false, status: r.text() };
     // we have a type already set int he reques
     // let type = "json"
     // separate type handling

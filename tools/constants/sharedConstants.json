@@ -35,8 +35,8 @@
     "genesisContentCut": 140,
     "loadgeoFeatureMax": 1000,
     "notesCut": 200,
-    "datasetPageDefault": 25,
-    "datasetPageHardCap": 200
+    "pageDefault": 25,
+    "pageHardCap": 200
   },
   "provenance": {
     "noteDepthMax": 3,
@@ -78,18 +78,18 @@
     "wordCloudFallbackText": "#333333",
     "realtimeStartDelayMs": 200,
     "realtimeDeviceDefault": "12345678",
-    "uiDelayMs": 100,
-    "uiDelayMs200": 200,
-    "uiDelayMs350": 350,
-    "uiDelayMs500": 500,
-    "smallScreenBreakpoint": 996,
     "iframeCloseWaitMs": 1000,
     "panStep": 100,
     "panTranslateMin": 100,
     "panTranslateMaxX": 2000,
     "panTranslateMaxY": 1000,
     "viewportFallbackW": 800,
-    "viewportFallbackH": 400
+    "viewportFallbackH": 400,
+    "waitMs": 100,
+    "waitMs2": 200,
+    "waitMs3": 350,
+    "waitMs5": 500,
+    "shellBreakpoint": 996
   },
   "runtime": {
     "httpOk": 200
@@ -112,9 +112,9 @@
     "searchQueryCut": 200
   },
   "preview": {
-    "previewNodeItems": 10,
-    "previewRows": 5,
-    "previewGeoRows": 5,
-    "previewColumns": 12
+    "nodeItems": 10,
+    "rows": 5,
+    "geoRows": 5,
+    "columns": 12
   }
 }

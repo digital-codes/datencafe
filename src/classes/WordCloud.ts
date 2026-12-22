@@ -1,4 +1,4 @@
-import { RESIZE_DEBOUNCE_MS, WORD_CLOUD_ABORT_THRESHOLD, WORD_CLOUD_FALLBACK_TEXT, WORD_CLOUD_FONT_DIVISOR, WORD_CLOUD_MAX_FONT_PX, WORD_CLOUD_MIN_PX } from "@/services/generatedConstants";
+import { UI_RESIZE_DEBOUNCE_MS, UI_WORD_CLOUD_ABORT_THRESHOLD, UI_WORD_CLOUD_FALLBACK_TEXT, UI_WORD_CLOUD_FONT_DIVISOR, UI_WORD_CLOUD_MAX_FONT_PX, UI_WORD_CLOUD_MIN_PX } from "@/services/generatedConstants";;
 // display node class, extends DcNode
 // word cloud over a word/count DataFrame (columns word + count), drawn with
 // the vendored wordcloud2.js code (MIT, see src/vendor/wordcloud2.ts). The
@@ -72,7 +72,7 @@ function ensureObservers(): void {
           for (const cloud of liveClouds) {
             cloud.repaintIfTarget(target);
           }
-        }, RESIZE_DEBOUNCE_MS));
+        }, UI_RESIZE_DEBOUNCE_MS));
       }
     });
   }
@@ -193,8 +193,8 @@ export class WordCloud extends DcNode {
       return
     }
     // device-pixel backbuffer, CSS-scaled to the pane
-    const w = Math.max(target.clientWidth, WORD_CLOUD_MIN_PX)
-    const h = Math.max(target.clientHeight, WORD_CLOUD_MIN_PX)
+    const w = Math.max(target.clientWidth, UI_WORD_CLOUD_MIN_PX)
+    const h = Math.max(target.clientHeight, UI_WORD_CLOUD_MIN_PX)
     canvas.width = Math.floor(w * dpr)
     canvas.height = Math.floor(h * dpr)
     canvas.style.width = "100%"
@@ -208,16 +208,16 @@ export class WordCloud extends DcNode {
     // placement order spirals outward) so neighbouring words differ; every
     // entry is readable on the pane surface in light and dark mode
     const palette = [
-      resolveToken("--dc-text", WORD_CLOUD_FALLBACK_TEXT),
+      resolveToken("--dc-text", UI_WORD_CLOUD_FALLBACK_TEXT),
       resolveToken("--dc-primary", "#3880ff"),
       resolveToken("--dc-accent", "#2f6f4f"),
       resolveToken("--dc-secondary", "#3dc2ff"),
-    ].map((c) => (c === "" ? WORD_CLOUD_FALLBACK_TEXT : c))
+    ].map((c) => (c === "" ? UI_WORD_CLOUD_FALLBACK_TEXT : c))
     const maxCount = Math.max(...list.map(([, c]) => c))
     // area-based font scale so the cloud uses the rectangular pane: the
     // largest word targets ~1/3 of the pane diagonal, mid counts follow a
     // sub-linear curve (sqrt-ish) for a denser, better-spread cloud
-    const maxFont = Math.max(WORD_CLOUD_MAX_FONT_PX, Math.floor(Math.sqrt(w * h) / WORD_CLOUD_FONT_DIVISOR))
+    const maxFont = Math.max(UI_WORD_CLOUD_MAX_FONT_PX, Math.floor(Math.sqrt(w * h) / UI_WORD_CLOUD_FONT_DIVISOR))
     let colorIdx = 0
 
     WordCloudLib(canvas as any, {
@@ -257,7 +257,7 @@ export class WordCloud extends DcNode {
       fontFamily: "sans-serif",
       drawOutOfBound: false,
       shrinkToFit: true,
-      abortThreshold: WORD_CLOUD_ABORT_THRESHOLD,
+      abortThreshold: UI_WORD_CLOUD_ABORT_THRESHOLD,
     })
   }
   msgOn(x: string, y: string) {
@@ -289,8 +289,8 @@ repaintIfTarget(el: HTMLElement): void {
   // detached pane (keep-alive deactivate): keep the state, wait for the
   // re-activation size change — never clear it, or nothing redraws later
   if (!el.isConnected) return;
-  const w = Math.max(el.clientWidth, WORD_CLOUD_MIN_PX)
-  const h = Math.max(el.clientHeight, WORD_CLOUD_MIN_PX)
+  const w = Math.max(el.clientWidth, UI_WORD_CLOUD_MIN_PX)
+  const h = Math.max(el.clientHeight, UI_WORD_CLOUD_MIN_PX)
   if (Math.abs(w - this.lastW) < 2 && Math.abs(h - this.lastH) < 2) return;
   this.draw(el, this.lastList);
 }

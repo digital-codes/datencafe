@@ -8,115 +8,115 @@ ini_set('display_errors', '0');
 
 final class Shared {
     // agent
-    public const S_MAX_MESSAGES = 32;
-    public const S_MAX_CHARS_TOTAL = 120000;
-    public const S_MAX_TOOLS = 16;
-    public const S_DEFAULT_TIMEOUT = 180;
-    public const S_LOCAL_TIMEOUT = 300;
-    public const S_ATTEMPT_MIN_BUDGET = 25;
-    public const S_CONNECT_TIMEOUT = 10;
-    public const S_UPSTREAM_ERROR_DETAIL_CUT = 400;
-    public const S_DEBUG_DETAIL_CUT = 400;
-    public const S_DEBUG_SUMMARY_CUT = 200;
-    public const S_FALLBACK_PAUSE_SECONDS = 3;
-    public const S_MODEL_ID_PATTERN_MAX_LEN = 64;
+    public const S_AGENT_MAX_MESSAGES = 32;
+    public const S_AGENT_MAX_CHARS_TOTAL = 120000;
+    public const S_AGENT_MAX_TOOLS = 16;
+    public const S_AGENT_DEFAULT_TIMEOUT = 180;
+    public const S_AGENT_LOCAL_TIMEOUT = 300;
+    public const S_AGENT_ATTEMPT_MIN_BUDGET = 25;
+    public const S_AGENT_CONNECT_TIMEOUT = 10;
+    public const S_AGENT_UPSTREAM_ERROR_DETAIL_CUT = 400;
+    public const S_AGENT_DEBUG_DETAIL_CUT = 400;
+    public const S_AGENT_DEBUG_SUMMARY_CUT = 200;
+    public const S_AGENT_FALLBACK_PAUSE_SECONDS = 3;
+    public const S_AGENT_MODEL_ID_PATTERN_MAX_LEN = 64;
 
     // runLoop
-    public const S_STATE_ANCHOR_SLICE = 40;
-    public const S_STATE_ANCHOR_MAX_CHARS = 700;
-    public const S_SAME_READ_REPEAT_CAP = 3;
-    public const S_REPAIR_CAP = 2;
-    public const S_CONSECUTIVE_TOOL_ERROR_CAP = 3;
-    public const S_HISTORY_WINDOW_PAD = 4;
+    public const S_RUN_LOOP_STATE_ANCHOR_SLICE = 40;
+    public const S_RUN_LOOP_STATE_ANCHOR_MAX_CHARS = 700;
+    public const S_RUN_LOOP_SAME_READ_REPEAT_CAP = 3;
+    public const S_RUN_LOOP_REPAIR_CAP = 2;
+    public const S_RUN_LOOP_CONSECUTIVE_TOOL_ERROR_CAP = 3;
+    public const S_RUN_LOOP_HISTORY_WINDOW_PAD = 4;
 
     // catalog
-    public const S_ANCHOR_CAP = 6000;
-    public const S_INFO_BOUND = 300;
-    public const S_FUNCTION_BOUND = 420;
-    public const S_BRIEF_BOUND = 110;
-    public const S_DETAIL_LINE_BOUND = 800;
+    public const S_CATALOG_ANCHOR_CAP = 6000;
+    public const S_CATALOG_INFO_BOUND = 300;
+    public const S_CATALOG_FUNCTION_BOUND = 420;
+    public const S_CATALOG_BRIEF_BOUND = 110;
+    public const S_CATALOG_DETAIL_LINE_BOUND = 800;
 
     // dataset
-    public const S_RESOURCE_TITLE_CUT = 120;
-    public const S_RESOURCE_NAME_CUT = 100;
-    public const S_GENESIS_CONTENT_CUT = 140;
-    public const S_LOADGEO_FEATURE_MAX = 1000;
-    public const S_NOTES_CUT = 200;
+    public const S_DATASET_RESOURCE_TITLE_CUT = 120;
+    public const S_DATASET_RESOURCE_NAME_CUT = 100;
+    public const S_DATASET_GENESIS_CONTENT_CUT = 140;
+    public const S_DATASET_LOADGEO_FEATURE_MAX = 1000;
+    public const S_DATASET_NOTES_CUT = 200;
     public const S_DATASET_PAGE_DEFAULT = 25;
     public const S_DATASET_PAGE_HARD_CAP = 200;
 
     // provenance
-    public const S_NOTE_DEPTH_MAX = 3;
-    public const S_NOTE_LIST_CUT = 50;
+    public const S_PROVENANCE_NOTE_DEPTH_MAX = 3;
+    public const S_PROVENANCE_NOTE_LIST_CUT = 50;
 
     // misc
-    public const S_PLAN_DETAIL_CUT = 80;
-    public const S_TRACE_LABEL_CUT = 60;
-    public const S_BACKEND_FAILURE_PEEK = 400;
-    public const S_LIVE_SEARCH_TITLE_CUT = 120;
+    public const S_MISC_PLAN_DETAIL_CUT = 80;
+    public const S_MISC_TRACE_LABEL_CUT = 60;
+    public const S_MISC_BACKEND_FAILURE_PEEK = 400;
+    public const S_MISC_LIVE_SEARCH_TITLE_CUT = 120;
 
     // http
-    public const S_OK = 200;
-    public const S_BAD_REQUEST = 400;
-    public const S_UNAUTHORIZED = 401;
-    public const S_FORBIDDEN = 403;
-    public const S_PAYLOAD_TOO_LARGE = 413;
-    public const S_UNPROCESSABLE = 422;
-    public const S_TOO_MANY_REQUESTS = 429;
-    public const S_SERVER_ERROR = 500;
-    public const S_BAD_GATEWAY = 502;
-    public const S_UNAVAILABLE = 503;
+    public const S_HTTP_OK = 200;
+    public const S_HTTP_BAD_REQUEST = 400;
+    public const S_HTTP_UNAUTHORIZED = 401;
+    public const S_HTTP_FORBIDDEN = 403;
+    public const S_HTTP_PAYLOAD_TOO_LARGE = 413;
+    public const S_HTTP_UNPROCESSABLE = 422;
+    public const S_HTTP_TOO_MANY_REQUESTS = 429;
+    public const S_HTTP_SERVER_ERROR = 500;
+    public const S_HTTP_BAD_GATEWAY = 502;
+    public const S_HTTP_UNAVAILABLE = 503;
 
     // genesis
-    public const S_MEMORY_FLOOR_MB = 1024;
-    public const S_PAUSE_MICROS = 250000;
-    public const S_RECORD_CAP = 250000;
-    public const S_VALUE_LIMIT = 40000;
-    public const S_CODE_KEINE_OBJEKTE = 104;
-    public const S_CODE_ZU_GROSS = 98;
+    public const S_GENESIS_MEMORY_FLOOR_MB = 1024;
+    public const S_GENESIS_PAUSE_MICROS = 250000;
+    public const S_GENESIS_RECORD_CAP = 250000;
+    public const S_GENESIS_VALUE_LIMIT = 40000;
+    public const S_GENESIS_CODE_KEINE_OBJEKTE = 104;
+    public const S_GENESIS_CODE_ZU_GROSS = 98;
 
     // ui
-    public const S_DELAY_TIMER_MS = 1000;
-    public const S_RESIZE_DEBOUNCE_MS = 250;
-    public const S_WORD_CLOUD_MIN_PX = 120;
-    public const S_WORD_CLOUD_MAX_FONT_PX = 18;
-    public const S_WORD_CLOUD_FONT_DIVISOR = 3.2;
-    public const S_WORD_CLOUD_ABORT_THRESHOLD = 3000;
-    public const S_WORD_CLOUD_FALLBACK_TEXT = '#333333';
-    public const S_REALTIME_START_DELAY_MS = 200;
-    public const S_REALTIME_DEVICE_DEFAULT = '12345678';
-    public const S_UI_DELAY_MS = 100;
-    public const S_UI_DELAY_MS200 = 200;
-    public const S_UI_DELAY_MS350 = 350;
-    public const S_UI_DELAY_MS500 = 500;
-    public const S_SMALL_SCREEN_BREAKPOINT = 996;
-    public const S_IFRAME_CLOSE_WAIT_MS = 1000;
-    public const S_PAN_STEP = 100;
-    public const S_PAN_TRANSLATE_MIN = 100;
-    public const S_PAN_TRANSLATE_MAX_X = 2000;
-    public const S_PAN_TRANSLATE_MAX_Y = 1000;
-    public const S_VIEWPORT_FALLBACK_W = 800;
-    public const S_VIEWPORT_FALLBACK_H = 400;
+    public const S_UI_DELAY_TIMER_MS = 1000;
+    public const S_UI_RESIZE_DEBOUNCE_MS = 250;
+    public const S_UI_WORD_CLOUD_MIN_PX = 120;
+    public const S_UI_WORD_CLOUD_MAX_FONT_PX = 18;
+    public const S_UI_WORD_CLOUD_FONT_DIVISOR = 3.2;
+    public const S_UI_WORD_CLOUD_ABORT_THRESHOLD = 3000;
+    public const S_UI_WORD_CLOUD_FALLBACK_TEXT = '#333333';
+    public const S_UI_REALTIME_START_DELAY_MS = 200;
+    public const S_UI_REALTIME_DEVICE_DEFAULT = '12345678';
+    public const S_UI_IFRAME_CLOSE_WAIT_MS = 1000;
+    public const S_UI_PAN_STEP = 100;
+    public const S_UI_PAN_TRANSLATE_MIN = 100;
+    public const S_UI_PAN_TRANSLATE_MAX_X = 2000;
+    public const S_UI_PAN_TRANSLATE_MAX_Y = 1000;
+    public const S_UI_VIEWPORT_FALLBACK_W = 800;
+    public const S_UI_VIEWPORT_FALLBACK_H = 400;
+    public const S_UI_WAIT_MS = 100;
+    public const S_UI_WAIT_MS2 = 200;
+    public const S_UI_WAIT_MS3 = 350;
+    public const S_UI_WAIT_MS5 = 500;
+    public const S_UI_SHELL_BREAKPOINT = 996;
 
     // runtime
-    public const S_HTTP_OK = 200;
+    public const S_RUNTIME_HTTP_OK = 200;
 
     // data
-    public const S_DFMATH_PREVIEW_ROWS = 20;
-    public const S_DFMATH_UPDATE_DELAY_MS = 50;
-    public const S_RANDOM_MAX_VALUE = 100;
-    public const S_AGENT_TASKS_BOUND = 50;
-    public const S_AGENT_TASK_CUT = 500;
-    public const S_AGENT_REPLY_CUT = 4000;
-    public const S_SEARCH_KEYS_PREVIEW = 12;
-    public const S_SNIFF_PEEK_BYTES = 4000;
-    public const S_SEARCH_RELATED_ROWS = 6;
-    public const S_SEARCH_ROWS_DEFAULT = 50;
-    public const S_SEARCH_FACET_ROWS = 25;
-    public const S_BBOX_PAGES_MAX = 10;
-    public const S_BBOX_PAGES_DEFAULT = 5;
-    public const S_SEARCH_HISTORY_CAP = 512;
-    public const S_SEARCH_QUERY_CUT = 200;
+    public const S_DATA_DFMATH_PREVIEW_ROWS = 20;
+    public const S_DATA_DFMATH_UPDATE_DELAY_MS = 50;
+    public const S_DATA_RANDOM_MAX_VALUE = 100;
+    public const S_DATA_AGENT_TASKS_BOUND = 50;
+    public const S_DATA_AGENT_TASK_CUT = 500;
+    public const S_DATA_AGENT_REPLY_CUT = 4000;
+    public const S_DATA_SEARCH_KEYS_PREVIEW = 12;
+    public const S_DATA_SNIFF_PEEK_BYTES = 4000;
+    public const S_DATA_SEARCH_RELATED_ROWS = 6;
+    public const S_DATA_SEARCH_ROWS_DEFAULT = 50;
+    public const S_DATA_SEARCH_FACET_ROWS = 25;
+    public const S_DATA_BBOX_PAGES_MAX = 10;
+    public const S_DATA_BBOX_PAGES_DEFAULT = 5;
+    public const S_DATA_SEARCH_HISTORY_CAP = 512;
+    public const S_DATA_SEARCH_QUERY_CUT = 200;
 
     // preview
     public const S_PREVIEW_NODE_ITEMS = 10;

@@ -1,4 +1,4 @@
-import { LOADGEO_FEATURE_MAX } from "@/services/generatedConstants";
+import { DATASET_LOADGEO_FEATURE_MAX } from "@/services/generatedConstants";;
 // csv node class, extends DcNode
 
 import { DcNode } from "./DcNode"
@@ -162,7 +162,7 @@ export class LoadGeo extends DcNode {
     }
     // features beyond the cap are truncated (stale "first 50" comment gone)
     const features = data.features;
-    const maxFeatures = LOADGEO_FEATURE_MAX;
+    const maxFeatures = DATASET_LOADGEO_FEATURE_MAX;
     if (features.length > maxFeatures) {
       data.features = features.slice(0, maxFeatures);
       alert(`Only first ${maxFeatures} features are loaded.`);

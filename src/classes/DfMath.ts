@@ -12,7 +12,7 @@
 import { DcNode } from "./DcNode"
 import { NodeSpec } from '@/services/GlobalDefs';
 import { DelayTimer } from "@/services/DelayTimer"
-import { DFMATH_PREVIEW_ROWS, DFMATH_UPDATE_DELAY_MS } from "@/services/generatedConstants"
+import { DATA_DFMATH_PREVIEW_ROWS, DATA_DFMATH_UPDATE_DELAY_MS } from "@/services/generatedConstants";
 import { StorageTypes } from "@/services/GlobalDefs";
 import type { Row } from "dflib";
 import { DataSpecs } from "./DcNode"
@@ -351,7 +351,7 @@ export class DfOps extends DcNode {
     // line 3: single-column conversion — integer columns never propose
     // round/floor/ceil (owner rule)
     const looksNumeric = (col: string): boolean => {
-      const vals = (ctx.sparse as any[]).slice(0, DFMATH_PREVIEW_ROWS)
+      const vals = (ctx.sparse as any[]).slice(0, DATA_DFMATH_PREVIEW_ROWS)
         .map((r) => r[col])
         .filter((v) => v !== undefined && v !== null && String(v).trim() !== "")
       if (vals.length === 0) return false
@@ -411,7 +411,7 @@ export class DfOps extends DcNode {
     // opportunity — an import may attach the signal AFTER the upstream
     // published, so the next tick could be far away (generator period)
     if (Array.isArray(this.config.options) && this.config.options.length === 0) {
-      setTimeout(() => { void this.updated(String(x)); }, DFMATH_UPDATE_DELAY_MS);
+      setTimeout(() => { void this.updated(String(x)); }, DATA_DFMATH_UPDATE_DELAY_MS);
     }
   }
   msgOff(x: string, y?: string) {

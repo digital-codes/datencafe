@@ -1,4 +1,4 @@
-import { REALTIME_DEVICE_DEFAULT, REALTIME_START_DELAY_MS } from "@/services/generatedConstants";
+import { UI_REALTIME_DEVICE_DEFAULT, UI_REALTIME_START_DELAY_MS } from "@/services/generatedConstants";;
 /**
  * @file RealTime.ts
  * @description This file defines the `RealTime` class, which extends the `DcNode` class. 
@@ -85,7 +85,7 @@ export class RealTime extends DcNode {
           id: "device",
           type: "string",
           label: "Device",
-          value: REALTIME_DEVICE_DEFAULT,
+          value: UI_REALTIME_DEVICE_DEFAULT,
         },
         {
           id: "pwd",
@@ -168,7 +168,7 @@ export class RealTime extends DcNode {
     if (this.socket && (this.socket.readyState === WebSocket.OPEN)) {
       DcNode.print("Already connected")
       await this.stop();
-      await DelayTimer(REALTIME_START_DELAY_MS)
+      await DelayTimer(UI_REALTIME_START_DELAY_MS)
     }
 
     if (!DcNode.providers.exists(this.id)) {
