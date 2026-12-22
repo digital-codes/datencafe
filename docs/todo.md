@@ -66,6 +66,29 @@
   `npm ci` to rebuild from the lockfile. A global npm 11 upgrade would
   also fix it but needs root (global prefix is root-owned).
 
+- **POI-ignored diagnosis (deployment session 2026-12-22 17:23, "schulen"
+  on karlsruhe)**: three stacked findings from the relay log + Postgres —
+  (1) ROOT CAUSE of "points of interests ignored": the user's persisted
+  STRUCTURED chip narrowed the DB-scope search
+  (`agentTools.ts:534 raw.filter(isStructuredMime(row.mimetype))`) and
+  the ka-tp "Points of Interest - Schulen" rows have EMPTY mimetype
+  (dcaf.datasets: mimetype IS NULL for many ka-tp rows) -> isStructured
+  Mime("") = false -> the 10 found POI rows were silently dropped to []
+  — the model never saw them and drifted into live-portal searches
+  (govdata UUIDs, Regensburg noise). (2) the explorative overview is
+  broken: search with `facets=1` + empty query answers results=0 with NO
+  facet counts (the search stage expects an overview). (3) the pending
+  design-snapshot (1.7) fires per-turn deltas and even pushes an
+  EMPTY-state snapshot on a fresh session — needs: skip empty-state
+  snapshot, replace older snapshots in history, set the fingerprint
+  baseline at run start. Follow-ups: (a) DB-scope structured narrowing
+  must answer honestly when it drops EVERYTHING (echo the narrowing +
+  count 0 + suggest removing the chip), (b) pgImport/__or agentTools
+  fallback classification for empty-mimetype rows via the resource URL
+  suffix (.geojson/.csv/...), (c) facets-overview must answer with facet
+  counts on empty queries, (d) snapshot fixes above — candidates to fold
+  into reduce-agent-read-redundancy (pending).
+
 - **vite CVE-2026-140097 (critical, dev-server RCE) — PATCHED
   2026-12-22**: vite 8.4.2 -> 8.4.5 (pinned exact; @vitejs/plugin-vue and
   vitest dedupe the new version; gates green: vue-tsc, vitest 593/7,
