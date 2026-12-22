@@ -51,9 +51,9 @@ refusal templates), `prompts.de.json` (user-facing untouched).
 3. **getState slimming** — `designOps.getState()` keeps the store-shaped
    data for the app, but the AGENT answer is shaped in the tool result
    path: drop `sigs` + `specs` when empty, drop per-option `label`/
-   `type`, journal tail 8 -> 3. Realized as a `getStateForModel()`
-   helper in the agentTools execute (the WorkFlow sink stays full for
-   the pane).
+   `type`, drop the journal field ENTIRELY (7. — the journal stays the
+   app history). Realized as a `getStateForModel()` helper in the
+   agentTools execute (the WorkFlow sink stays full for the pane).
 4. **Budget tightening** — prompts `config`: `maxChars` 60000 -> 45000,
    `historyTurns` 12 -> 8 (window 20 messages); with a 9.3k system block
    the trim loop stays active at ~35k content wires — stale reads fall
@@ -61,6 +61,28 @@ refusal templates), `prompts.de.json` (user-facing untouched).
 5. **Teaching alignment** — anchor header + `contractReady`/`storeUnchanged`
    templates share one wording family; the catalog tool description adds
    "ONCE per class per run".
+6. **Harness-refreshed state on design deltas** (owner requirement
+   2026-12-22: "prior to each planning session current flow state should
+   be requested; user modifications are async") — the anchor re-states
+   ids/edges every turn, but option currents arrive only when the model
+   CALLS getState, and a stale getState in history can mislead it. The
+   run loop keeps `designFingerprint(useDesignOps().getState())` after
+   each turn; on a delta — user canvas edit (journal length/actor or
+   fingerprint drift) OR agent write — the NEXT wire gains ONE hidden
+   context message with the slim state snapshot (1.4 shape), and the
+   unchanged-read budget resets. This extends the existing
+   `statusDirty`/journal-length detection (which today only feeds the
+   relay debug log).
+7. **Journal + revertDesign out of the model surface** (owner decision
+   2026-12-22: "the user could delete things by his own or by precise
+   specification; history handling is not mandatory") — the
+   `revertDesign` tool disappears from the registry, the journal tail
+   disappears from `getState` (0 entries) and the system prompt
+   ("journal is session-scoped" line reworded); chat revert requests
+   answer with plan-card removals or precise direct ops
+   (removeNode/removeEdge by id/name; configureNode for option fixes).
+   The journal itself remains an APP feature (toolbox undo, executor
+   journal+undo, single change journal) — untouched.
 
 ## Risks / Trade-offs
 

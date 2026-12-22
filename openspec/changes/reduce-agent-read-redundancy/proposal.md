@@ -34,8 +34,8 @@ came from the owner's follow-up of the same session). Hard evidence from the las
   meaningful after changes).
 - **getState slimming** (model-facing answer only): drop `sigs`/`specs`
   from nodes with no data, drop per-option `label`/`type` display
-  strings (model uses ids/currents), journal tail 8 -> 3 entries. The
-  answer stays count-bounded, never mid-text cut.
+  strings (model uses ids/currents), drop the journal field entirely
+  (owner decision). The answer stays count-bounded, never mid-text cut.
 - **Context budget tightening**: `maxChars` 60000 -> 45000 and
   `historyTurns` 12 -> 8 so stale tool payloads actually evict;
   `trimmedHistory` evicts wrapped tool results (older-than-window
@@ -69,11 +69,10 @@ came from the owner's follow-up of the same session). Hard evidence from the las
 ### Modified Capabilities
 
 - `agent-assistant`: Bounded context and budget (state slimming, tighter
-  context ceiling, eviction), Small-model run discipline (per-run
-  store-read budget + cached-contract refusal), Catalog fidelity
-  (once-per-class detail with refusal note), Operation history and revert
-  (chat-level revert via precise removal instructions; the assistant
-  revert tool is retired).
+  context ceiling, active eviction), Small-model run discipline (per-run
+  store-read budget + cached-contract refusal + state refresh on design
+  deltas), Operation history and revert (chat-level revert via precise
+  removal instructions; the assistant revert tool is retired).
 
 ## Impact
 

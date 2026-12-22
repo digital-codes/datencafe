@@ -174,8 +174,9 @@ request; tool results are never truncated mid-text.
   the standard ui metadata only
 - **THEN** the getState answer omits the empty signal/spec arrays and
   the per-option label/type display strings, keeps every option id and
-  its current value, and keeps the journal tail bounded (3 entries)
-  — count-bounded, never mid-text truncated
+  its current value, and carries NO journal entries (the journal remains
+  app-level undo/toolbox history) — count-bounded, never mid-text
+  truncated
 
 #### Scenario: Stale read payloads evict from the wire
 - **WHEN** a read-heavy run keeps tool results well under the char

@@ -77,9 +77,11 @@
 ## 4. Docs + handoff
 
 - [ ] 4.1 docs/agent-assistant.md: run-discipline section gains the
-  store-read budget + contract-cache contract; context section notes the
-  45000/8 budget; tool reference (docs/agent-tools.md) notes the cached
-  getCatalog and slim getState entries.
+  store-read budget + contract-cache contract + state refresh on
+  deltas; context section notes the 45000/8 budget; tool reference
+  (docs/agent-tools.md) marks revertDesign RETIRED from the model
+  surface (15 tools) and notes the cached getCatalog + slim
+  journal-free getState entries.
 - [ ] 4.2 docs/todo.md record; spec sync (agent-assistant "Small-model
   run discipline" + "Bounded context and budget" MODIFIED) before
   archive; docs crosscheck (no stale 60000/12-budget claims).
