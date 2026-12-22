@@ -38,6 +38,18 @@
   CUT content (wire trim, digest bounds, page caps, truncate, budget
   stop, relay size caps), not the read-context contract.
 
+- **REGRESSION round (live fatal Shared::S_AGENT_ATTEMPT_MIN_BUDGET,
+  owner 2026-12-22)**: the final pure-key regeneration had dropped group
+  prefixes from the PHP bindings while call sites kept S_AGENT_* — php -l
+  passes, the fatal only fires at runtime. Fixed: group prefixes RESTORED
+  with a uniqueness guard (the generator now throws on duplicate names);
+  ALL consumers re-mapped once via the generator-rule rename (old pure
+  name -> SNAKE(group_key)); dataset-page and related/facet semantics
+  verified. RUNTIME evidence now required for php changes: php -r
+  constant asserts + the /tmp/opencode/mistral-relay php -S sandbox
+  (200 through agentChat incl. the temperature-3051 retry; two mock
+  captures: req1 temperature 0.5 -> req2 dropped).
+
 - **Named-constants rule (owner, global) — APPLIED 2026-12-22**: no
   literal constants anywhere (any language); every value named in a
   project constants module; cross-language (PHP+TS) values derive from
