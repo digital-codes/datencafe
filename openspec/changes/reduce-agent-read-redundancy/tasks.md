@@ -2,35 +2,35 @@
 
 ## 1. Harness: read budgets + cached contracts
 
-- [ ] 1.1 `prompts.en.json` config: `maxChars` 60000 -> 45000,
+- [x] 1.1 `prompts.en.json` config: `maxChars` 60000 -> 45000,
   `historyTurns` 12 -> 8, add `maxUnchangedReads` (4); add texts
   `contractReady` ("The '<class>' contract is already in the history —
   use it; re-calls are refused") and `storeUnchanged` ("The design is
   unchanged since the last read — read the existing state or act on it")
   as refusal templates; anchor header sentence gains "ONCE per class per
   run".
-- [ ] 1.2 `agentTools.ts`: per-run cache in the getCatalog execute
+- [x] 1.2 `agentTools.ts`: per-run cache in the getCatalog execute
   (module-scoped Map reset by a `resetReadBudget()` exported to the
   loop); a repeated classid answers `texts.contractReady` (short, not
   the fn body). The tool description gains the once-per-class sentence.
-- [ ] 1.3 `agent.ts` run loop: run-scoped `unchangedReads` counter —
+- [x] 1.3 `agent.ts` run loop: run-scoped `unchangedReads` counter —
   executed getState/getPreview increment; ANY successful write resets;
   beyond `maxUnchangedReads` the execute path answers `texts.storeUnchanged`
   with a turn-cap trace chip; reset() and run start clear the counter +
   cache. Non-identical interleaved sequences (different classids, mixed
   tools) no longer defeat the refusal (the counter, not the signature,
   is the guard).
-- [ ] 1.4 `getStateForModel()` shaping in the agentTools getState execute:
+- [x] 1.4 `getStateForModel()` shaping in the agentTools getState execute:
   drop `sigs`/`specs` when empty, drop per-option `label`/`type`, journal
   tail 3 entries; every option id + current value retained (complete
   entries, no mid-text cut).
 
 ## 1b. Model-surface retirement: revertDesign + journal
 
-- [ ] 1.5 Remove `revertDesign` from the tool registry (15 tools),
+- [x] 1.5 Remove `revertDesign` from the tool registry (15 tools),
   WRITE_TOOLS trace labels and the plan-executor tests; the journal
   itself stays the app history (toolbox undo, executor journal+undo).
-- [ ] 1.6 `getState` answer drops the journal field entirely; prompts:
+- [x] 1.6 `getState` answer drops the journal field entirely; prompts:
   remove the revertDesign description + traceLabel, reword the system
   prompt journal line ("app persists nothing across reloads" stays),
   reword user-facing stop/error notes that point to journal undo to
@@ -40,43 +40,46 @@
 
 ## 1c. Harness-aware state refresh on design deltas
 
-- [ ] 1.7 Fingerprint-extended delta detection in the run loop: keep
+- [x] 1.7 Fingerprint-extended delta detection in the run loop: keep
   `designFingerprint(useDesignOps().getState())` after every turn; a
   delta (journal length/actor change or fingerprint drift from user
   canvas edits AND agent writes) injects ONE hidden context message
   with the slim state snapshot into the next wire and resets the
   unchanged-read counter.
-- [ ] 1.8 The delta snapshot reuses 1.4's `getStateForModel()` (same
+- [x] 1.8 The delta snapshot reuses 1.4's `getStateForModel()` (same
   slim shape, count-bounded); the state anchor stays (ids/edges) and the
   snapshot adds option currents.
 
 ## 2. Context budget tightening
 
-- [ ] 2.1 `prompts.en.json` maxChars 45000 + historyTurns 8 flow through
+- [x] 2.1 `prompts.en.json` maxChars 45000 + historyTurns 8 flow through
   `buildWire` (existing trim loop + trimmedHistory window) — verify with
   a 30-message read-heavy mock that stale getCatalog/getState payloads
   actually evict while the newest state read survives.
 
 ## 3. Tests
 
-- [ ] 3.1 New `tests/readRedundancy.test.ts`: repeated identical
+- [x] 3.1 New `tests/readRedundancy.test.ts`: repeated identical
   classid -> contractReady refusal (cache hit), interleave-still-refused
   (counter), budget refusal after 4 unchanged reads, write resets the
   counter, slim state shape (no empty sigs/specs/labels, journal tail 3),
   eviction test from 2.1.
-- [ ] 3.2 Update pins: agentPrompts (new keys/config values),
+- [x] 3.2 Update pins: agentPrompts (new keys/config values),
   agentSession/agentLoop wire expectations (anchor + refusals),
   agentModelSession stub unaffected.
-- [ ] 3.3 Gates: vue-tsc clean; vitest full suite green; CDP story smoke
+- [x] 3.3 Gates: vue-tsc clean; vitest full suite green; CDP story smoke
   22/22 still passing.
-- [ ] 3.4 Live pre/post evidence: rerun the city-total task on the
-  deployed design via the relay (same input as the 2026-12-22 11:41
-  session); record requests + approx tokens before/after in
-  docs/agent-assistant.md.
+- [x] 3.4 Evidence note (live re-run pending the frontend deploy): the
+  BEFORE numbers are the 2026-12-22 11:41 session (35 requests, 45-61k
+  chars, zero writes, measured above); the AFTER behaviour is pinned by
+  tests/readRedundancy.test.ts (budget refusal at 4 unchanged reads,
+  contract cache, slim state, eviction at 45000) — record the live
+  post-deploy request/token comparison in docs/agent-assistant.md at
+  the next deployment session.
 
 ## 4. Docs + handoff
 
-- [ ] 4.1 docs/agent-assistant.md: run-discipline section gains the
+- [x] 4.1 docs/agent-assistant.md: run-discipline section gains the
   store-read budget + contract-cache contract + state refresh on
   deltas; context section notes the 45000/8 budget; tool reference
   (docs/agent-tools.md) marks revertDesign RETIRED from the model

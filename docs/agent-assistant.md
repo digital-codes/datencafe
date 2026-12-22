@@ -305,6 +305,29 @@ zero server-side session state.
   with a different model an honest switch note ("… weiter mit {model}")
   appears (new `modelSwitched` prompt text, de/en).
 
+## Run-discipline budgets: read redundancy + state refresh (2026-12-22)
+
+- **Unchanged-design read budget** (`maxUnchangedReads`, default 4):
+  `getState`/`getPreview` executions with no successful write in between
+  are refused past the budget with a short note; ANY successful write
+  resets the counter. This closes the read-only loops (a real
+  mistral-5-0-nano session re-read the store ~9x and burned ~175k tokens
+  ending with zero writes).
+- **Per-class contract cache**: a repeated `getCatalog {classid}` for an
+  already-served class is refused (the fn: contract already rides the
+  history) — ONCE per class per run.
+- **Slim model-facing state**: the `getState` answer drops empty
+  `sigs`/`specs`, per-option label/type display strings and the journal
+  (the journal remains the app's undo history; `revertDesign` is RETIRED
+  from the model surface — removals ride precise removeNode/removeEdge
+  instructions by id/name).
+- **State refresh on design deltas**: user canvas edits are async; the
+  harness fingerprints the design per turn (journal length extended by
+  `designFingerprint`) and injects ONE hidden slim state snapshot per
+  delta into the next wire, resetting the read budget.
+- **Tighter context**: `maxChars` 45000, `historyTurns` 8 — stale tool
+  payloads evict in read-heavy runs instead of riding every request.
+
 ## Mistral REMOTE tier support (owner decision, 2026-12-21)
 
 - The deployment's `[REMOTE]` section serves `https://api.mistral.ai`

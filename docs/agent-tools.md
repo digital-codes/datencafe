@@ -35,18 +35,20 @@ in `agent.ts`; turn-cap logic in the native tool path of `send()`.
 
 ### 2.1 Reads on the design
 
-- **getCatalog** — two-tier node catalog. Without arguments: the BRIEF
-  digest of every implemented class (`id [group] label: short info`,
-  bounded 110 chars, no fn text) plus input port kinds and output kind.
-  With `classid: string`: that one class's FULL entry including the
-  bounded `function` (fn:) contract. Unknown classid fails with the
-  registered ids. Source: `WorkFlow.vue catalogEntries()`,
+- **getCatalog** — two-tier node catalog, CACHED per class per run.
+  Without arguments: the BRIEF digest of every implemented class
+  (bounded 110-char lines, no fn text) plus input port kinds and output
+  kind. With `classid: string`: that one class's FULL entry including
+  the bounded `function` (fn:) contract — ONCE per class; a repeat is
+  refused (the contract already rides the history). Unknown classid
+  fails with the registered ids. Source: `WorkFlow.vue catalogEntries()`,
   `designOps.ts boundCatalogBrief/boundCatalogInfo/boundCatalogFunction`.
-- **getState** — live pipeline state: real node ids + classnames,
-  per-node option values/currents, warnings (load failures, label
-  misuse), edges (id, from/to/port), journal tail. The state anchor in
-  the system prompt restates the same ids each turn
-  (`agent.ts stateAnchor`).
+- **getState** — live pipeline state, model-facing SLIM: real node ids
+  + classnames, per-node option ids + current values (no label/type
+  display strings, no empty sigs/specs, NO journal), warnings (load
+  failures, label misuse), edges. The state anchor restates the ids
+  each turn; the harness injects a fresh slim snapshot whenever the
+  design changed (user or agent edits).
 - **getPreview** — first 5 rows (10 items) of a node's stored data with
   inferred column names and dtypes; geo FeatureCollections preview
   feature properties. Bounded preview is the context contract, not a
@@ -100,8 +102,10 @@ with the actor, undoable step by step
   plan-card step since 2026-12-21.
 - **removeEdge** — remove ONE edge by id or by from/to pair; valid
   plan-card step.
-- **revertDesign** — pop the last N journal entries in reverse (the
-  chat-level undo: "discard the last step").
+- ~~revertDesign~~ **RETIRED from the model surface** (2026-12-22; owner
+  decision — history handling is not the model's job): removals ride
+  precise `removeNode`/`removeEdge` instructions by id/name; the
+  toolbar journal/undo stays with the user.
 
 ### 2.4 Skills layer
 

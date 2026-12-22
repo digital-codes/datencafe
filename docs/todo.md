@@ -38,6 +38,23 @@
   CUT content (wire trim, digest bounds, page caps, truncate, budget
   stop, relay size caps), not the read-context contract.
 
+- **reduce-agent-read-redundancy — APPLIED 2026-12-22 (await archive +
+  deploy)**: read-only loop closure for the 11:41 nano session evidence.
+  Applied: per-run unchanged-design read budget (maxUnchangedReads 4,
+  writes reset), cached once-per-class getCatalog contracts with the
+  contractReady refusal, slim journal-free getState (labels/types/sigs/
+  specs/journal out of the model answer), context 45000/8 with active
+  eviction, revertDesign retired from the model surface (15 tools;
+  chat reverts ride precise removeNode/removeEdge by id/name; the
+  toolbar journal/undo untouched), harness-refreshed slim state
+  snapshot on design deltas (fingerprint-extended statusDirty, one
+  hidden message per delta, read-budget reset). New
+  tests/readRedundancy.test.ts (5); gates: vue-tsc clean, vitest
+  593/7, story smoke 22/22. Deployment: frontend rebuild only (relay
+  untouched). Archive-time: spec sync (agent-assistant Small-model run
+  discipline + Bounded context + Operation history deltas) + docs
+  crosscheck (60000/12-budget and journal-in-getState claims gone).
+
 - **npm upgrade blanket crash (npm 10.9.7 arborist bug, owner report
   2026-12-22)**: `Cannot read properties of null (reading 'edgesOut')`
   fires for `npm upgrade` / `npm update` (tree-wide) because `proj4`

@@ -13,8 +13,7 @@
       "configure": "Knoten konfiguriert",
       "connect": "Knoten verbunden",
       "remove": "Knoten entfernt",
-      "undo": "zurückgenommen",
-      "revertDesign": "zurückgenommen"
+      "undo": "zurückgenommen"
     },
     "loginNeeded": "Die Assistenz ist erreichbar, aber du bist nicht angemeldet. Bitte melde dich zuerst an.",
     "connected": "verbunden",

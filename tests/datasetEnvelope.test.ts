@@ -173,6 +173,6 @@ describe("catalog text fidelity (loadcsv label option)", () => {
     const prompts = (await import("@/services/agentPrompts")).agentPrompts("en");
     // system alone measured ~19k in the live session (3k prompt + 18k
     // catalog anchor): the client budget must keep meaningful history
-    expect(prompts.config.maxChars).toBeGreaterThanOrEqual(60000);
+    expect(prompts.config.maxChars).toBeGreaterThanOrEqual(45000);
   });
 });

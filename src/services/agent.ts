@@ -1,11 +1,4 @@
-import {
-  CATALOG_ANCHOR_CAP,
-  DATASET_NOTES_CUT,
-  MISC_BACKEND_FAILURE_PEEK,
-  RUN_LOOP_CONSECUTIVE_TOOL_ERROR_CAP,
-  RUN_LOOP_HISTORY_WINDOW_PAD,
-  RUN_LOOP_STATE_ANCHOR_SLICE,
-} from "@/services/generatedConstants";
+import { CATALOG_ANCHOR_CAP, DATASET_NOTES_CUT, MISC_BACKEND_FAILURE_PEEK, MISC_PLAN_DETAIL_CUT, RUN_LOOP_CONSECUTIVE_TOOL_ERROR_CAP, RUN_LOOP_HISTORY_WINDOW_PAD, RUN_LOOP_STATE_ANCHOR_SLICE } from "@/services/generatedConstants";
 // assistant chat/loop service (phase 08): typed message store + the
 // client-side tool loop over the stateless proxy.
 //
@@ -24,8 +17,10 @@ import {
   executeTool,
   extractToolCalls,
   getRecipeById,
+  getStateForModel,
   getTools,
   openAITools,
+  resetReadBudget,
   type DatasetResource,
   type ExtractedCall,
   type ToolContext,
@@ -33,7 +28,7 @@ import {
 import { agentPrompts, type AgentPrompts } from "@/services/agentPrompts";
 import { capLog, setCapDebug, setCapSink, capResetRun, capSuppressedRepeats, capSuppressedSites } from "@/services/capDebug";
 import { useJournal } from "@/services/journal";
-import { useDesignOps, catalogLine, designFingerprint } from "@/services/designOps";
+import { useDesignOps, catalogLine, designFingerprint, type DesignState } from "@/services/designOps";
 import { searchFilters } from "@/services/searchFilters";
 import { noteUrl, extractUrls } from "@/services/urlProvenance";
 import { DEVPROXY } from "@/services/GlobalDefs";
@@ -85,7 +80,7 @@ function mergeDatasetCoverage(
 // write tools change the design structure — the next chat request then
 // carries a debugStatus dump (nodes/edges/configs; no data rows) for the
 // optional server-side debug log (config.ini [DEBUG])
-const WRITE_TOOLS = new Set(["addNode", "configureNode", "connectNode", "removeNode", "removeEdge", "revertDesign"]);
+const WRITE_TOOLS = new Set(["addNode", "configureNode", "connectNode", "removeNode", "removeEdge"]);
 
 // live-search trace suffix (add-genesis-live-search): search results
 // carrying a live marker (e.g. search:"genesis-live") badge the chip with
@@ -737,10 +732,15 @@ export const useAgent = defineStore("agent", {
       // cap, writes one per turn); refusals inside this batch never
       // consume a cap slot
       const readCap = Math.max(1, Number(prompt.config.maxReadCallsPerTurn ?? 3));
+      const readLimit = Math.max(
+        1,
+        Number(prompt.config.maxUnchangedReads ?? 4)
+      );
+      let unchangedReads = 0;
       let executedReads = 0;
       let executedWrites = 0;
       for (const c of extracted) {
-        const isWrite = ["addNode", "configureNode", "connectNode", "removeNode", "removeEdge", "revertDesign"].includes(c.tool);
+        const isWrite = ["addNode", "configureNode", "connectNode", "removeNode", "removeEdge"].includes(c.tool);
         const canWrite = writeState.writeAllowed && (isWrite ? writeState.writes.direct === 0 : true);
         if (isWrite ? executedWrites >= 1 : executedReads >= readCap) {
           trace.push({
@@ -787,7 +787,31 @@ export const useAgent = defineStore("agent", {
         // cap bookkeeping counts executed attempts (refusals continue
         // before this point without consuming a slot)
         if (isWrite) executedWrites++; else executedReads++;
+        if (!isWrite && (c.tool === "getState" || c.tool === "getPreview")) {
+          if (unchangedReads >= readLimit) {
+            trace.push({
+              tool: c.tool,
+              label: `${c.tool} — unchanged read refused`,
+              detail: JSON.stringify(c.arguments).slice(0, MISC_PLAN_DETAIL_CUT),
+              ok: false,
+              at: Date.now(),
+            });
+            continue;
+          }
+          unchangedReads++;
+        }
         const outcome = await executeTool(c.tool, c.arguments, toolCtx);
+        if (outcome.ok && WRITE_TOOLS.has(c.tool)) unchangedReads = 0;
+        const cErr = outcome.ok ? "" : String(outcome.error ?? "");
+        if (/^contractRefused:/.test(cErr)) {
+          trace.push({
+            tool: c.tool,
+            label: `getCatalog — contract cached`,
+            detail: JSON.stringify(c.arguments).slice(0, MISC_PLAN_DETAIL_CUT),
+            ok: false,
+            at: Date.now(),
+          });
+        }
         // coverage capture (fix-dataset-coverage-gaps): the latest
         // get_dataset answer pins the dataset's full resource list —
         // same-title answers (later count pages) union into the pin
@@ -1156,6 +1180,13 @@ export const useAgent = defineStore("agent", {
       this.runController = runController;
       const repairCap = RUN_LOOP_CONSECUTIVE_TOOL_ERROR_CAP; // unusable tool calls tolerated before stopping
       let repairs = 0;
+      // state-refresh fingerprint (per run; updated after every turn)
+      let lastDesignFingerprint = "";
+      let stNow: DesignState | null = null;
+      // unchanged-design read budget (per RUN; a write resets, reduce-agent-
+      // read-redundancy) + per-class contract refusal from the prompts
+      const readLimit = Math.max(1, Number(prompt.config.maxUnchangedReads ?? 4));
+      let unchangedReads = 0;
       const toolErrorCap = RUN_LOOP_CONSECUTIVE_TOOL_ERROR_CAP; // consecutive failed tool calls before an
                               // honest stop (the live test replay loop)
       let consecErrors = 0;
@@ -1172,6 +1203,9 @@ export const useAgent = defineStore("agent", {
         limits: { maxNoProgressWrites: number; maxStateCycles: number };
         cycleStop: boolean;
       } = { state: loopState, limits: loopLimits, cycleStop: false };
+      // per-run contract cache reset (a NEW run may re-fetch after history
+      // eviction dropped the entry)
+      resetReadBudget();
       const journal = useJournal();
       if (journal.entries.length !== this.lastJournalLen) {
         // manual or agent design changes since the last request
@@ -1214,6 +1248,33 @@ export const useAgent = defineStore("agent", {
           // executor (add-deterministic-plan-execution): the chip runs the
           // plan in plain TypeScript, so every model run is a planning or
           // correction run — no build stage text exists any more.
+          // harness-aware state refresh (reduce-agent-read-redundancy):
+          // user canvas edits are async — a design delta (journal length or
+          // fingerprint drift vs the previous turn) injects ONE hidden slim
+          // state snapshot into the next wire and resets the unchanged-read
+          // counter, so the model never re-reads a design it was just shown
+          stNow = null;
+          try {
+            stNow = useDesignOps().getState();
+          } catch {
+            /* no sink (serverless/test): nothing to refresh */
+          }
+          if (stNow) {
+            const fpNow = designFingerprint(stNow);
+            if (fpNow !== lastDesignFingerprint) {
+              lastDesignFingerprint = fpNow;
+              unchangedReads = 0;
+              this.push({
+                role: "user",
+                content:
+                  "[design changed] Current pipeline state: " +
+                  JSON.stringify(
+                    getStateForModel(stNow as unknown as { nodes: Array<Record<string, unknown>>; edges: unknown[] })
+                  ),
+                hidden: true,
+              } as Partial<ChatMessage> as any);
+            }
+          }
           const wire = this.buildWire(
             prompt,
             useTools ? undefined : prompt.texts.textOnlyNote
@@ -1399,7 +1460,27 @@ export const useAgent = defineStore("agent", {
               // cap bookkeeping counts executed attempts (repeat/write-gate
               // refusals above continue without consuming a slot)
               if (isWrite) executedWrites++; else executedReads++;
+              // unchanged-design read budget (reduce-agent-read-redundancy):
+              // getState/getPreview with NO write in between get refused
+              // beyond the configured budget; ANY successful write resets
+              if (!isWrite && (name === "getState" || name === "getPreview")) {
+                if (unchangedReads >= readLimit) {
+                  pushTool(
+                    String(prompt.texts.storeUnchanged ?? "")
+                  );
+                  roundTrace.push({
+                    tool: name,
+                    label: `${name} — unchanged read refused`,
+                    detail: JSON.stringify(args).slice(0, MISC_PLAN_DETAIL_CUT),
+                    ok: false,
+                    at: Date.now(),
+                  });
+                  continue;
+                }
+                unchangedReads++;
+              }
               const outcome = await executeTool(name, args, toolCtx);
+              if (outcome.ok && WRITE_TOOLS.has(name)) unchangedReads = 0;
               if (name === "get_dataset" && outcome.ok) {
                 const res = (outcome as { result?: { title?: unknown; distributions?: unknown } }).result;
                 const dist = Array.isArray(res?.distributions)
@@ -1472,11 +1553,17 @@ export const useAgent = defineStore("agent", {
               // small model (mistral: `get_state` for `getState`) can
               // self-correct in the same run (spec: recoverable notices)
               const execError = outcome.ok ? "" : String(outcome.error ?? "");
-              const toolError = /unknown tool/i.test(execError)
-                ? String(prompt.texts.unknownTool ?? "")
-                    .replace("{name}", name)
-                    .replace("{tools}", getTools().map((t) => t.name).join(", "))
-                : execError;
+              const contractRefusal = /^contractRefused:(.+)$/.exec(execError);
+              const toolError = contractRefusal
+                ? String(prompt.texts.contractReady ?? "").replace(
+                    "{class}",
+                    contractRefusal[1]
+                  )
+                : /unknown tool/i.test(execError)
+                  ? String(prompt.texts.unknownTool ?? "")
+                      .replace("{name}", name)
+                      .replace("{tools}", getTools().map((t) => t.name).join(", "))
+                  : execError;
               const label =
                 prompt.texts.traceLabels[name] ??
                 prompt.texts.traceLabels[name.replace(/^(add|configure|connect|remove)/, (m0: string) => m0.toLowerCase())] ??
@@ -1508,6 +1595,7 @@ export const useAgent = defineStore("agent", {
               this.push({ role: "assistant", content: prompt.texts.toolErrorStop });
               break;
             }
+            lastDesignFingerprint = designFingerprint(useDesignOps().getState());
             continue; // next round with the tool results
           }
 

@@ -30,6 +30,7 @@ export interface AgentPrompts {
     temperature?: number; // sampler temperature for model calls (0.2 by default)
     seed?: number; // fixed sampler seed so runs become reproducible step chains
     maxReadCallsPerTurn?: number; // read-tool salvo cap per model turn (writes stay 1)
+    maxUnchangedReads?: number; // unchanged-design store reads per run before refusal
     datasetPageSize?: number; // get_dataset default numeric page size (count, never chars)
   };
   system: string;
@@ -62,6 +63,8 @@ export interface AgentPrompts {
     coverageReplan: string;
     planIncomplete: string;
     harnessEnumerated: string;
+    contractReady: string;
+    storeUnchanged: string;
     coverageContract: string;
     coverageExhausted: string;
     coverageGapStop: string;

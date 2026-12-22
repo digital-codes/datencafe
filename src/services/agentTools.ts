@@ -812,6 +812,44 @@ export async function fetchLiveFacets(
 
 // ------------------------------------------------------------ tool set
 
+// per-run contract cache (reduce-agent-read-redundancy): a repeated
+// getCatalog {classid} for an already-served class is REFUSED with a short
+// note instead of re-answering the fn: text — the contract already rides
+// the conversation history
+const servedContracts = new Set<string>();
+
+export function resetReadBudget(): void {
+  servedContracts.clear();
+}
+
+// model-facing slim state (reduce-agent-read-redundancy): the app-shaped
+// getState is full (labels/types/signals for the pane), the AGENT answer
+// drops empty sigs/specs, per-option label/type display strings and the
+// journal field entirely (owner decision: history handling is not part of
+// the model surface). Complete entries, count-bounded, never mid-text cut.
+export function getStateForModel(full: {
+  nodes?: Array<Record<string, unknown>>;
+  edges?: unknown[];
+}): Record<string, unknown> {
+  return {
+    nodes: (full.nodes ?? []).map((n) => {
+      const options = Array.isArray(n["options"])
+        ? (n["options"] as Array<Record<string, unknown>>).map((o) => ({
+            id: o["id"],
+            ...(o["current"] !== undefined ? { current: o["current"] } : { value: o["value"] }),
+          }))
+        : n["options"];
+      return {
+        id: n["id"],
+        classname: n["classname"],
+        options,
+        ...(n["warning"] !== undefined ? { warning: n["warning"] } : {}),
+      };
+    }),
+    edges: full.edges ?? [],
+  };
+}
+
 export function buildTools(): Tool[] {
   const ops = useDesignOps;
   return [
@@ -829,14 +867,23 @@ export function buildTools(): Tool[] {
           },
         },
       },
-      execute: async (args) => ops().getCatalog(args.classid ? String(args.classid) : undefined),
+      execute: async (args) => {
+        const classid = args.classid ? String(args.classid) : undefined;
+        if (classid) {
+          if (servedContracts.has(classid)) {
+            throw new Error(`contractRefused:${classid}`);
+          }
+          servedContracts.add(classid);
+        }
+        return ops().getCatalog(classid);
+      },
     },
     {
       name: "getState",
       description: "",
       write: false,
       inputSchema: { type: "object", properties: {} },
-      execute: async () => ops().getState(),
+      execute: async () => getStateForModel(ops().getState() as any),
     },
     {
       name: "getPreview",
@@ -1320,26 +1367,6 @@ export function buildTools(): Tool[] {
         }
         await ops.removeEdge(id);
         return { ok: true };
-      },
-    },
-    {
-      name: "revertDesign",
-      description: "",
-      write: true,
-      inputSchema: {
-        type: "object",
-        properties: {
-          steps: {
-            type: "number",
-            description: "journal entries to revert (default 1; large numbers clamp to the journal tip)",
-          },
-        },
-      },
-      execute: async (args) => {
-        const journal = useJournal();
-        const requested = Math.max(1, Math.floor(Number(args.steps ?? 1) || 1));
-        const { undone, refused } = await journal.undoSteps(requested, "agent");
-        return { requested, undone, ...(refused ? { refused } : {}) };
       },
     },
     {
