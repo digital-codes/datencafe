@@ -24,8 +24,8 @@
     "axios": "^1.20.0",
     "buffer": "^6.0.3",
     "chroma-js": "^2.4.2",
-    "datapipes": "github:digital-codes/dataPipes#semver:~0.4.0",
-    "dflib": "github:digital-codes/dfLib#semver:~0.2.0",
+    "datapipes": "git+https://github.com/digital-codes/dataPipes.git#semver:~0.4.0",
+    "dflib": "git+https://github.com/digital-codes/dfLib.git#semver:~0.2.0",
     "echarts": "6.1.0",
     "html2canvas": "1.4.1",
     "jose": "^4.14.1",
@@ -40,7 +40,7 @@
     "vue-i18n": "^11.4.25",
     "vue-router": "^4.0.12",
     "vuestic-ui": "1.10.3",
-    "xlsxreader": "github:digital-codes/xlsxReader#semver:~0.2.0"
+    "xlsxreader": "git+https://github.com/digital-codes/xlsxReader.git#semver:~0.2.0"
   },
   "devDependencies": {
     "@types/chroma-js": "^2.4.0",
@@ -55,7 +55,7 @@
     "cypress": "^15.16.0",
     "jsdom": "31.0.1",
     "typescript": "5.9.3",
-    "vite": "8.4.2",
+    "vite": "8.4.5",
     "vitest": "4.1.12",
     "vue-tsc": "3.4.1"
   },

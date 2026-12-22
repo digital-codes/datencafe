@@ -38,6 +38,18 @@
   CUT content (wire trim, digest bounds, page caps, truncate, budget
   stop, relay size caps), not the read-context contract.
 
+- **vite CVE-2026-140097 (critical, dev-server RCE) — PATCHED
+  2026-12-22**: vite 8.4.2 -> 8.4.5 (pinned exact; @vitejs/plugin-vue and
+  vitest dedupe the new version; gates green: vue-tsc, vitest 593/7,
+  production build). Companion repos checked for the upgrade pass:
+  dataPipes v0.4.0 (already the latest tag — carries the item-12 fix),
+  dfLib v0.2.0 (latest), xlsxReader v0.2.0 (latest; the "0.2.3" tag seen
+  in the first listing belonged to dfConverters). Dependency specifiers
+  switched from `github:` to explicit `git+https://...git` (npm resolved
+  github: via ssh, which has no key in this workspace); a global
+  git-insteadOf https rewrite covers the ssh:// URLs npm still emits from
+  the lockfile.
+
 - **REGRESSION round (live fatal Shared::S_AGENT_ATTEMPT_MIN_BUDGET,
   owner 2026-12-22)**: the final pure-key regeneration had dropped group
   prefixes from the PHP bindings while call sites kept S_AGENT_* — php -l
