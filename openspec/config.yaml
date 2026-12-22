@@ -17,26 +17,30 @@ context: |
     + Vue CLI stack is gone.
   - Excel import runs on the in-house xlsxreader (vendored tarball); no
     SheetJS dependency remains.
-  - Pipeline canvas built with cytoscape.js + cytoscape-edgehandles.
-  - Data operations run on the in-house dflib DataFrame with dfConverters
-    conversions; TensorFlow.js survives only behind the dfConverters
-    conversion boundary until the ML lab phase.
-  - Cross-origin dataset loading has two mechanisms: (a) a same-origin PHP
-    proxy (corsProxy*/tileProxy) guarded by a JWT login, and (b) a manual
-    download-then-upload bridge driven by an eventBus "IFRAME" signal whose
-    upload side is a stub.
-  - The whole design (flow graph + node configs + store data + story metadata)
-    is exported as one JSON file and re-imported.
+  - Pipeline canvas built with the in-house dataPipes graph/drawing library
+    (dependency-free; cytoscape.js is gone).
+  - Data operations run on the in-house dflib DataFrame; the former danfojs
+    facade and the dfConverters/tf.Tensor conversion paths are removed
+    (the ML lab phase never materialised, no @tensorflow runtime remains).
+  - Cross-origin dataset loading: TestFetch drives the chain direct ->
+    same-origin PHP proxy (corsProxy*/tileProxy behind the JWT login) ->
+    manual download-then-upload bridge (eventBus "IFRAME" signal, upload
+    side routes back into the importing node).
+  - The whole design (flow graph + node configs + store data + story
+    metadata) is exported as one JSON and re-imported (designDoc
+    validation, dflib-backed node state).
+  - The agent stack (phase 08 + agent batches): a stateless PHP chat relay
+    (agentChat.php, OpenAI-compatible, mistral/deepinfra/ollama quirks),
+    the client-side tool loop over ~16 validated tools, deterministic plan
+    execution, a two-tier English model catalog and the recipes/skills
+    layer (see docs/agent-assistant.md and openspec/specs/agent-assistant).
 
-  Companion repositories (same GitHub account, digital-codes), meant to replace
-  the heavy third-party libraries:
+  Companion repositories (same GitHub account, digital-codes), they ARE the
+  stack instead of heavy third-party libraries:
   - dflib          simple TypeScript DataFrame (no runtime deps)
-  - dfConverters   DataFrame <-> tf.Tensor / image conversions
   - xlsxReader     dependency-light .xlsx parser (jszip only)
   - dataPipes      dependency-free canvas graph/drawing library
   - simpleDraw     reference app for dataPipes
-  - mpyctlapp      reference app for the target stack (Vite + Vuestic UI +
-                   Capacitor 8)
 
   Constraints:
   - Keep the tool usable as a static site with no server (offline/manual file

@@ -54,6 +54,7 @@ comparison the charts need.
 | piece | file |
 |---|---|
 | chat relay (keys, tiers) | `public/php/agentChat.php` |
+| tool + recipe functional reference | `docs/agent-tools.md` |
 | semantic dataset search (hybrid pgvector + trigram) | `public/php/agentSearch.php` |
 | GENESIS-Online bridge (search passthrough, table data/CSV) | `public/php/genesisData.php` |
 | offline index builder (flat store) | `tools/agentIndex.py` |

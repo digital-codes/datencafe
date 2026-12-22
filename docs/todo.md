@@ -38,6 +38,14 @@
   CUT content (wire trim, digest bounds, page caps, truncate, budget
   stop, relay size caps), not the read-context contract.
 
+- **DONE 2026-12-21 — items 12 + 21 + agent-tools reference**: item 12
+  struck (dataPipes fixed upstream; pin ~0.4.0 already carries it);
+  item 21 struck (config.yaml context rewritten: dataPipes canvas,
+  TestFetch chain incl. routed bridge, danfo/tf paths removed, companion
+  list = the real stack, agent-stack line); the functional reference
+  docs/agent-tools.md added (16 tools, run-protocol guards, 8 recipes,
+  plan execution, test map — references instead of verbatim copies).
+
 - **Cap-triage round 2 (owner live report)**: pyramidplot fn 430 (>420)
   re-trimmed (388, assert kept this time); boundCatalogBrief (110) is a
   by-design clip — no alert (the detail contract rides the classid
@@ -392,7 +400,13 @@
   weirdness gets cross-checked against item 10b (max-width media-query
   mystery) before debugging layout code.
 
-## 12. dataPipes upstream: icon smoothing for the workpane (owner report)
+## 12. dataPipes icon smoothing — DONE (fixed upstream, owner 2026-12-21)
+
+- **Resolution**: fixed in dataPipes (owner); the datencafe pin already
+  rides `semver:~0.4.0` (installed 0.4.0). No datencafe-side change
+  needed; canvas icons verified crisp in the live smokes of this batch.
+- (Historical analysis kept below for reference.)
+
 
 - **What (2026-12-19)**: widget icons on the flow canvas render poor/
   pixelated on the workpane while PNG/PDF exports look fine. Root cause:
@@ -493,23 +507,14 @@
   replacement prose; if it changes, keep the README text-pipeline
   description in sync.
 
-## 21. openspec/config.yaml context block has other stale pre-modernization lines
+## 21. openspec/config.yaml context block — DONE 2026-12-21
 
-- **What (found 2026-12-20 during the danfo-reference sweep)**: the two
-  danfo-bearing bullets were corrected to dflib/dfConverters wording, but
-  neighboring lines still describe the pre-modernization stack:
-  "Pipeline canvas built with cytoscape.js + cytoscape-edgehandles"
-  (actual: dataPipes), the corsProxy/IFRAME-stub bullet (actual: testFetch
-  + real bridge upload paths), and "Companion repositories ... meant to
-  replace the heavy third-party libraries" (actual: they ARE the stack).
-  The context block seeds future OpenSpec proposals, so it should match
-  reality.
-- **How to resume**: rewrite the "Current state" bullets against README +
-  main specs; then `openspec validate` unaffected (config-only).
-- **Acceptance**: config.yaml context describes the current dflib/
-  dataPipes/testFetch stack; no behaviour change (validate stays at the
-  pre-existing 8 passed / 6 failed warning level).
-
+- The stale pre-modernization lines are corrected against reality:
+  dataPipes canvas (cytoscape line gone), TestFetch chain incl. the routed
+  upload bridge (no stub), danfo/dfConverters/tf paths removed, the
+  companion-repo list matches the actual stack (dflib/xlsxReader/
+  dataPipes/simpleDraw), and the agent stack got a context line. The
+  "meant to replace" wording is now "they ARE the stack".
 ## 22. Proposal `switch-genesis-json-to-ffcsv` — APPLIED + ARCHIVED 2026-12-20
 
 - **What (proposed 2026-12-20 after live probes)**: the GENESIS loader
