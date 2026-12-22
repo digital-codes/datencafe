@@ -1058,6 +1058,7 @@ export const useAgent = defineStore("agent", {
         .filter(
           (m) =>
             !(m as any).capNote && // display-only cap alerts never ride the wire
+            !(m as any).__superseded && // replaced state snapshots
             (m.role !== "tool" || (m as any).__wire)
         )
         .map((m) => {
@@ -1259,11 +1260,23 @@ export const useAgent = defineStore("agent", {
           } catch {
             /* no sink (serverless/test): nothing to refresh */
           }
-          if (stNow) {
+          if (stNow && (stNow.nodes.length > 0 || stNow.edges.length > 0)) {
+            // the empty design is the session baseline: NO snapshot for it
+            // (2026-12-22 live finding: every fresh session pushed a useless
+            // empty-state [design changed] message)
             const fpNow = designFingerprint(stNow);
             if (fpNow !== lastDesignFingerprint) {
               lastDesignFingerprint = fpNow;
               unchangedReads = 0;
+              // only ONE snapshot rides the conversation: the new one
+              // REPLACES the previous (owner: "provide the new state once")
+              for (let i = this.messages.length - 1; i >= 0; i--) {
+                const pi = this.messages[i];
+                if ((pi as any).__designSnapshot) (pi as any).__wire = false;
+                if ((pi as any).role === "user" && String(pi.content).startsWith("[design changed]")) {
+                  (pi as any).__superseded = true;
+                }
+              }
               this.push({
                 role: "user",
                 content:
@@ -1272,6 +1285,7 @@ export const useAgent = defineStore("agent", {
                     getStateForModel(stNow as unknown as { nodes: Array<Record<string, unknown>>; edges: unknown[] })
                   ),
                 hidden: true,
+                __designSnapshot: true,
               } as Partial<ChatMessage> as any);
             }
           }

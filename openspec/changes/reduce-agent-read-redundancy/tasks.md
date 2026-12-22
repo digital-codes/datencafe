@@ -50,6 +50,22 @@
   slim shape, count-bounded); the state anchor stays (ids/edges) and the
   snapshot adds option currents.
 
+- [x] 1.9 pgCorpusLib `urlDeclaredMime()`: derivable mimetype from the URL
+  query (`f=geojson`, `format=csv`, `outputFormat=...`) — used by
+  normalizeRow as the third fallback (file ext -> url ext -> declared).
+- [x] 1.10 `tools/pgMimetypesFromUrl.php`: backfills mtime-empty Dataset
+  mimetypes from the URLs (dry mode) — RUN against the deployment DB:
+  453 rows updated (geojson 268, geopackage 80, shapezip 69, csv 34,
+  json 2); the karlsruhe POI-Schulen rows now carry `geojson` (they pass
+  the structured narrowing).
+- [x] 1.11 Structured-narrowing honesty in agentTools: when the chip
+  narrows rows to ZERO while the backend had rows, the tool result
+  carries `structuredDropped` + `structuredEcho` naming the chip and the
+  count (no silent []).
+- [x] 1.12 facets-overview on empty queries: `agentSearch.php` treats
+  `facets=1` + empty query as a facets-only request (facet counts are
+  query-independent) — the explorative overview works again.
+
 ## 2. Context budget tightening
 
 - [x] 2.1 `prompts.en.json` maxChars 45000 + historyTurns 8 flow through

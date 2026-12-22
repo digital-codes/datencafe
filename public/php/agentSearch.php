@@ -178,6 +178,11 @@ try {
 // rows 0 + facets:true = facets-only request (pane bootstrap): no ANN
 // query, no embedding call, empty results — every other value clamps as before
 $facetsOnly = $wantFacets && ((int) ($data['rows'] ?? 6)) <= 0;
+// explorative overview (agent search stage): facets=1 with an EMPTY query
+// is a facets-only request too — the facet counts are query-independent,
+// so the overview answers even without a term (2026-12-22 live finding:
+// the nano session's first facets search answered 0 rows with no counts)
+if ($wantFacets && $query === '') $facetsOnly = true;
 $rows = $facetsOnly ? 0 : max(1, min((int) ($data['rows'] ?? 6), 25));
 if ($query === '' && !$facetsOnly) {
     http_response_code(Shared::S_HTTP_BAD_REQUEST);

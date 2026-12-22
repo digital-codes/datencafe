@@ -77,6 +77,25 @@ function fileExtMime(string $path): string
     return preg_match('/^[a-z0-9]{1,12}$/', $ext) ? $ext : '';
 }
 
+// declared format inside the URL query string (owner rule 2026-12-22):
+// ka-tp geoportal links carry `f=geojson` (ESRI FeatureServer queries),
+// other endpoints use `format=...` / `outputFormat=...` — whenever the
+// URL declares its format, that value IS the mimetype (if none explicitly
+// given otherwise). Alphanumeric cap rejects query junk.
+function urlDeclaredMime(string $url): string
+{
+    $q = '';
+    $qpos = strpos($url, '?');
+    if ($qpos !== false) $q = substr($url, $qpos + 1);
+    if ($q === '') return '';
+    foreach (['format', 'f', 'outputformat'] as $param) {
+        if (preg_match('/(?:^|&)' . $param . '=([a-z0-9]{1,12})(?:&|$)/i', $q, $m)) {
+            return strtolower($m[1]);
+        }
+    }
+    return '';
+}
+
 // two harvest shapes exist (owner files, 2026-12-15); normalize to the
 // table columns: 'url' = the real resource link, 'mimetype' = type string
 function normalizeRow(array $m): array
@@ -85,7 +104,8 @@ function normalizeRow(array $m): array
     $file = trim((string) ($m['file'] ?? ''));
     if (preg_match('#^https?://#i', $url)) {
         // tp-style: url = link, file = local mirror path -> derive mimetype
-        return ['mimetype' => fileExtMime($file) ?: fileExtMime($url), 'url' => $url];
+        // (file extension, URL extension, then the URL-declared format)
+        return ['mimetype' => fileExtMime($file) ?: fileExtMime($url) ?: urlDeclaredMime($url), 'url' => $url];
     }
     // older ka-tp harvests: url = mimetype/format string, file = link
     return ['mimetype' => $url, 'url' => $file];

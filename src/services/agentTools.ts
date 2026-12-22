@@ -530,12 +530,25 @@ async function ckanSearch(
       })) as Array<Record<string, unknown>>;
       // structured chip on the DB scope: narrow the bounded result set to
       // loader-backed mimetypes client-side (post-filter after the bounded
-      // request — the honest filter echo names the narrowing)
-      const mapped = chips.structured === true
+      // request — the honest filter echo names the narrowing). If the
+      // narrowing drops EVERYTHING while the backend returned rows, the
+      // answer carries an honest echo instead of a silent [] (owner live
+      // finding: ka-tp POI rows with empty mimetype vanished under the
+      // structured chip)
+      const narrowed = chips.structured === true;
+      const mapped = narrowed
         ? raw.filter((row) => isStructuredMime(row.mimetype))
         : raw;
       if (opts.facets) {
         return { results: mapped, facets: (r as any).facets ?? null };
+      }
+      if (narrowed && mapped.length === 0 && raw.length > 0) {
+        return {
+          results: [],
+          structuredDropped: raw.length,
+          structuredEcho:
+            `The structured-data chip narrowed this search: ${raw.length} dataset(s) matched "${query}" but none carries a csv/json/xlsx/geojson mimetype. Remove the structured chip (or ask to remove it) to see them.`,
+        };
       }
       return mapped;
     } catch (e) {

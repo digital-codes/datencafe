@@ -152,3 +152,50 @@ describe("read redundancy budget", () => {
     expect(JSON.stringify(wire).length).toBeLessThanOrEqual(prompts.config.maxChars + 100);
   });
 });
+
+describe("structured narrowing honesty (POI-ignored finding)", () => {
+  beforeEach(async () => {
+    setActivePinia(createPinia());
+    vi.unstubAllGlobals();
+    // the DB scope calls the agentSearch endpoint — needs a signed-in store
+    const { UserStore } = await import("@/services/UserStore");
+    const us: any = UserStore();
+    vi.spyOn(us, "jwtVerify").mockResolvedValue(true);
+    us.$patch({ token: "t", key: "k" } as any);
+  });
+
+  it("a structured narrowing that drops EVERYTHING answers with the echo, not a silent []", async () => {
+    const { UserStore, searchFilters } = { UserStore: (await import("@/services/UserStore")).UserStore, searchFilters: (await import("@/services/searchFilters")).searchFilters };
+    const us: any = UserStore();
+    vi.spyOn(us, "jwtVerify").mockResolvedValue(true);
+    us.$patch({ token: "t", key: "k" } as any);
+    searchFilters().setStructured(true);
+    const body = {
+      status: "ok",
+      results: Array.from({ length: 10 }, (_, i) => ({
+        id: "poi-" + i, title: "Points of Interest - Schulen", mimetype: "", portal: "ka-tp",
+      })),
+    };
+    (globalThis as any).fetch = vi.fn(async () => ({
+      ok: true, status: 200,
+      headers: new Headers({ "content-type": "application/json" }),
+      json: async () => body,
+      text: async () => JSON.stringify(body),
+      arrayBuffer: async () =>
+        new TextEncoder().encode(JSON.stringify(body)).buffer as ArrayBuffer,
+    }));
+    const { executeTool } = await import("@/services/agentTools");
+    const res: any = await executeTool(
+      "search_datasets",
+      { query: "schulen" },
+      { actor: "agent", writeAllowed: false }
+    );
+    expect(res.ok).toBe(true);
+    // the narrowing dropped ALL 10 rows (ka-tp mimetype empty at ingest):
+    // the tool result is the HONEST echo, not a silent []
+    expect(res.result?.results).toEqual([]);
+    expect(res.result?.structuredDropped).toBe(10);
+    expect(String(res.result?.structuredEcho)).toContain("10");
+    expect(String(res.result?.structuredEcho)).toContain("structured");
+  });
+});
