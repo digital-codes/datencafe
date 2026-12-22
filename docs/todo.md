@@ -38,6 +38,17 @@
   CUT content (wire trim, digest bounds, page caps, truncate, budget
   stop, relay size caps), not the read-context contract.
 
+- **npm upgrade blanket crash (npm 10.9.7 arborist bug, owner report
+  2026-12-22)**: `Cannot read properties of null (reading 'edgesOut')`
+  fires for `npm upgrade` / `npm update` (tree-wide) because `proj4`
+  declares the OPTIONAL peer `geotiff: "*"` and no geotiff is installed —
+  arborist's loadPeerSet hits a null node. NOT a project-tree error: the
+  tree is consistent (npm ls clean, installs/resolves fine). Policy for
+  this repo: versions are PINNED deliberately, do not blanket-upgrade —
+  use targeted `npm install <pkg>@<ver>` (verified working) and
+  `npm ci` to rebuild from the lockfile. A global npm 11 upgrade would
+  also fix it but needs root (global prefix is root-owned).
+
 - **vite CVE-2026-140097 (critical, dev-server RCE) — PATCHED
   2026-12-22**: vite 8.4.2 -> 8.4.5 (pinned exact; @vitejs/plugin-vue and
   vitest dedupe the new version; gates green: vue-tsc, vitest 593/7,
