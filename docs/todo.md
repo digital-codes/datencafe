@@ -50,10 +50,19 @@
   TestFetch, urlProvenance, LoadGeo, PointMap, WordCloud, RandomGen,
   RealTime, DfMath, agentChat.php (limits/timeouts/cuts), genesisData.php
   (memory floor, refusals, pause), HTTP status codes in ALL php endpoints
-  via S_HTTP_*. CONTINUATION (recorded, ~60 spots): the remaining
-  component/view/vendor files (WorkFlow 3, PrintPage 5, flowLayout 5,
-  wordcloud2 vendor 9, popovers/views/app ~30) — mostly UI sizes; next
-  session sweeps them with the same generator keys.
+  via S_HTTP_*. UI-STYLE decision (owner 2026-12-22): style-rendered
+  literals belong in the project GLOBAL stylesheet, not TS constants —
+  theme.css gained the --dc-space-* / --dc-control-box /
+  --dc-popover-inset tokens and the repeating 48/20/10px shell/popover
+  values migrated to them (TitleBar(2)/NodeSel/DataPage/AdvancedPage/
+  InstructionsPage/DfPlot/StoryPopover/SettingsPopover/ImportPopover/
+  LoginPage/WorkPage/InfoPage/StoryPage). plain CSS stays (SCSS would
+  add a build dependency; media-query breakpoints cannot be var()).
+  JS-runtime values (timings, canvas pitches, pan steps) are behaviour,
+  not style — they stay in generatedConstants. Remaining literals:
+  vendored wordcloud2 (untouched by design), one-off style-block px
+  values (normal CSS), and canvas-layout constants already NAMED in
+  flowLayout.ts.
 
 - **DONE 2026-12-21 — items 12 + 21 + agent-tools reference**: item 12
   struck (dataPipes fixed upstream; pin ~0.4.0 already carries it);

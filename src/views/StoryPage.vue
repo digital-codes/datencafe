@@ -95,7 +95,7 @@ const startStory = async (idx: number) => {
 
 #container {
   text-align: center;
-  margin:10px;
+  margin:var(--dc-space-3);
   margin-left: auto;
   margin-right: auto;
   max-width: 996px;

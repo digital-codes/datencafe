@@ -207,7 +207,7 @@ let pos = element.offsetTop;
     max-height: 600px;
     */
     height: calc(70vh);
-    padding-right: 20px;
+    padding-right: var(--dc-space-4);
     background: var(--dc-surface, #fff);
   }
 

@@ -105,7 +105,7 @@ const close = async () => {
 .settingsPop {
   margin: 5px;
   min-width: 300px;
-  max-height: calc(80vh - 20px);
+  max-height: calc(80vh - var(--dc-popover-inset));
   max-width: calc(100vw - 20px);
   overflow-y: auto;
 }

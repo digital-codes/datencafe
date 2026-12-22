@@ -208,7 +208,7 @@ onMounted(async () => {
 /* the 48px thumbnail tile doubles as the checkbox */
 .tile {
   position: relative;
-  width: 48px;
+  width: var(--dc-control-box);
   height: 48px;
   flex: 0 0 48px;
   padding: 0;
@@ -219,7 +219,7 @@ onMounted(async () => {
 }
 
 .tile img {
-  width: 48px;
+  width: var(--dc-control-box);
   height: 48px;
   object-fit: contain;
   display: block;

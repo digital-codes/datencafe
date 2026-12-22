@@ -269,7 +269,7 @@ import AccountPopover from "@/components/popovers/AccountPopover.vue";
   }
 
   .thumb.logo {
-    width: 48px;
+    width: var(--dc-control-box);
     height: 48px;
   }
 }

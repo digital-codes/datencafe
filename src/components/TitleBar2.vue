@@ -242,7 +242,7 @@ onBeforeMount(async () => {
 }
 
 .logo {
-  height: 48px;
+  height: var(--dc-control-box);
   width: 48px;
 }
 

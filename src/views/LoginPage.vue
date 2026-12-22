@@ -148,7 +148,7 @@ const submitForm = async () => {
 <style scoped>
 
 .login-page {
-  margin: 10px;
+  margin: var(--dc-space-3);
 }
 
 #container {

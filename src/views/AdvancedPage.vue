@@ -125,7 +125,7 @@ const getItem = (idx: number, id: keyof AdvancedEntry): string => {
 }
 
 .tutor li img {
-  width:48px;
+  width:var(--dc-control-box);
   height:auto;
   display:inline;
 }

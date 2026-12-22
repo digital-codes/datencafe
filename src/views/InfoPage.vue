@@ -73,7 +73,7 @@ const infoItem = (idx: number, id: string): string => {
 <style>
 #container {
   text-align: center;
-  margin: 10px;
+  margin: var(--dc-space-3);
 }
 
 #container strong {

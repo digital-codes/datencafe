@@ -16,6 +16,21 @@
   --dc-text-soft: #92949c;
   --dc-border: #d7d8da;
 
+  /* ---- design tokens: spacing / size scale (owner rule 2026-12-22:
+     style values live HERE, not as literals in component styles) ---- */
+  --dc-space-1: 4px;   /* hairline */
+  --dc-space-2: 8px;   /* tight padding */
+  --dc-space-3: 10px;  /* standard small padding */
+  --dc-space-4: 20px;  /* section padding */
+  --dc-space-5: 48px;  /* icon/button box */
+  --dc-space-6: 80px;  /* large inset */
+  /* control dimensions */
+  --dc-control-box: 48px;      /* titlebar buttons, icon boxes */
+  --dc-popover-inset: 20px;    /* popover max-height clearance */
+  /* the shell breakpoint is a media-query value: plain CSS cannot express
+     it as a var() inside @media — the 996px literals in @media blocks are
+     the single-source reference (grep "996px") */
+
   --dc-logo-red: red;
 
   /* z-index ladder (root stacking context, bottom to top):

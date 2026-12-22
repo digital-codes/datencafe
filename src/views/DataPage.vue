@@ -164,7 +164,7 @@ use h5 hidden with underscore
 }
 
 .tutor li img {
-  width:48px;
+  width:var(--dc-control-box);
   height:auto;
   display:inline;
 }

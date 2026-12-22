@@ -292,7 +292,7 @@ if (import.meta.hot) {
 .scroll-btn {
   font-size: 1rem;
   margin-top: 16px;
-  margin-bottom: 10px;
+  margin-bottom: var(--dc-space-3);
   font-weight: 500;
   line-height: 1.2;
   position: relative;

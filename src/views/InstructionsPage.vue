@@ -107,7 +107,7 @@ const getItem = (idx: number, id: string): string => {
 }
 
 .tutor li img {
-  width:48px;
+  width:var(--dc-control-box);
   height:auto;
   display:inline;
 }

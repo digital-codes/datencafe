@@ -128,7 +128,7 @@ th.popwrap {
 thead.pophead {
   box-sizing: border-box;
   display:block;
-  margin-right:10px;
+  margin-right:var(--dc-space-3);
 }
 
 tbody.popbody {
