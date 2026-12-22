@@ -284,6 +284,25 @@ builds, prunes those from `dist/`, and zips the rest to
 `datencafe-web-dist-min.zip` (run `npm run build` again afterwards to
 restore the full `dist/` for local preview).
 
+### Named constants (single source per value)
+
+No literal constants in logic code (owner rule, applies in every
+language; see the global `named-constants` skill). Cross-language values
+(PHP relay + TS client) come from ONE shared source:
+
+    tools/constants/sharedConstants.json   (edit here)
+    npm run constants:gen                  (regenerate)
+
+which emits the committed bindings
+`src/services/generatedConstants.ts` (client) and
+`public/php/generatedConstants.php` (relay/endpoints; `dist/` synced at
+build). Never edit the generated files. UI style values (spacing,
+control sizes) live as `--dc-*` design tokens in `src/theme/theme.css`
+instead — component styles reference them with `var(--dc-...)`; JS
+runtime behaviour values (timings, canvas math) stay in the generated
+TS module. Regenerate after editing the JSON source; `constants:gen`
+runs before the build when either side is out of date.
+
 ### Quality gates
 
 - type-check (strict TS over app and tests, including .vue)
