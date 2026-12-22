@@ -51,6 +51,13 @@ came from the owner's follow-up of the same session). Hard evidence from the las
   journal/undo and can always delete things directly. The journal
   remains the app-level history (undo button, executor undo); only the
   model-facing exposure drops.
+- **Harness-aware state refresh** (owner requirement, 2026-12-22): design
+  changes by USER async on the canvas. The harness detects a design
+  delta (journal fingerprint changes by user or agent) and AUTO-INJECTS
+  one fresh compact state snapshot into the wire before the next model
+  turn (hidden context message, count-bounded like the slim getState) —
+  the model must not re-read what changed while it was thinking, and
+  the unchanged-design read budget resets on every such delta.
 - Prompt JSON only teaches the behaviour; no new tools.
 
 ## Capabilities

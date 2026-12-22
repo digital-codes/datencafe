@@ -75,6 +75,10 @@ refusal templates), `prompts.de.json` (user-facing untouched).
 - [Slim getState loses the option display labels] -> the model never
   used them (ids/currents drive configureNode); the popover keeps its
   own source.
+- [A hidden state snapshot per delta could grow the wire on rapid user
+  edits] -> ONE snapshot per turn maximum (the fingerprint is captured
+  per wire build), slim shape ~2-3k for realistic designs, and it
+  REPLACES the stale read in eviction order.
 - [Tighter ceiling could trim a plan card mid-review] -> cards/plans are
   assistant messages inside the newest window; 45000 still leaves ~35k
   history past the 9.3k system block.

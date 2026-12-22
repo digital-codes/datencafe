@@ -74,6 +74,18 @@ generic harness messages.
 
 #### Scenario: Read budget resets after a write
 - **WHEN** a write tool executes successfully
+- **THEN** the unchanged-design read counter resets, so reads that
+  verify the change execute normally
+
+#### Scenario: User modifications refresh the model state
+- **WHEN** the user edits the canvas asynchronously while the pane is
+  signed in (add/remove/configure by hand)
+- **THEN** the harness detects the design delta before the next model
+  turn, injects ONE fresh slim state snapshot into the wire, and resets
+  the unchanged-design read counter
+
+#### Scenario: A write tool executes successfully (counter reset)
+- **WHEN** a write tool executes successfully
 - **THEN** the unchanged-design read counter resets, so post-change
   reads execute normally
 

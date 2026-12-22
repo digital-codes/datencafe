@@ -38,6 +38,18 @@
   letzten Schritt" ride precise removal instructions (removeNode by
   id/name) — the plan-stage teaching gains that wording.
 
+## 1c. Harness-aware state refresh on design deltas
+
+- [ ] 1.7 Fingerprint-extended delta detection in the run loop: keep
+  `designFingerprint(useDesignOps().getState())` after every turn; a
+  delta (journal length/actor change or fingerprint drift from user
+  canvas edits AND agent writes) injects ONE hidden context message
+  with the slim state snapshot into the next wire and resets the
+  unchanged-read counter.
+- [ ] 1.8 The delta snapshot reuses 1.4's `getStateForModel()` (same
+  slim shape, count-bounded); the state anchor stays (ids/edges) and the
+  snapshot adds option currents.
+
 ## 2. Context budget tightening
 
 - [ ] 2.1 `prompts.en.json` maxChars 45000 + historyTurns 8 flow through
