@@ -6,7 +6,8 @@ The 2026-12-22 11:41-11:50 deployment session (mistral-5-0-nano,
 "jjede Stadt — Gesamtstadt statt Bezirke"-style run) burned ~35 relay
 requests at 45-61k chars per request (~700k chars / ~175k tokens in the
 tail window) and ended at the step budget with ZERO writes: the model
-re-read the store instead of acting. Hard evidence from the last wire:
+re-read the store instead of acting (NB the journal/revert fold-in below
+came from the owner's follow-up of the same session). Hard evidence from the last wire:
 
 - `getCatalog` (per-class fn: detail) 9x — selrows fetched 3x with
   byte-identical answers, aggvalues 2x;
@@ -42,6 +43,14 @@ re-read the store instead of acting. Hard evidence from the last wire:
 - **Anchor no longer re-teaches**: the catalogue anchor header keeps the
   once-per-class rule, plus "re-calls are refused" - the refusal text
   and the anchor teach the same contract.
+- **`revertDesign` retired from the model surface** (owner decision
+  2026-12-22; considered in this run's context): the tool, its teaching
+  and the journal tail in `getState` disappear — the model performs
+  removals on PRECISE specification (removeNode/removeEdge by id/name,
+  configureNode for option fixes); the user keeps the toolbar
+  journal/undo and can always delete things directly. The journal
+  remains the app-level history (undo button, executor undo); only the
+  model-facing exposure drops.
 - Prompt JSON only teaches the behaviour; no new tools.
 
 ## Capabilities
@@ -55,7 +64,9 @@ re-read the store instead of acting. Hard evidence from the last wire:
 - `agent-assistant`: Bounded context and budget (state slimming, tighter
   context ceiling, eviction), Small-model run discipline (per-run
   store-read budget + cached-contract refusal), Catalog fidelity
-  (once-per-class detail with refusal note).
+  (once-per-class detail with refusal note), Operation history and revert
+  (chat-level revert via precise removal instructions; the assistant
+  revert tool is retired).
 
 ## Impact
 

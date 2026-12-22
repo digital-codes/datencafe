@@ -64,6 +64,11 @@ refusal templates), `prompts.de.json` (user-facing untouched).
 
 ## Risks / Trade-offs
 
+- ["revert everything" chat requests lose the one-tool revert] -> the
+  model answers with a removal plan card (one removeNode step per node)
+  or the user presses the toolbar undo; both were already possible, and
+  precise specification removes the step-count ambiguity.
+
 - [Cached refusal blocks a LEGITIMATE re-fetch after history eviction]
   -> cache resets only on `reset()`; window 20 keeps recent answers in
   history, and the refusal text says where the contract lives.

@@ -2,6 +2,48 @@
 
 ## MODIFIED Requirements
 
+### Requirement: Operation history and revert
+
+The application SHALL keep the journal as the history of assistant-
+applied and manual changes within the session (toolbar undo preserved),
+and the ASSISTANT surface SHALL handle reverts through precise removals:
+the assistant operates removeNode/removeEdge by id or exact node name
+and configureNode for option fixes — the assistant-side bounded revert
+tool is retired, and the state answer carries no journal entries.
+
+#### Scenario: Revert via chat
+- **WHEN** the user asks in chat to revert or remove applied steps
+- **THEN** the assistant plans or executes precise removals
+  (removeNode/removeEdge/configureNode referencing real ids/names from
+  the state anchor), each write traced and journalled with undo preserved
+
+#### Scenario: Revert is bounded and honest
+- **WHEN** a removal targets more nodes than exist or an id is dangling
+- **THEN** the executor/validation refuses the whole action before the
+  first write and names the offending reference
+
+#### Scenario: Revert gated like a write
+- **WHEN** the assistant issues removals without an approved plan during
+  a plan presentation
+- **THEN** they are gated like every other write (single direct op or
+  plan card)
+
+#### Scenario: Journal stays app-level
+- **WHEN** the user uses the toolbar undo or an executor runs
+- **THEN** the journal records and reverses as before; the model-facing
+  state answer carries no journal entries
+
+#### Scenario: Reverted state is re-read
+- **WHEN** a removal plan or a toolbar undo is applied
+- **THEN** the next assistant request receives the fresh design state
+  (ids/nodes), so the assistant cannot operate on the removed nodes
+
+#### Scenario: Modify a feature
+- **WHEN** the user asks the assistant to change a part it built earlier
+- **THEN** the assistant plans the modification against the current
+  design state (the state anchor + getState) and applies it like any
+  build
+
 ### Requirement: Small-model run discipline
 
 The agent loop SHALL keep every run protocol-conformant and honest for

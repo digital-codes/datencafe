@@ -25,6 +25,19 @@
   tail 3 entries; every option id + current value retained (complete
   entries, no mid-text cut).
 
+## 1b. Model-surface retirement: revertDesign + journal
+
+- [ ] 1.5 Remove `revertDesign` from the tool registry (15 tools),
+  WRITE_TOOLS trace labels and the plan-executor tests; the journal
+  itself stays the app history (toolbox undo, executor journal+undo).
+- [ ] 1.6 `getState` answer drops the journal field entirely; prompts:
+  remove the revertDesign description + traceLabel, reword the system
+  prompt journal line ("app persists nothing across reloads" stays),
+  reword user-facing stop/error notes that point to journal undo to
+  point at the toolbar undo instead; chat requests like "verwerfe den
+  letzten Schritt" ride precise removal instructions (removeNode by
+  id/name) — the plan-stage teaching gains that wording.
+
 ## 2. Context budget tightening
 
 - [ ] 2.1 `prompts.en.json` maxChars 45000 + historyTurns 8 flow through
