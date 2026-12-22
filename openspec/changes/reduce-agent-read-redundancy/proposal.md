@@ -1,0 +1,70 @@
+# Proposal: reduce-agent-read-redundancy
+
+## Why
+
+The 2026-12-22 11:41-11:50 deployment session (mistral-5-0-nano,
+"jjede Stadt — Gesamtstadt statt Bezirke"-style run) burned ~35 relay
+requests at 45-61k chars per request (~700k chars / ~175k tokens in the
+tail window) and ended at the step budget with ZERO writes: the model
+re-read the store instead of acting. Hard evidence from the last wire:
+
+- `getCatalog` (per-class fn: detail) 9x — selrows fetched 3x with
+  byte-identical answers, aggvalues 2x;
+- `getState` 2x with BYTE-IDENTICAL 10,081-byte answers (no write happened
+  in between), 20.2 kB total — 7 of 15 nodes carry empty `sigs`/`specs`
+  arrays, options repeat non-model-facing labels/types;
+- `getPreview` 5.2 kB;
+- all three = 35.6 kB of the ~46 kB content wire, EVERY request re-sends
+  the full history (60 kB ceiling never trims at 45-52k), assistant
+  narration repeats (6 rounds, 4 unique);
+- system block 9.3 kB; the two-tier teaching ("call getCatalog a classid
+  BEFORE configuring that class") licenses the refetch loop.
+
+## What Changes
+
+- **Per-class contract cache with honest dedupe**: `getCatalog` with a
+  classid answers from a per-run cache; a repeat for the same class
+  gets a SHORT refusal ("contract already on the wire / in history —
+  read it, do not re-fetch"), mirroring the deterministic-read guard.
+- **Store-read budget per run**: `getState` and `getPreview` executions
+  without an intermediate write are capped (per-run counter, config
+  `maxUnchangedReads`, default e.g. 4); excess executes get the
+  actionable skip note. A write RESETS the counter (re-reads become
+  meaningful after changes).
+- **getState slimming** (model-facing answer only): drop `sigs`/`specs`
+  from nodes with no data, drop per-option `label`/`type` display
+  strings (model uses ids/currents), journal tail 8 -> 3 entries. The
+  answer stays count-bounded, never mid-text cut.
+- **Context budget tightening**: `maxChars` 60000 -> 45000 and
+  `historyTurns` 12 -> 8 so stale tool payloads actually evict;
+  `trimmedHistory` evicts wrapped tool results (older-than-window
+  replacement) as before.
+- **Anchor no longer re-teaches**: the catalogue anchor header keeps the
+  once-per-class rule, plus "re-calls are refused" - the refusal text
+  and the anchor teach the same contract.
+- Prompt JSON only teaches the behaviour; no new tools.
+
+## Capabilities
+
+### New Capabilities
+
+- none
+
+### Modified Capabilities
+
+- `agent-assistant`: Bounded context and budget (state slimming, tighter
+  context ceiling, eviction), Small-model run discipline (per-run
+  store-read budget + cached-contract refusal), Catalog fidelity
+  (once-per-class detail with refusal note).
+
+## Impact
+
+- Client: `src/services/agent.ts` (run loop counters, refusal texts,
+  wire budget from prompts config), `src/services/agentTools.ts`
+  (getCatalog cache, skip notes), `src/components/WorkFlow.vue`
+  `getState()` -> `designOps.ts` answer shaping (drop sigs/specs-empty,
+  labels/types, journal tail), prompts JSON (`maxChars`, `historyTurns`,
+  anchor header, refusal templates). Tests: agentLoopHardened,
+  datasetEnvelope(lenanford naming/lesson pins), agentSession,
+  agentPrompts, plus new redundancy tests. Deployment: frontend rebuild
+  only (no relay change).
