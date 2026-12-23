@@ -61,7 +61,11 @@ in `agent.ts`; turn-cap logic in the native tool path of `send()`.
   GENESIS-Online search on demand (`where = "portal"`,
   `portal = "destatis"`); facet filters ride the active chips plus the
   explicit arguments. Returns dataset cards (title, notes, license,
-  format, portal, `datasetId`). Source: `agentTools.ts`
+  format, portal, `datasetId`). While a DATASET LOCK stands
+  (add-dataset-discovery-lock: the user accepted a selection card),
+  searching is REFUSED harness-side with the `discoveryLocked` note and
+  no upstream query — a user-instructed re-search ("suche neu") unlocks
+  at run start. Source: `agentTools.ts`
   `search_datasets` execute + `facets.ts`-backed filter merge; backend
   contract in openspec/specs/dataset-search.
 - **find_related_datasets** — siblings / similar / equivalents for one
@@ -72,7 +76,11 @@ in `agent.ts`; turn-cap logic in the native tool path of `send()`.
   (`title | format | url`), arguments `id`, `portal?`, `from?`, `count?`
   (default `config.datasetPageSize` = 25, hard cap 200, numeric only —
   never mid-text truncation). Every served url registers provenance on
-  all pages. Source: `agentTools.ts get_dataset` +
+  all pages. While a DATASET LOCK stands (add-dataset-discovery-lock),
+  the LOCKED dataset's detail is served from the cached locked envelope
+  (`fromCache: true`, byte-stable, no backend round-trip); a foreign
+  dataset id is refused while locked. Source:
+  `agentTools.ts get_dataset` +
   `datasetResourceLines()`/`setDatasetPageDefaults()`.
 - **peek_dataset** — fetch one candidate URL WITHOUT creating a node;
   reports columns, dtypes, 3 sample rows; also anchors provenance.

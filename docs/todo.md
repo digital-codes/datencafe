@@ -38,10 +38,10 @@
   CUT content (wire trim, digest bounds, page caps, truncate, budget
   stop, relay size caps), not the read-context contract.
 
-- **reduce-agent-read-redundancy — APPLIED 2026-12-22 (await archive +
-  deploy)**: read-only loop closure for the 11:41 nano session evidence.
-  Applied: per-run unchanged-design read budget (maxUnchangedReads 4,
-  writes reset), cached once-per-class getCatalog contracts with the
+- **reduce-agent-read-redundancy — ARCHIVED 2026-12-22** (applied +
+  spec synced + docs crosschecked; deployment of the frontend rebuild
+  to production still pending at deploy time): read-only loop closure for the 11:41 nano session evidence. Applied: per-run unchanged-design read budget (maxUnchangedReads
+  4, writes reset), cached once-per-class getCatalog contracts with the
   contractReady refusal, slim journal-free getState (labels/types/sigs/
   specs/journal out of the model answer), context 45000/8 with active
   eviction, revertDesign retired from the model surface (15 tools;
@@ -51,9 +51,19 @@
   hidden message per delta, read-budget reset). New
   tests/readRedundancy.test.ts (5); gates: vue-tsc clean, vitest
   593/7, story smoke 22/22. Deployment: frontend rebuild only (relay
-  untouched). Archive-time: spec sync (agent-assistant Small-model run
-  discipline + Bounded context + Operation history deltas) + docs
-  crosscheck (60000/12-budget and journal-in-getState claims gone).
+  untouched). Dev-server LIVE observation of the hardened loop done
+  2026-12-22 (school-pyramid supervision, docs/agent-assistant.md
+  run-discipline section + todo item 28) — the production frontend
+  rebuild/redeploy + the post-deploy evidence note (task 3.4) remain.
+  Spec synced 2026-12-22 (agent-assistant Operation history and revert /
+  Small-model run discipline / Bounded context and budget MODIFIED;
+  validate 14 passed / 0 failed). Docs crosscheck DONE 2026-12-22:
+  agent-assistant.md stale revertDesign step + chat-loop paragraph fixed,
+  tool registry 16 -> 15, debugStatus "journal tail" removed (code sends
+  nodes+edges only), 60000-note gains the 45000 pointer; agent-tools.md
+  already current (RETIRED marker, CACHED getCatalog, SLIM getState);
+  phase-08/09 handovers left as dated history. Archive-time: the archive
+  move + the live post-deploy evidence note (task 3.4's AFTER numbers).
 
 - **npm upgrade blanket crash (npm 10.9.7 arborist bug, owner report
   2026-12-22)**: `Cannot read properties of null (reading 'edgesOut')`
@@ -858,6 +868,98 @@
   docs 4.1: docs/agent-assistant.md dataset coverage paragraph + stale
   stage list corrected (search -> scope -> plan -> review; build stage
   retired). Gates: vue-tsc clean, suite 559 passed / 7 skipped.
+
+## 30. add-dataset-discovery-lock — APPLIED + ARCHIVED 2026-12-22
+
+- **What**: the owner's live report ("one search delivered the correct
+  7 CSVs; the model re-searched and re-tired one iteration too big")
+  turned into a harness contract: the discovery stage ends with a
+  SELECTION CARD (dataset + resource lines), the lock chip stores the
+  resource set as the run contract, `search_datasets` is refused
+  harness-side while locked (no upstream query, `discoveryLocked` note,
+  user-phrases unlock at run start), the locked dataset's
+  `get_dataset` answers from the cached envelope (`fromCache`,
+  eviction-proof), the plan-coverage gate binds to the locked urls on
+  "alle" intent, the pane shows the locked dataset with a Release
+  control. STAGING ENFORCEMENT added during apply: teaching alone did
+  not stop nano from planning right after the detail — the harness
+  hides the premature plan and re-asks once with
+  `texts.selectionRequired`. Owner decisions in the proposal Q&A
+  (selection card; hard refusal + card re-lock).
+- **Applied**: all 17 tasks (+ apply-discovery task 3.4); new tests
+  tests/discoveryLock.test.ts (9). Gates: vue-tsc clean, vitest 604
+  passed / 7 skipped. LIVE REPLAY (dev server + live mistral,
+  21:24-21:2x): enforced selection card (7 resources) -> operator
+  lock -> ZERO further agentSearch queries through pick + executor
+  runs (relay log) -> locked-urls build executing (7 labeled loaders).
+  Plan-config quality inside the card stayed weak (wrong agg roles,
+  no year/mirror nodes — nano quality, item 28).
+- **Archive-time**: main spec ALREADY synced (agent-assistant
+  "Dataset discovery lock" ADDED; validate --specs 14/0); docs
+  crosscheck clean (agent-assistant run-discipline bullet + agent-tools
+  search/get_dataset entries updated). Deployment: frontend rebuild
+  only. Related open items stay in item 28 (a-d findings).
+
+## 28. School-pyramid supervision run findings (2026-12-22, live mistral, dev server)
+
+- **Session**: goal "schulen / karlsruhe -> Pyramide mit Schularten als
+  Kategorien, Karlsruhe total, Jahr waehlbar" driven by supervised agent
+  rounds (goal msg, chip-path plan execution, corrections after honest
+  stops). GOAL ACHIEVED by the model end-to-end (6 labeled loaders ->
+  addrows -> dfmath to-number -> aggvalues Jahr+Schulart+Sum ->
+  selvalues/selrows(2014) -> renamecols -> dfmath mirror -> pyramidplot;
+  rendered option verified mirrored, values match the aggregated frames).
+  Evidence /tmp/opencode/schultest-*.{json,png}; doc record in
+  docs/agent-assistant.md run-discipline section (AFTER wire numbers:
+  78 requests, 10.3-42.2k chars each, ceiling kept).
+- **Follow-up (a) prompt bug**: prompts.en.json `texts.planReminder`
+  teaches the RETIRED legacy card schema `{"n","action","detail"}`
+  (src/assets/agent/prompts.en.json texts.planReminder) — but the
+  executor since add-deterministic-plan-execution only accepts
+  tool-shaped steps; the teaching note must present the CURRENT
+  envelope ({"reply","plan":[{"n","tool","arguments"}]}), else the
+  model's write-gate recovery path teaches a card the executor refuses.
+  Spec-sync check: agent-assistant plan-card scenarios unaffected.
+- **Follow-up (b) configure typ coercion + error fidelity**:
+  (b1) `mapCurrents`
+  (src/services/designOps.ts:128) rejects numeric-string currents
+  against NUMBER-typed choice lists — live case: selrows filter "2014"
+  vs choices [2012..2021] (the model's natural string form; the number
+  form only worked after operator diagnosis). Coerce numeric strings
+  against numeric choices (or String-compare) instead of failing.
+  (b2) When only SOME keys of a configure fail, designOps falls to the
+  generic branch and prints the SAME id list twice ("invalid option
+  id(s): columns, mode, filter; valid ids: mode, columns, filter",
+  designOps.ts:398) — the mixed unfed/mismatch case must name the
+  OFFENDING key + the kind (unfed select vs value-not-in-choices), the
+  unfed branch currently fires only when ALL keys are unfed.
+- **Follow-up (c) contract cache vs history window**: the per-run
+  contract cache (agentTools servedContracts, reset only on reset())
+  outlives the 8-turn history window — reduce-agent-read-redundancy
+  design flagged this risk; measured live: after several correction
+  rounds the window had evicted the contract answers but the cache kept
+  refusing re-fetches ("already in the history") — nano could not
+  recover and gave up the run. Fix options: serve the cached copy
+  (short) instead of refusing when the original answer left the
+  trimmed window, or clear a cache entry once its original message id
+  falls out of the window (the loop knows nextId/keep math).
+- **Follow-up (d) degeneration recovery**: after direct-write gate
+  refusals (plan consumed at run end + one-direct-write rule), mistral
+  nano twice degraded to a repeated hallucinated line ("Assistenz
+  braucht den datencafe-Server (Proxy), keiner erreichbar") and stonewalled
+  further corrections WITHIN the conversation; a reset() (fresh
+  conversation, design kept) recovered instantly (correct 9-step card
+  in 21 s). Candidate: on the Nth planReminder in one conversation, add
+  the honest suggestion to open a new conversation (or auto-suggest the
+  pane reset) instead of letting the model crash into repetition.
+- **Minor observations**: two empty peek_dataset answers mid-planning
+  (phase-1; cause unresolved — count-bounded envelope returned []);
+  executor stop message already cites the actionable rule ("connect its
+  data input first") and the model self-corrected configuration ORDER
+  after it; the plan approval is consumed at run end by design, so
+  multi-run builds legitimately re-gate on each run (visible as the
+  planReminder refusals) — worth one phrasing pass in prompts if (a) is
+  fixed.
 
 ## DONE records
 

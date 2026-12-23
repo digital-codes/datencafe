@@ -65,6 +65,8 @@ export interface AgentPrompts {
     harnessEnumerated: string;
     contractReady: string;
     storeUnchanged: string;
+    discoveryLocked: string;
+    selectionRequired: string;
     coverageContract: string;
     coverageExhausted: string;
     coverageGapStop: string;

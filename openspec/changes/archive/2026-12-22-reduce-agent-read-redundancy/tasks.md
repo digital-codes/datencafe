@@ -101,6 +101,6 @@
   (docs/agent-tools.md) marks revertDesign RETIRED from the model
   surface (15 tools) and notes the cached getCatalog + slim
   journal-free getState entries.
-- [ ] 4.2 docs/todo.md record; spec sync (agent-assistant "Small-model
+- [x] 4.2 docs/todo.md record; spec sync (agent-assistant "Small-model
   run discipline" + "Bounded context and budget" MODIFIED) before
   archive; docs crosscheck (no stale 60000/12-budget claims).

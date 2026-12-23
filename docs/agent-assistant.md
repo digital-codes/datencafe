@@ -37,8 +37,10 @@ Expected interaction pattern:
 5. Corrections are chat messages: the next model run reads the flow
    state and answers with a correction plan card (same execution) or a
    single direct write.
-6. If asked, it reverts steps via the journal (`revertDesign`), not by
-   recreating nodes manually.
+6. If asked to revert steps, it issues PRECISE removals — removeNode/
+   removeEdge by id/name, configureNode for option fixes — instead of
+   recreating nodes manually; the journal/undo stays a user tool
+   (toolbar undo, reduce-agent-read-redundancy).
 
 **LoadCsv label option** (add-try-plan-and-loader-label): the CSV loader
 carries a static `label` text option — empty (default) publishes the
@@ -59,7 +61,7 @@ comparison the charts need.
 | GENESIS-Online bridge (search passthrough, table data/CSV) | `public/php/genesisData.php` |
 | offline index builder (flat store) | `tools/agentIndex.py` |
 | search index import to Postgres | `tools/pgImport.php` |
-| tool registry (16 tools) | `src/services/agentTools.ts` |
+| tool registry (15 tools) | `src/services/agentTools.ts` |
 | validated write/read seam | `src/services/designOps.ts` (sink registered by `WorkFlow.vue`) |
 | chat store + tool loop | `src/services/agent.ts` |
 | change journal / undo | `src/services/journal.ts` |
@@ -213,8 +215,9 @@ When enabled, `agentChat.php` and `agentSearch.php` append to `logfile`:
 every request (user, provider, model, full `messages` array), every
 upstream response (or failure), portal queries with result titles — and
 for every request after a **design change**, the `debugStatus` the client
-attaches: nodes (id/classname/options), edges, journal tail — **no data
-rows**. The browser sends that field automatically when the design changed
+attaches: nodes (id/classname/options), edges — **no data
+rows** (the journal tail left the model-facing surfaces with the
+`revertDesign` retirement, reduce-agent-read-redundancy). The browser sends that field automatically when the design changed
 since the last chat request; in-web-root log paths are refused.
 
 `debug=true` in addition activates the **client cap-alerts**
@@ -327,6 +330,81 @@ zero server-side session state.
   delta into the next wire, resetting the read budget.
 - **Tighter context**: `maxChars` 45000, `historyTurns` 8 — stale tool
   payloads evict in read-heavy runs instead of riding every request.
+- **Dataset discovery lock** (add-dataset-discovery-lock, 2026-12-22):
+  the discovery stage ends with a SELECTION CARD (dataset + one line
+  per resource); the lock chip stores the resource set as the run
+  contract. While locked, `search_datasets` is refused harness-side
+  (no upstream query) with the `discoveryLocked` note naming the
+  unlock paths; the locked dataset's `get_dataset` answers from the
+  cached envelope (`fromCache`) — byte-stable and eviction-proof; the
+  plan-coverage gate binds to the locked urls on "alle" intent; the
+  pane shows the locked dataset with a Release control (chat phrases
+  like "suche neu" unlock at run start). The discovery stage stops
+  doing re-discovery + schema sweeps + planning in one turn.
+  STAGING ENFORCEMENT: teaching alone was not enough (live: nano
+  planned right after the detail in the same run) — the harness hides
+  such a premature plan card and re-asks ONCE with the selection
+  envelope demand (`texts.selectionRequired`, run-scoped
+  `discoveryStaged`/`stagingNudges`); after that the plan passes and
+  the user can still stop the run.
+  Live replay (2026-12-22 21:24-21:2x, dev server + live mistral):
+  discovery run 38 tool calls -> enforced selection card (7 resources)
+  -> operator locked -> the pick+build runs carried ZERO further
+  search_datasets/agentSearch queries (relay log) and the locked-urls
+  build executed (7 labeled loaders = the locked set). Plan-config
+  quality inside the card stayed weak (wrong agg roles, no
+  year/mirror nodes) — nano model quality, tracked in todo 28.
+
+### Live observation (school-pyramid supervision run, 2026-12-22 19:19-19:38, dev server + live mistral relay)
+
+Goal given to the model: from the "schulen" DB-scope search (location
+karlsruhe), build a Pyramide with the school types as categories for
+Karlsruhe total and a selectable year. Operator supervision only (goal
+messages, plan review via the chip path, corrections after honest stops);
+no hand-building. Evidence: /tmp/opencode/schultest-*.json/png,
+relay log agent.log.
+
+- **Result: goal achieved.** Final design: 6 labeled loadcsv (one per
+  school-type resource; label=Schulart, labelvalue=type), addrows stack,
+  dfmath to-number (Schueler/-innen_num), aggvalues (Jahr Group +
+  Schulart Group + Sum numerics = Karlsruhe total), selvalues(Jahr) +
+  selrows(equal 2014, year editable in the popover = the selectable
+  year), renamecols (Jahr out), dfmath mirror (num * 1), pyramidplot
+  (xaxis=Schulart, left/right explicit). Rendered pyramid option
+  verified: 6 categories, right positive + left negated (mirror),
+  Grundschule 8813 / Gymnasium 11642 for 2014 — matches the aggregated
+  frames. The model reached the same shape twice (38- and 49-step cards)
+  and corrected configuration order errors when refused honestly.
+- **Wire discipline (AFTER numbers)**: 78 relay requests over the whole
+  supervision, min/avg/max 10.3k/30.3k/42.2k chars per request (45000
+  ceiling KEPT — eviction active), ~2.37M chars total across 10
+  phases incl. two conversation resets and all correction rounds.
+  The discovery phase (goal -> first 38-step plan, 7-addrows-family
+  coverage + contracts + peeks) took 36 requests / ~1.19M chars and
+  ENDED IN A PLAN, compared to the 2026-12-22 11:41 BEFORE session
+  (35 requests, 45-61k chars each, zero writes, no plan).
+- **Worked as specced**: per-turn salvo refusals with the actionable
+  skip note (model re-issued single calls), unchanged-design read
+  budget refusals, contract-cache refusals, state answer slim (no
+  journal), design-delta hidden snapshot injected after operator
+  corrections, deterministic executor pre-write validation + honest
+  one-line stop at the first failing step (out-of-order configure,
+  live-verified), plan approval consumed at run end.
+- **Findings (follow-ups registered in docs/todo.md 28)**: (a)
+  `planReminder` teaches the RETIRED legacy card schema
+  ({"n","action","detail"}) — the executor rejects legacy cards; (b)
+  `mapCurrents` rejects numeric-string currents against numeric choice
+  lists ("2014" vs [2012..2021]) and the designOps error then names the
+  SAME ids twice ("invalid option id(s): columns, mode, filter; valid
+  ids: mode, columns, filter") when only some keys fail; (c) the
+  contract cache outlives the 8-turn history window: re-fetch refusals
+  ("already in the history") hit after history eviction dropped the
+  entry — nano could not recover and gave up (design risk realized);
+  (d) after direct-write gate refusals nano degenerated into a repeated
+  hallucinated "server unreachable" line (twice) — a `reset()` (fresh
+  conversation, design kept) recovered it immediately and it produced
+  the correct 9-step card in 21 s.
+
 
 ## Mistral REMOTE tier support (owner decision, 2026-12-21)
 
@@ -399,7 +477,8 @@ zero server-side session state.
   rose 30000 -> 60000 because the system block alone (prompt + 18000-char
   catalog anchor) consumed ~19k and the trim loop stripped the run down
   to a handful of messages — the model restarted mid-build ("Womit soll
-  ich starten?") and lost the user's per-file label instruction.
+  ich starten?") and lost the user's per-file label instruction (budget
+  since tightened to 45000, see the run-discipline section above).
 
 
 
@@ -407,13 +486,16 @@ zero server-side session state.
 
 The loop is client-side (`services/agent.ts`); the page owns the graph.
 Reads run freely; writes (`addNode`, `configureNode`, `connectNode`,
-`removeNode`, `revertDesign`) are gated on an approved plan (or single
-direct ops). `revertDesign {steps}` is the chat-level undo: it pops the
-requested number of journal entries in reverse order through the same
-executor as the pane's undo button (agent actor, nothing discarded),
-reports exactly which labels it reversed and refuses honestly when the
-journal tip is reached or drifted — the model sees real column/state
-data after every revert, so it plans "modify" flows against actual state.
+`removeNode`, `removeEdge`) are gated on an approved plan (or single
+direct ops) — 15 model-facing tools since `revertDesign` was retired
+from the surface (2026-12-22, reduce-agent-read-redundancy; owner
+decision: history handling is not the model's job). Chat revert
+requests answer with precise removals (removeNode/removeEdge by
+id/name against the state anchor) or removable plan-card steps; the
+journal remains APP-level history (toolbar undo, executor
+journal+undo, nothing discarded) and the model-facing `getState`
+carries no journal entries, so "modify" flows plan against the
+harness-provided state (anchor + slim getState + delta snapshots).
 `getCatalog` is a two-tier catalog (2026-12-21 owner decision, brief
 anchor + on-demand detail): the no-arg answer and the NODE CATALOG
 anchor carry SHORT per-class lines (bounded info, no fn text — the

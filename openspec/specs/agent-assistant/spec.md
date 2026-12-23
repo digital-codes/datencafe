@@ -352,97 +352,187 @@ order.
 - **THEN** the import appears as a single journal entry reverting to the captured pre-import snapshot
 
 ### Requirement: Operation history and revert
-The application SHALL keep the journal as the history of assistant-applied
-and manual changes within the session — reverting records a new entry
-("nothing discarded") — and SHALL let the assistant perform reverts itself:
-a bounded revert tool reverses the requested number of entries in reverse
-order through the same validated paths, is gated like every other write,
-and reports honestly what was reversed or refused. The undo affordance in
-the agent pane keeps its current behavior.
+
+The application SHALL keep the journal as the history of assistant-
+applied and manual changes within the session (toolbar undo preserved),
+and the ASSISTANT surface SHALL handle reverts through precise removals:
+the assistant operates removeNode/removeEdge by id or exact node name
+and configureNode for option fixes — the assistant-side bounded revert
+tool is retired, and the state answer carries no journal entries.
 
 #### Scenario: Revert via chat
-- **WHEN** the user asks in chat to revert the last step or the whole build
-- **THEN** the assistant calls the revert tool with the matching step count and the matching journal entries are reversed in reverse order, each reversal traced in the chat
+- **WHEN** the user asks in chat to revert or remove applied steps
+- **THEN** the assistant plans or executes precise removals
+  (removeNode/removeEdge/configureNode referencing real ids/names from
+  the state anchor), each write traced and journalled with undo preserved
 
 #### Scenario: Revert is bounded and honest
-- **WHEN** the assistant asks to revert more entries than are undoable
-- **THEN** only the available entries are reversed and the tool reports exactly which labels were undone and which request exceeded the journal tip
+- **WHEN** a removal targets more nodes than exist or an id is dangling
+- **THEN** the executor/validation refuses the whole action before the
+  first write and names the offending reference
 
 #### Scenario: Revert gated like a write
-- **WHEN** the assistant calls the revert tool without an approved plan during a plan presentation
-- **THEN** the call is refused like other write tools and nothing in the design changes
+- **WHEN** the assistant issues removals without an approved plan during
+  a plan presentation
+- **THEN** they are gated like every other write (single direct op or
+  plan card)
+
+#### Scenario: Journal stays app-level
+- **WHEN** the user uses the toolbar undo or an executor runs
+- **THEN** the journal records and reverses as before; the model-facing
+  state answer carries no journal entries
 
 #### Scenario: Reverted state is re-read
-- **WHEN** a reversal is applied
-- **THEN** the next assistant request receives the fresh design state (ids/nodes), so the assistant cannot operate on the reverted-away nodes
+- **WHEN** a removal plan or a toolbar undo is applied
+- **THEN** the next assistant request receives the fresh design state
+  (ids/nodes), so the assistant cannot operate on the removed nodes
 
 #### Scenario: Modify a feature
 - **WHEN** the user asks the assistant to change a part it built earlier
-- **THEN** the assistant plans the modification against the current journaled state and applies it like any build
+- **THEN** the assistant plans the modification against the current
+  design state (the state anchor + getState) and applies it like any
+  build
 
 ### Requirement: Small-model run discipline
 
-The agent loop SHALL keep every run protocol-conformant and honest
-regardless of model size, enforced client-side: a bounded per-turn
-tool-call salvo (reads up to a configured read cap; writes one per turn,
-plan-gated), deterministic-read repeat guard, no-progress and oscillation
-stops, consecutive tool-error stop, clean backend-failure pauses, user
-stop, fence-tolerant envelopes, recipe autosurfacing, recoverable
-protocol notices, and compact generic harness messages.
+The agent loop SHALL keep every run protocol-conformant and honest for
+small models, enforced client-side: a bounded per-turn tool-call salvo,
+a per-run store-read budget with cached per-class contracts, the strict
+read-repeat and loop guards, honest stops and pauses, and compact
+generic harness messages.
 
 #### Scenario: Tool salvo capped
-- **WHEN** a model turn carries more tool calls than the configured per-turn cap
-- **THEN** the excess calls are refused with a protocol note while all calls within the cap execute and are traced
+- **WHEN** a model turn carries write calls, or more read calls than the
+  configured per-turn read cap
+- **THEN** un-executed calls are refused with the actionable skip note
+  while all calls within the cap execute and are traced, and the wire
+  keeps one response per issued call id
+
+#### Scenario: Unchanged-design store reads refused
+- **WHEN** the model re-issues getState or getPreview without an
+  intermediate design write after the configured per-run budget
+- **THEN** the call is refused with a short note stating the design is
+  unchanged since the last read, the run continues, and the budget
+  resets on the next successful write
+
+#### Scenario: Per-class contract fetched once
+- **WHEN** the model calls getCatalog with a classid whose full contract
+  was already served earlier in the run
+- **THEN** the call is refused with a short note pointing at the
+  existing contract in the history, without re-answering the fn: text
+
+#### Scenario: Read budget resets after a write
+- **WHEN** a write tool executes successfully
+- **THEN** the unchanged-design read counter resets, so reads that
+  verify the change execute normally
+
+#### Scenario: User modifications refresh the model state
+- **WHEN** the user edits the canvas asynchronously while the pane is
+  signed in (add/remove/configure by hand)
+- **THEN** the harness detects the design delta before the next model
+  turn, injects ONE fresh slim state snapshot into the wire, and resets
+  the unchanged-design read counter
+
+#### Scenario: A write tool executes successfully (counter reset)
+- **WHEN** a write tool executes successfully
+- **THEN** the unchanged-design read counter resets, so post-change
+  reads execute normally
 
 #### Scenario: Deterministic-read repeat refused
-- **WHEN** the model repeats a deterministic read with unchanged arguments
-- **THEN** the duplicate call is refused with an honest note instead of consuming more of the run
+- **WHEN** the model repeats a deterministic read with unchanged
+  arguments
+- **THEN** the duplicate call is refused with an honest note instead of
+  consuming more of the run
 
 #### Scenario: Consecutive tool errors stop the run
-- **WHEN** tool calls fail in consecutive turns beyond the configured limit
-- **THEN** the run stops with an honest failure message instead of looping on
+- **WHEN** tool calls fail in consecutive turns beyond the configured
+  limit
+- **THEN** the run stops with an honest failure message instead of
+  looping on
 
 #### Scenario: Backend failure wrapper pauses cleanly
-- **WHEN** the backend answers HTTP 200 with a wrapped failure text or the relay reports busy/timeout after its bounded retry
-- **THEN** the run pauses with the locale busy note and the failure text never enters the conversation history
+- **WHEN** the backend answers HTTP 200 with a wrapped failure text or
+  the relay reports busy/timeout after its bounded retry
+- **THEN** the run pauses with the locale busy note and the failure text
+  never enters the conversation history
 
 #### Scenario: User stop
 - **WHEN** the user presses stop while the agent runs
-- **THEN** the in-flight request is aborted, the run ends with the locale stop note and the design is unchanged
+- **THEN** the in-flight request is aborted, the run ends with the
+  locale stop note and the design is unchanged
 
 #### Scenario: Fenced or prose-wrapped envelope extracted
-- **WHEN** the model wraps a plan card or strict-JSON action in a markdown fence or embeds it in surrounding prose
-- **THEN** the JSON is extracted and the card renders or the action executes like the clean envelope
+- **WHEN** the model wraps a plan card or strict-JSON action in a
+  markdown fence or embeds it in surrounding prose
+- **THEN** the JSON is extracted and the card renders or the action
+  executes like the clean envelope
 
 #### Scenario: Build stage rides the wire
 - **WHEN** the user approves the plan card
-- **THEN** the requests of the build run carry the build-stage instruction in the system content (steps executed one call each, honest STOP after the last step)
+- **THEN** the requests of the build run carry the build-stage
+  instruction in the system content
 
 #### Scenario: Recap card during an approved build
 - **WHEN** the model re-presents a plan card after the chip approval
-- **THEN** the run treats it as a recap and continues executing the remaining steps instead of halting
+- **THEN** the run treats it as a recap and continues executing the
+  remaining steps instead of halting
 
 #### Scenario: Typed text is not an approval
-- **WHEN** the user types a confirmation (e.g. "ok") without clicking the plan-card chip
-- **THEN** no write is unlocked and a write attempt is refused while the plan stays pending
+- **WHEN** the user types a confirmation (e.g. "ok") without clicking
+  the plan-card chip
+- **THEN** no write is unlocked and a write attempt is refused while the
+  plan stays pending
 
 #### Scenario: Recipe autosurfaced
 - **WHEN** a trigger node (e.g. the dataset-descriptor node) is added
-- **THEN** its matching recipe is pushed as a hidden context message without requiring a model tool call
+- **THEN** its matching recipe is pushed as a hidden context message
+  without requiring a model tool call
+
+#### Scenario: Unknown tool call names the registered tools
+- **WHEN** the model issues a call whose name is not registered
+- **THEN** the tool result is an English error naming the registered
+  tool names, and the run continues so the model can self-correct
+
+#### Scenario: Text-only fallback states its limits
+- **WHEN** the client falls back to text-only turns (tools detached)
+- **THEN** the wire carries a short English system note that tools are
+  unavailable in this turn, and the run ends the fallback honestly
+
+#### Scenario: Harness messages are compact and generic
+- **WHEN** a coverage or plan gate re-presents resources to the model
+- **THEN** the message reuses the dataset envelope lines and never
+  quotes a configured bound as a verbatim count
 
 
 ### Requirement: Bounded context and budget
 
 The assistant SHALL operate with a bounded read context (at most five
-preview rows per node, a compact catalog digest) and SHALL bound each run
-with a conservative step/token cap, reporting gracefully when a cap stops
-a run. Tool results are never truncated mid-text: bounds are counts (rows,
-resources, pages), every carried element stays whole, and oversized
-answer surfaces paginate on a numeric page contract.
+preview rows per node, a compact catalog digest) and SHALL bound each
+run with a conservative step/token cap, reporting gracefully when a cap
+stops a run. The state answer is model-facing slim (empty arrays and
+display strings omitted, bounded journal tail); history eviction stays
+ACTIVE in read-heavy runs so stale tool payloads never ride every later
+request; tool results are never truncated mid-text.
 
 #### Scenario: Bounded preview
 - **WHEN** the assistant reads node data
-- **THEN** it receives at most five rows per node and a compact catalogue digest
+- **THEN** it receives at most five rows per node and a compact
+  catalogue digest
+
+#### Scenario: State answer omits non-model-facing weight
+- **WHEN** a node carries no stored data or signals, or an option has
+  the standard ui metadata only
+- **THEN** the getState answer omits the empty signal/spec arrays and
+  the per-option label/type display strings, keeps every option id and
+  its current value, and carries NO journal entries (the journal remains
+  app-level undo/toolbox history) — count-bounded, never mid-text
+  truncated
+
+#### Scenario: Stale read payloads evict from the wire
+- **WHEN** a read-heavy run keeps tool results well under the char
+  budget
+- **THEN** the read context still evicts by message count (history
+  window), so unchanged store reads do not ride every later request
 
 #### Scenario: Step cap
 - **WHEN** a run would exceed the configured step/token cap
@@ -450,11 +540,13 @@ answer surfaces paginate on a numeric page contract.
 
 #### Scenario: No provider
 - **WHEN** no model provider is configured or reachable
-- **THEN** the pane shows a degradation message and the workbench continues unaffected
+- **THEN** the pane shows a degradation message and the workbench
+  continues unaffected
 
 #### Scenario: Provider error surfaces
 - **WHEN** the backend fails mid-run
-- **THEN** the error is surfaced in the pane without leaving the design half-configured
+- **THEN** the error is surfaced in the pane without leaving the design
+  half-configured
 
 ### Requirement: Catalog fidelity
 
@@ -556,6 +648,76 @@ cross-location counterparts.
 - **WHEN** the tool is called with mode "compare" or a missing id
 - **THEN** the call fails with a clear error naming the valid modes and
   the id requirement (no silent empty result)
+
+### Requirement: Dataset discovery lock
+
+Accepted search results SHALL become a harness run contract: the
+discovery stage ends with a dataset selection card whose lock chip
+stores the resource set; while locked, discovery searches are refused
+honestly and the dataset detail is served from the locked envelope;
+the plan-coverage gate binds to the locked urls; the user can discard
+or replace the lock at any time. Discovery locking never writes the
+design.
+
+#### Scenario: Selection card after discovery
+- **WHEN** the discovery stage has answered (a search that found the
+  dataset and the per-dataset detail with its resources)
+- **THEN** the model presents ONE selection card naming the dataset
+  (title + portal) with one line per resource (the dataset-envelope
+  lines) and ends its turn without loaders or a plan card in that turn
+
+#### Scenario: Lock chip stores the run contract
+- **WHEN** the user presses the lock chip on the selection card
+- **THEN** the harness stores the dataset's resource urls as the
+  locked run contract, the pane shows the locked dataset compactly
+  (title + resource count) with a discard control, and the kept
+  conversation continues into the build planning
+
+#### Scenario: Unauthorized re-search refused
+- **WHEN** the model calls search_datasets while a dataset is locked
+  and the newest user message does not instruct a re-search
+- **THEN** the call is refused with a short note naming the locked
+  dataset and the unlock paths (discard control or an explicit
+  re-search request), and no upstream search query is spent
+
+#### Scenario: User-instructed re-search unlocks
+- **WHEN** the user asks to search again or for a different dataset
+  (chat phrase or the card seed)
+- **THEN** the harness clears the lock before the run so the search
+  executes and a new selection card can replace the old lock
+
+#### Scenario: Detail served from the locked envelope
+- **WHEN** the model calls get_dataset for the locked dataset while
+  the lock stands
+- **THEN** the answer is served from the cached locked envelope
+  (identical numeric-page resource lines, marked as cached) instead of
+  re-querying the backend, so re-contract reads stay byte-stable and
+  eviction-proof
+
+#### Scenario: Coverage binds to the locked resource set
+- **WHEN** the user asks for all of the locked dataset's files/groups
+- **THEN** the plan must contain ONE loader step per locked resource
+  (zero gaps); gapped plans get the bounded re-plan teaching and the
+  exhausted budget ends the run honestly, sourcing the missing lines
+  from the lock rather than a fresh detail query
+
+#### Scenario: Subset picks stay unforced
+- **WHEN** the user narrows the build to fewer locked resources (e.g.
+  only two school types)
+- **THEN** no full-coverage gate blocks the plan; the narrowed build
+  proceeds like any other build and the lock stays in force for
+  further discovery refusals
+
+#### Scenario: Discard or replace the lock
+- **WHEN** the user discards the locked dataset (pane control) or a
+  new selection card is locked
+- **THEN** the previous lock clears without touching the design, and
+  discovery is available again in the next run
+
+#### Scenario: Lock rides the pane session
+- **WHEN** the agent pane session resets (clearFlow, design import)
+- **THEN** the dataset lock clears with the rest of the session state,
+  so a fresh pipeline starts without a stale run contract
 
 ### Requirement: Filter chips in the agent pane
 

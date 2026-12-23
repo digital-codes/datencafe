@@ -21,7 +21,9 @@ import {
   getTools,
   openAITools,
   resetReadBudget,
+  setDiscoveryLock,
   type DatasetResource,
+  type DiscoveryLockBridge,
   type ExtractedCall,
   type ToolContext,
 } from "@/services/agentTools";
@@ -75,6 +77,33 @@ function mergeDatasetCoverage(
     };
   }
   return { title, urls, dist };
+}
+
+// refusal markers from agentTools translates into the shared wording
+// family (add-dataset-discovery-lock + contract cache): both run paths
+// surface the SAME texts for the same refusals
+function translateToolError(prompt: AgentPrompts, err: string): string {
+  const lockRefusal = /^discoveryLocked(?:Foreign)?:(.*)$/.exec(err);
+  if (lockRefusal) {
+    return String(prompt.texts.discoveryLocked ?? err).replace(
+      "{dataset}",
+      lockRefusal[1] || ""
+    );
+  }
+  const contractRefusal = /^contractRefused:(.+)$/.exec(err);
+  if (contractRefusal) {
+    return String(prompt.texts.contractReady ?? err).replace("{class}", contractRefusal[1]);
+  }
+  return err;
+}
+
+// discovery-lock unlock phrases (add-dataset-discovery-lock): a user
+// instruction to search again clears the lock at run start. Deterministic
+// de/en wording; the card seed + pane discard are the primary paths.
+function reSearchInstruction(text: string): boolean {
+  return /\b(suche neu|suche einen anderen|anderen datensatz|anderes daten-set|neue suche|neuer datensatz|search again|different dataset|new search|another dataset)\b/i.test(
+    text
+  );
 }
 
 // write tools change the design structure — the next chat request then
@@ -287,6 +316,9 @@ export interface ChatMessage {
   // typed payloads the pane renders as cards/chips
   cards?: DatasetCard[];
   plan?: PlanStep[];
+  // dataset selection card (add-dataset-discovery-lock): discovery-only,
+  // never gates writes — the lock chip stores it as the run contract
+  selection?: DatasetSelection;
   trace?: TraceEntry[];
   toolCallId?: string;
   toolName?: string;
@@ -295,6 +327,27 @@ export interface ChatMessage {
   // the model's injection-style confusion)
   capNote?: boolean;
   at: number;
+}
+
+// the discovery acceptance payload (add-dataset-discovery-lock): ONE
+// dataset + its resources as resource-shaped entries (title/format/url)
+export interface DatasetSelection {
+  id: string;
+  portal: string;
+  title: string;
+  resources: DatasetResource[];
+}
+
+// the stored run contract after the user locked a selection card
+export interface DatasetLock {
+  id: string;
+  portal: string;
+  title: string;
+  urls: string[];
+  dist: DatasetResource[];
+  // rebuilt get_dataset-shaped envelope served back on locked detail
+  // reads (cached, byte-stable, survives history eviction)
+  envelope: Record<string, unknown>;
 }
 
 export type ProxyState = "unknown" | "up" | "down" | "degraded";
@@ -518,6 +571,15 @@ export const useAgent = defineStore("agent", {
     // search uses the user's own text
     coverage: null as { title: string; urls: string[]; dist: DatasetResource[] } | null,
     coverageNudges: 0,
+    // dataset discovery lock (add-dataset-discovery-lock): the accepted
+    // selection card's resource set — search is refused while locked, the
+    // detail answers from the cached envelope, coverage binds to the urls
+    datasetLock: null as DatasetLock | null,
+    // staging enforcement (apply-discovery addition): a get_dataset answer
+    // in THIS run arms the selection requirement — a plan presented in the
+    // same run hides and the model re-asks with the selection envelope
+    discoveryStaged: false,
+    stagingNudges: 0,
     lastUserText: "",
     // "all of X" intent (fix-dataset-coverage-gaps): the user message asks
     // for ALL files/groups of a dataset — the harness then enforces the
@@ -561,6 +623,54 @@ export const useAgent = defineStore("agent", {
       this.budgetTruncated = false;
       this.statusDirty = false;
       this.lastJournalLen = 0;
+      this.datasetLock = null;
+      this.mirrorLock();
+    },
+
+    // discovery lock (add-dataset-discovery-lock): the user pressed the
+    // lock chip on a selection card — store the resource set as the run
+    // contract. Discovery-only: no write gate flips, nothing on the canvas.
+    lockDataset(selection: unknown): boolean {
+      const s = (selection ?? {}) as Partial<DatasetSelection>;
+      const dist = Array.isArray(s.resources)
+        ? (s.resources as DatasetResource[]).filter((r) => typeof r?.url === "string" && r.url !== "")
+        : [];
+      if (dist.length === 0 || !s.id) return false;
+      const lock: DatasetLock = {
+        id: String(s.id),
+        portal: String(s.portal ?? ""),
+        title: String(s.title ?? s.id),
+        urls: dist.map((d) => d.url),
+        dist,
+        envelope: {
+          portal: String(s.portal ?? ""),
+          id: String(s.id),
+          title: String(s.title ?? s.id),
+          total: dist.length,
+          from: 0,
+          count: dist.length,
+          resources: datasetResourceLines(dist),
+          distributions: dist,
+        },
+      };
+      this.datasetLock = lock;
+      this.mirrorLock();
+      return true;
+    },
+
+    unlockDataset() {
+      this.datasetLock = null;
+      this.mirrorLock();
+    },
+
+    // the tool executes read the lock WITHOUT importing this store
+    // (circular import) — every mutation walks through here
+    mirrorLock() {
+      const l = this.datasetLock;
+      const bridge: DiscoveryLockBridge | null = l
+        ? { id: l.id, portal: l.portal, title: l.title, urls: l.urls, envelope: l.envelope }
+        : null;
+      setDiscoveryLock(bridge);
     },
 
     // proactivity probe (drawer open): a bare OPTIONS to the relay; flips
@@ -812,6 +922,17 @@ export const useAgent = defineStore("agent", {
             at: Date.now(),
           });
         }
+        // discovery lock refusal (add-dataset-discovery-lock): the trace
+        // names the lock instead of quoting the raw marker
+        if (/^discoveryLocked/.test(cErr)) {
+          trace.push({
+            tool: c.tool,
+            label: `${c.tool} — discovery locked`,
+            detail: JSON.stringify(c.arguments).slice(0, DATASET_NOTES_CUT),
+            ok: false,
+            at: Date.now(),
+          });
+        }
         // coverage capture (fix-dataset-coverage-gaps): the latest
         // get_dataset answer pins the dataset's full resource list —
         // same-title answers (later count pages) union into the pin
@@ -823,6 +944,7 @@ export const useAgent = defineStore("agent", {
             String(res?.title ?? "dataset"),
             dist
           );
+          this.discoveryStaged = true;
         }
         let loopNote = "";
         if (isWrite && loop && outcome.ok) {
@@ -886,7 +1008,7 @@ export const useAgent = defineStore("agent", {
             ? (liveBadge !== ""
                 ? `${label}${liveBadge}`
                 : traceLiveSuffix(label, outcome.result))
-            : `${label} — ${outcome.error ?? ""}`.slice(0, DATASET_NOTES_CUT),
+            : `${label} — ${translateToolError(prompt, outcome.error ?? "")}`.slice(0, DATASET_NOTES_CUT),
           detail: JSON.stringify(c.arguments).slice(0, DATASET_NOTES_CUT),
           ok: outcome.ok,
           at: Date.now(),
@@ -1159,6 +1281,15 @@ export const useAgent = defineStore("agent", {
       // own user text; the nudge budget is per run.
       this.lastUserText = userText;
       this.coverageIntent = /(^|\W)(alle|all)\W/i.test(userText);
+      // discovery lock (add-dataset-discovery-lock): a USER-instructed
+      // re-search unlocks BEFORE the first model turn so the search
+      // executes without a refusal round-trip; discovery only clears.
+      if (this.datasetLock && reSearchInstruction(userText)) {
+        this.unlockDataset();
+      }
+      // staging enforcement (apply-discovery addition) re-arms per run
+      this.discoveryStaged = false;
+      this.stagingNudges = 0;
 
       // login gate: reachable servers still need a user token — surface the
       // login affordance message instead of a silent 401
@@ -1505,6 +1636,7 @@ export const useAgent = defineStore("agent", {
                   String(res?.title ?? "dataset"),
                   dist
                 );
+                this.discoveryStaged = true;
               }
               if (isWrite && outcome.ok) {
                 const step = progressStep(
@@ -1567,17 +1699,11 @@ export const useAgent = defineStore("agent", {
               // small model (mistral: `get_state` for `getState`) can
               // self-correct in the same run (spec: recoverable notices)
               const execError = outcome.ok ? "" : String(outcome.error ?? "");
-              const contractRefusal = /^contractRefused:(.+)$/.exec(execError);
-              const toolError = contractRefusal
-                ? String(prompt.texts.contractReady ?? "").replace(
-                    "{class}",
-                    contractRefusal[1]
-                  )
-                : /unknown tool/i.test(execError)
-                  ? String(prompt.texts.unknownTool ?? "")
-                      .replace("{name}", name)
-                      .replace("{tools}", getTools().map((t) => t.name).join(", "))
-                  : execError;
+              const toolError = /unknown tool/i.test(execError)
+                ? String(prompt.texts.unknownTool ?? "")
+                    .replace("{name}", name)
+                    .replace("{tools}", getTools().map((t) => t.name).join(", "))
+                : translateToolError(prompt, execError);
               const label =
                 prompt.texts.traceLabels[name] ??
                 prompt.texts.traceLabels[name.replace(/^(add|configure|connect|remove)/, (m0: string) => m0.toLowerCase())] ??
@@ -1694,6 +1820,10 @@ export const useAgent = defineStore("agent", {
             content: shown,
             cards: parsed?.cards,
             plan: parsed?.plan,
+            // discovery selection card (add-dataset-discovery-lock): rides
+            // the message for the pane's lock chip; discovery-only, the
+            // write gate stays untouched
+            selection: parsed?.selection,
             trace: traceCopy,
           });
           // textual part only: cards/plan ride the typed payloads (no chip
@@ -1701,6 +1831,31 @@ export const useAgent = defineStore("agent", {
           await this.recordReply(parsed?.reply ?? msg.content);
           trace.length = 0;
           traceShown = 0;
+          // ---- discovery staging enforcement (add-dataset-discovery-lock,
+          // apply-discovery addition) ----
+          // THIS run served a dataset detail; the model STILL presented a
+          // plan instead of the selection card (live evidence: nano plans
+          // after discovery in one iteration). Hide the plan like a recap
+          // and re-ask ONCE with the selection envelope teaching — building
+          // waits for the lock chip. After the re-ask the plan passes (the
+          // user can still stop the run) so the run cannot stall forever.
+          if (
+            parsed?.plan &&
+            !this.datasetLock &&
+            this.discoveryStaged &&
+            (this.stagingNudges ?? 0) < 1
+          ) {
+            this.$state.stagingNudges = (this.$state.stagingNudges ?? 0) + 1;
+            const card = this.lastAssistant();
+            if (card && card.plan?.length) card.hidden = true;
+            this.pendingPlan = false; // nothing gates on the hidden card
+            this.push({
+              role: "user",
+              hidden: true,
+              content: String(prompt.texts.selectionRequired ?? ""),
+            } as Partial<ChatMessage> as any);
+            continue; // re-present round: the selection envelope
+          }
           // ---- plan-coverage harness (fix-dataset-coverage-gaps) ----
           // "all of X" runs must cover EVERY resource of the latest
           // get_dataset answer; a gapped plan gets the hidden teaching +
@@ -1714,9 +1869,18 @@ export const useAgent = defineStore("agent", {
             const cu = (a.currents ?? {}) as Record<string, unknown>;
             if (typeof cu.url === "string" && cu.url !== "") planUrls.push(cu.url);
           }
-          const coverage = this.$state.coverage as
-            | { title: string; urls: string[]; dist: DatasetResource[] }
-            | null;
+          // source of the contract urls (add-dataset-discovery-lock): a
+          // LOCKED selection card IS the contract — the gate binds to the
+          // locked urls and the enumeration fallback is skipped entirely
+          const coverage = this.datasetLock
+            ? {
+                title: this.datasetLock.title,
+                urls: this.datasetLock.urls,
+                dist: this.datasetLock.dist,
+              }
+            : (this.$state.coverage as
+              | { title: string; urls: string[]; dist: DatasetResource[] }
+              | null);
           if (this.$state.coverageIntent && !coverage && (this.$state.coverageNudges ?? 0) < 2) {
             // deterministic enumeration (fix-dataset-coverage-gaps): the
             // HARNESS runs the discovery itself — search_datasets with the
@@ -1882,13 +2046,13 @@ export const useAgent = defineStore("agent", {
       return s;
     },
 
-    tryParseEnvelope(content: string): { reply?: string; cards?: DatasetCard[]; plan?: PlanStep[] } | null {
+    tryParseEnvelope(content: string): { reply?: string; cards?: DatasetCard[]; plan?: PlanStep[]; selection?: DatasetSelection } | null {
       const s = extractJsonCandidate(this.stripJsonFence(content));
       if (!s.startsWith("{")) return null;
       try {
         const d = JSON.parse(s);
         if (typeof d.reply === "string") {
-          return { reply: d.reply, cards: d.cards, plan: d.plan };
+          return { reply: d.reply, cards: d.cards, plan: d.plan, selection: d.selection };
         }
         return null;
       } catch {
@@ -1997,6 +2161,7 @@ export const useAgent = defineStore("agent", {
               content: show,
               cards: parsed?.cards,
               plan: parsed?.plan,
+              selection: parsed?.selection,
               trace: traceSlice(),
             });
             await this.recordReply(show);
@@ -2036,6 +2201,7 @@ export const useAgent = defineStore("agent", {
               String(res?.title ?? "dataset"),
               dist
             );
+            this.discoveryStaged = true;
           }
           if (outcome.ok && envIsWrite && !this.planApproved) writesForFallback.direct++;
           if (outcome.ok && String(action.tool) === "addNode") {

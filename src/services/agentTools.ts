@@ -863,6 +863,22 @@ export function getStateForModel(full: {
   };
 }
 
+// discovery lock bridge (add-dataset-discovery-lock): the agent store
+// mirrors its current lock here so tool executes see it WITHOUT importing
+// the store (circular import). null = no lock; run-start unlock detection
+// clears both sides before an instructed search.
+export interface DiscoveryLockBridge {
+  id: string;
+  portal: string;
+  title: string;
+  urls: string[];
+  envelope: Record<string, unknown>;
+}
+let discoveryLock: DiscoveryLockBridge | null = null;
+export function setDiscoveryLock(lock: DiscoveryLockBridge | null): void {
+  discoveryLock = lock;
+}
+
 export function buildTools(): Tool[] {
   const ops = useDesignOps;
   return [
@@ -1058,6 +1074,14 @@ export function buildTools(): Tool[] {
         required: ["query"],
       },
       execute: async (args) => {
+        // discovery lock (add-dataset-discovery-lock): the accepted
+        // selection card's dataset keeps the discovery stage — a repeated
+        // search without a user instruction is refused honestly (marker
+        // text; the loop names the lock + the unlock paths) and NO
+        // upstream query is spent
+        if (discoveryLock) {
+          throw new Error(`discoveryLocked:${discoveryLock.title}`);
+        }
         const result = await ckanSearch(String(args.query ?? ""), {
           rows: args.rows ? Number(args.rows) : undefined,
           tags: Array.isArray(args.tags) ? (args.tags as string[]) : undefined,
@@ -1167,6 +1191,20 @@ export function buildTools(): Tool[] {
         required: ["id"],
       },
       execute: async (args) => {
+        const reqId = String(args.id ?? "");
+        // discovery lock (add-dataset-discovery-lock): the LOCKED dataset's
+        // detail answers from the stored envelope (byte-stable, no backend
+        // round-trip, survives history eviction); a foreign dataset id
+        // still answers from the backend only when unlocked — refuse
+        // honestly otherwise (the lock keeps the discovery stage).
+        if (discoveryLock && reqId === discoveryLock.id) {
+          const cached = { ...(discoveryLock.envelope as Record<string, unknown>), fromCache: true };
+          noteResultUrls(cached);
+          return cached;
+        }
+        if (discoveryLock) {
+          throw new Error(`discoveryLockedForeign:${reqId}`);
+        }
         const tpl = loadDatasetTemplate();
         const portal = tpl.portals.find((p) => p.id === (args.portal ? String(args.portal) : "")) ?? tpl.portals[0];
         if (!portal) throw new Error("no dataset portal configured");

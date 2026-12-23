@@ -7,10 +7,10 @@
 
 import { computed, ref, nextTick, watch, onMounted, onUnmounted } from "vue";
 import { useI18n } from "vue-i18n";
-import { useAgent, type ChatMessage, groupDatasetCards } from "@/services/agent";
+import { useAgent, type ChatMessage, type DatasetSelection, groupDatasetCards } from "@/services/agent";
 import { agentPrompts } from "@/services/agentPrompts";
 import { searchFilters, type ChipOption } from "@/services/searchFilters";
-import { fetchFacets } from "@/services/agentTools";
+import { datasetResourceLines, fetchFacets } from "@/services/agentTools";
 import { UserStore } from "@/services/UserStore";
 import { useRouter } from "vue-router";
 
@@ -196,6 +196,14 @@ const tryApprovePlan = (m: { plan?: unknown }) => {
   // "Ausprobieren" flavor: same executor, the canvas is the reviewer
   agent.executePlanCard(m?.plan, true);
 };
+// dataset selection card (add-dataset-discovery-lock): the lock chip
+// stores the resource set as the run contract; a later lock replaces it
+const lockSelection = (m: { selection?: unknown }) => {
+  agent.lockDataset((m as { selection?: DatasetSelection } | null)?.selection);
+};
+// one envelope line per resource — the SAME shape as the tool result /
+// coverage teaching (agentTools.datasetResourceLines)
+const selectionLines = (sel: DatasetSelection): string[] => datasetResourceLines(sel.resources);
 const goLogin = () => {
   router.push("/login");
 };
@@ -226,6 +234,27 @@ const goLogin = () => {
     </div>
 
     <div v-if="open" ref="listEl" class="agentList">
+      <!-- locked dataset row (add-dataset-discovery-lock): the accepted
+           run contract stays visible with a discard control — discovery
+           searches stay refused while it stands; clearing never writes
+           the design -->
+      <div v-if="agent.datasetLock" class="lockedDataset">
+        <span class="lt">{{ agent.datasetLock.title }}</span>
+        <span class="meta">
+          {{ agent.datasetLock.urls.length }}
+          {{ locale === "de" ? "Ressourcen gesperrt" : "resources locked" }}
+        </span>
+        <button
+          class="discard"
+          :disabled="agent.running"
+          :title="locale === 'de'
+            ? 'Sperrung aufheben — der Assistent darf wieder suchen (bei Bedarf neuer Datensatz).'
+            : 'Release the lock — the assistant may search again (pick a new dataset if needed).'"
+          @click="agent.unlockDataset()"
+        >
+          {{ locale === "de" ? "Freigeben" : "Release" }}
+        </button>
+      </div>
       <p v-if="agent.empty" class="placeholder">{{ i18n.t("titles.agent.placeholder") }}</p>
       <template v-for="m in visibleMessages" :key="m.id">
         <!-- trace chips: every tool call / write (educational transparency);
@@ -294,6 +323,20 @@ const goLogin = () => {
                 ? "Ausprobiert — Korrekturen einfach als Nachricht schreiben."
                 : "Tried — send corrections as regular messages." }}
             </span>
+          </div>
+          <!-- dataset selection card (add-dataset-discovery-lock): the
+               discovery stage's acceptance card — one line per resource,
+               lock chip stores the run contract; discovery-only (no write
+               gate). Pressing when a different lock stands REPLACES it. -->
+          <div v-if="m.selection" class="plan selectionCard">
+            <b>{{ m.selection.title }}</b>
+            <span class="meta">{{ m.selection.portal }} · {{ m.selection.resources?.length ?? 0 }} resources</span>
+            <ol class="selLines">
+              <li v-for="(line, li) in selectionLines(m.selection)" :key="li">{{ line }}</li>
+            </ol>
+            <button v-if="!agent.running" class="approve" @click="lockSelection(m)">
+              {{ locale === "de" ? "Datensatz übernehmen" : "Use this dataset" }}
+            </button>
           </div>
         </div>
       </template>
@@ -570,6 +613,41 @@ const goLogin = () => {
 .approve.try {
   font-weight: 500;
   margin-left: 0.4rem;
+}
+/* dataset selection card + locked row (add-dataset-discovery-lock) */
+.selectionCard .selLines {
+  margin: 0.2rem 0 0.2rem 1.1rem;
+  padding: 0;
+  font-size: 0.68rem;
+  opacity: 0.85;
+  word-break: break-all;
+}
+.lockedDataset {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0.2rem 0 0.4rem 0;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--dc-border);
+  border-radius: 6px;
+  font-size: 0.72rem;
+  max-width: 90%;
+}
+.lockedDataset .lt {
+  font-weight: 600;
+}
+.lockedDataset .meta {
+  opacity: 0.7;
+}
+.lockedDataset .discard {
+  margin-left: auto;
+  border: 1px solid var(--dc-border);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  padding: 0.15rem 0.45rem;
+  font-size: 0.68rem;
+  cursor: pointer;
 }
 .tryNote {
   align-self: flex-start;
