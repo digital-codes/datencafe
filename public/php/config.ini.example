@@ -44,7 +44,10 @@ timeout = 180
 ; knob for reasoning-model endpoints — forwarded ONLY when the url is a
 ; mistral endpoint, values none|minimal|low|medium|high|xhigh|max.
 ; Mistral-5 reasoning models control sampling by reasoning_effort (an
-; explicit temperature is refused); a low effort markedly cuts the
+; explicit temperature is refused — the relay omits temperature for
+; mistral-5* model ids upfront; non-reasoning mistral models and
+; deepinfra keep it, unknown reasoning ids fall back to the 3051 retry);
+; a low effort markedly cuts the
 ; long reasoning hangs on interactive turns. Leave unset for the
 ; server default or on non-reasoning backends (deepinfra never sees it).
 ; reasoning_effort = low

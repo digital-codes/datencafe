@@ -19,8 +19,9 @@ declare(strict_types=1);
 //     message-order sanitizer (orphaned tool results dropped, un-answered
 //     salvo call ids flushed as [skipped] results, trailing plain
 //     assistant marked prefix=true), tool-schema guard (php's empty-map
-//     round-trip {} -> [] rebuilt as {}), 3051 temperature retry and
-//     typed-block content normalization
+//     round-trip {} -> [] rebuilt as {}), 3051 temperature retry safety
+//     net (known mistral-5* model ids never receive temperature at all)
+//     and typed-block content normalization
 // The client owns the tool loop; the proxy never interprets tool semantics.
 
 header("Access-Control-Allow-Headers: *");
@@ -259,7 +260,18 @@ $body = [
     'model' => $cfg['model'],
     'messages' => $messages,
 ];
-if ($temperature !== null && (stripos($url, 'mistral') !== false || stripos($url, 'deepinfra') !== false)) {
+$isMistralUrl = stripos($url, 'mistral') !== false;
+// mistral-5 reasoning models refuse an explicit temperature (3051:
+// "temperature is controlled by reasoning_effort") — known mistral-5*
+// ids never get the field, otherwise a cold request burns one guaranteed
+// 3051 round-trip per call before the bounded retry fires (agent.log:
+// one retry per request, 222 by 2026-12-24). Non-reasoning mistral
+// models and deepinfra keep temperature; a config model chain can still
+// land on an unknown reasoning id, so the 3051 retry in the model loop
+// stays as the safety net.
+if ($temperature !== null
+    && ($isMistralUrl || stripos($url, 'deepinfra') !== false)
+    && !($isMistralUrl && strpos((string) $cfg['model'], 'mistral-5') === 0)) {
     $body['temperature'] = $temperature;
 }
 if (stripos($url, 'deepinfra') !== false && $seed !== null) {
@@ -275,7 +287,7 @@ if (is_array($tools) && count($tools) > 0) {
         $body['tool_choice'] = $toolChoice;
     }
 }
-$isMistral = stripos($url, 'mistral') !== false;
+$isMistral = $isMistralUrl;
 if ($isMistral) {
     $body['messages'] = mistralSanitizeMessages($body['messages']);
     if (isset($body['tools']) && is_array($body['tools'])) {

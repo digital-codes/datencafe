@@ -425,10 +425,17 @@ relay log agent.log.
     empty maps into lists (`properties: {}` re-ships as `[]`, mistral
     code 3260); schema dictionaries are rebuilt (empty maps back to
     `{}`) and empty `required` lists dropped.
-  - **Temperature-3051 retry**: mistral-5 reasoning models reject any
-    explicit temperature (code 3051, "temperature is controlled by
-    reasoning_effort") — one bounded retry without the field; from then
-    on the whole model chain stays temperature-free.
+  - **Temperature handling**: mistral-5 reasoning model ids
+    (`mistral-5*`) never receive an explicit temperature — the relay
+    omits the field for them upfront (code 3051 would refuse it:
+    "temperature is controlled by reasoning_effort"). Non-reasoning
+    mistral models and deepinfra keep temperature. A bounded 3051 retry
+    (drop the field, resend once; the chain then stays temperature-free)
+    remains as the safety net for config model chains that land on an
+    unknown reasoning-model id. (2026-12-24: the upfront omission
+    replaced the previous always-send-then-retry flow, which burned one
+    guaranteed 3051 round-trip per request — one retry log line per call
+    in agent.log.)
   - **Content normalization**: mistral-5 answers `content` as an array of
     typed blocks (`[{type:"thinking",...},{type:"text",...}]`); text
     blocks are joined to the plain string the client expects everywhere

@@ -244,6 +244,21 @@
   src/services/capDebug.ts + agentChat.php echo; tests
   tests/agentCapDebug.test.ts (4); sandbox-verified echo (debug true and
   false).
+- **Temperature-3051 first-call gate (2026-12-24, owner report "retry on
+  each request")**: sandbox evidence — every relay request burned one
+  guaranteed 3051 round-trip before the bounded retry (agent.log 222
+  retry lines; each `request -> 3051 retry -> response`). Fix: the relay
+  omits `temperature` upfront for known mistral-5* model ids (reasoning
+  models refuse the field); non-reasoning mistral + deepinfra keep it.
+  The 3051 retry stays as safety net for unknown reasoning ids reached
+  by a config model chain. Synced: public/php/agentChat.php, dist copy,
+  config.ini.example (both) + docs/agent-assistant.md "Temperature
+  handling"; sandbox re-verified (/tmp/opencode/mistral-relay, port 4703
+  upstream mock: A mistral-5-0-nano + temp -> 1 wire req WITHOUT
+  temperature, no retry; B non-mistral-5 id on mistral url -> req1 temp,
+  3051, req2 without temp, retry line; C deepinfra temp 0.5 stays on
+  wire). The deployment app/deploy still runs the OLD agentChat.php —
+  covered by the deploy follow-up (a) below.
 - **Deployment follow-ups**: (a) pass the updated
   `public/php/agentChat.php` (+ `dist/php/config.ini.example`) to the
   server at next deploy; (b) owner may set `[REMOTE] reasoning_effort =
