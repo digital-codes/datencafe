@@ -144,6 +144,16 @@ PostgreSQL 15.
 - **WHEN** the schema and index statements run on PostgreSQL 15
 - **THEN** they succeed without using any newer-version features
 
+#### Scenario: Tooling resolves both php endpoint layouts
+- **WHEN** a `tools/` corpus CLI or script loads shared php-endpoint
+  code or the deployment `config.ini` (via basedir.txt)
+- **THEN** it resolves the endpoints dir as `php/` FIRST (the SERVER
+  layout: the deployed bundle lives as `<root>/php`, sibling of
+  `tools/`) and falls back to `public/php/` (the repo dev layout), and
+  the same dual resolution applies to `basedir.txt` — deployment
+  `config.ini` is always defined via basedir.txt's directory; a bare
+  config.ini path is never a spec'd fallback
+
 ### Requirement: Normalized license references
 The index SHALL store each distinct non-empty harvest `license_id` string as
 a row of a dedicated `licenses` table (identity id, unique uri, nullable

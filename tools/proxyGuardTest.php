@@ -3,10 +3,12 @@ declare(strict_types=1);
 
 // CLI harness for the proxy SSRF guard (phase 05). Not web-served.
 // Run: php tools/proxyGuardTest.php
-// Uses no curl — only the guard functions from public/php/proxyGuard.php.
+// Uses no curl — only the guard functions from the php endpoints dir
+// (server: <repo>/php deployed bundle; repo: public/php dev copy).
 // Exit code 0 = whole matrix green.
 
-require __DIR__ . '/../public/php/proxyGuard.php';
+$PHPDIR = is_dir(__DIR__ . '/../php') ? __DIR__ . '/../php' : __DIR__ . '/../public/php';
+require $PHPDIR . '/proxyGuard.php';
 
 function expectVerdict(string $url, bool $okExpected, int $codeExpected, string $label, array $overrides = []): void {
     // allow-list override (proxyGuard accepts an explicit list because the

@@ -27,7 +27,9 @@ use Lcobucci\JWT\Token\UnsupportedHeaderFound;
 use Lcobucci\JWT\UnencryptedToken;
 use Lcobucci\Clock\SystemClock;
 //
-require __DIR__ . '/../public/php/vendor/autoload.php';
+// php endpoints dir: server = <repo>/php (deployed bundle), repo = public/php
+$PHPDIR = is_dir(__DIR__ . '/../php') ? __DIR__ . '/../php' : __DIR__ . '/../public/php';
+require $PHPDIR . '/vendor/autoload.php';
 
 
 // Generate a new RSA key pair

@@ -35,6 +35,16 @@ def load_config(path):
     return cfg
 
 
+def read_basedir(path):
+    """basedir.txt -> the access dir that holds config.ini (the only
+    config source; owner rule 2026-12-22)."""
+    with open(path, encoding="utf-8") as fh:
+        bd = fh.read().strip().strip("\'\"")
+    if not bd:
+        sys.exit(f"basedir.txt is empty: {path}")
+    return bd
+
+
 def embed_texts(url, model, key, texts, timeout=120, chunk=16):
     """Embed texts with BGE-M3; understands both Ollama (/api/embed) and
     OpenAI-compatible (/embeddings) response shapes."""
@@ -139,7 +149,13 @@ def main():
     ap = argparse.ArgumentParser(description="build the agent dataset vector index")
     ap.add_argument("--csv", required=True, help="harvest CSV (items1-*.csv shape)")
     ap.add_argument("--portal", required=True, help="portal id stamped into the metadata")
-    ap.add_argument("--agent-config", default=os.path.join(os.path.dirname(__file__), "../public/php/config.ini"))
+    _root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    _basedir_txt = next(
+        (os.path.join(_root, d, "basedir.txt") for d in ("php", "public/php")
+         if os.path.isfile(os.path.join(_root, d, "basedir.txt"))),
+        os.path.join(_root, "php", "basedir.txt"))
+    ap.add_argument("--basedir-txt", default=_basedir_txt,
+                    help="path to basedir.txt (it names the DIRECTORY that holds config.ini; auto: php/ then public/php/basedir.txt)")
     ap.add_argument("--tier", choices=["local", "remote"], default="local",
                     help="whose section (LOCAL/REMOTE) provides the embedding endpoint")
     ap.add_argument("--backend", choices=["flat", "pg"], default="flat")
@@ -149,7 +165,8 @@ def main():
     ap.add_argument("--text-max", type=int, default=1500, help="max chars per embedded text")
     args = ap.parse_args()
 
-    cfg = load_config(args.agent_config)
+    basedir = os.path.dirname(os.path.abspath(read_basedir(args.basedir_txt)))
+    cfg = load_config(os.path.join(basedir, "config.ini"))
     section = args.tier.upper()
     if section not in cfg:
         sys.exit(f"agent config misses the [{section}] section")

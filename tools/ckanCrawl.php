@@ -28,7 +28,7 @@ declare(strict_types=1);
 // Usage:
 //   php tools/ckanCrawl.php --portal readi [--crawled "2026-12-16 14:00"]
 //       [--dry-run] [--limit N] [--tier local|remote] [--url <base>]
-//       [--agent-config <path>] [--dbhost/--dbport/--dbname/--dbuser/--dbpass]
+//       [--basedir-txt <path>] [--dbhost/--dbport/--dbname/--dbuser/--dbpass]
 // PostgreSQL 15 compatible; verified against the local PG18 instance.
 
 if (PHP_SAPI !== 'cli') {
@@ -53,7 +53,7 @@ usage: php tools/ckanCrawl.php --portal <id> [options]
   --limit <n>           stop after n datasets (0 = all)
   --tier <local|remote> embedding endpoint for new/changed rows (default local)
   --location <str>      batch location default (row/organization values win)
-  --agent-config <path> config.ini path ([CRAWL] + [DB] + [tier])
+  --basedir-txt <path> basedir.txt to read (it names the DIRECTORY holding config.ini: [CRAWL] + [DB] + [tier])
   --dbhost/--dbport/--dbname/--dbuser/--dbpass   override [DB] values
   --dry-run             crawl + classify, write nothing, embed nothing
   --prune               delete rows the portal no longer offers (gone rows;
@@ -63,7 +63,7 @@ TXT;
 }
 
 $opts = getopt('', ['help', 'dry-run', 'portal:', 'url:', 'crawled:', 'limit:', 'tier:',
-    'agent-config:', 'location:', 'dbhost:', 'dbport:', 'dbname:', 'dbuser:', 'dbpass:', 'prune']) ?: [];
+    'basedir-txt:', 'location:', 'dbhost:', 'dbport:', 'dbname:', 'dbuser:', 'dbpass:', 'prune']) ?: [];
 if (isset($opts['help'])) { out(usage()); exit(0); }
 
 $portal = trim((string) ($opts['portal'] ?? ''));
@@ -74,8 +74,8 @@ $crawledLit = isset($opts['crawled'])
 $dry = isset($opts['dry-run']);
 $limit = (int) ($opts['limit'] ?? 0);
 
-$ini = parse_ini_file(resolveConfigIni((string) ($opts['agent-config'] ?? ''), dirname(__DIR__)), true, INI_SCANNER_TYPED)
-    ?: fail('config.ini unreadable');
+$ini = parse_ini_file(resolveConfigIni((string) ($opts['basedir-txt'] ?? ''), dirname(__DIR__)), true, INI_SCANNER_TYPED)
+    ?: fail('config.ini unreadable (pass --basedir-txt to the deployment basedir.txt)');
 $DB = is_array($ini['DB'] ?? null) ? $ini['DB'] : fail('config.ini has no [DB] section');
 $cfg = [];
 foreach (['dbhost' => '127.0.0.1', 'dbport' => '5432', 'dbname' => '', 'dbuser' => '', 'dbpass' => ''] as $k => $d) {

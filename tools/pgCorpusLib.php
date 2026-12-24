@@ -10,28 +10,50 @@ declare(strict_types=1);
 // change add-ckan-crawler-dup-groups).
 //
 // (faceted-dataset-search change): also requires the shared search-row
-// column list (public/php/searchRowLib.php — one definition used by the
-// CLI tooling here AND the two search endpoints) and extends applySchema
-// with the facet-count b-tree indexes (location, group_name).
+// column list (php endpoints dir — searchRowLib.php — one definition used
+// by the CLI tooling here AND the two search endpoints) and extends
+// applySchema with the facet-count b-tree indexes (location, group_name).
 
-require_once __DIR__ . '/../public/php/searchRowLib.php';
+// the php ENDPOINTS dir: the SERVER deploys the bundle as <repo>/php
+// (tools/ sibling), the repo keeps it in public/php (vite DEVPROXY
+// docroot) — same layout rule as resolveConfigIni's basedir.txt lookup.
+function phpEndpointDir(string $repo): string
+{
+    foreach (['php', 'public/php'] as $rel) {
+        if (is_dir($repo . '/' . $rel)) return $repo . '/' . $rel;
+    }
+    fail('php endpoint dir not found (expected php/ or public/php next to tools/)');
+}
+
+$PHPDIR = phpEndpointDir(dirname(__DIR__));
+require_once $PHPDIR . '/searchRowLib.php';
 
 function out(string $m): void { echo $m . "\n"; }
 function fail(string $m, int $code = 1): never { fwrite(STDERR, "error: $m\n"); exit($code); }
 
-// ---- config resolution: explicit path > basedir config.ini > dev copy
-function resolveConfigIni(string $explicit, string $repo): string
+// ---- config resolution: config.ini ALWAYS comes from basedir.txt
+// (owner 2026-12-22: "config.ini is defined via basedir.txt — specify a
+// path to basedir.txt, which lives in the deployment php code dir").
+// Layouts: the REPO keeps the php endpoints in public/php (vite DEVPROXY
+// docroot) and the bundle in dist/php; the SERVER deploys that bundle as
+// <root>/php (tools/ as its sibling). basedir.txt points at the access
+// dir holding config.ini / users.csv in both layouts.
+function resolveConfigIni(string $explicitBasedirTxt, string $repo): string
 {
-    if ($explicit !== '') {
-        if (!is_file($explicit)) fail("config not found: $explicit");
-        return $explicit;
+    $candidates = [];
+    if ($explicitBasedirTxt !== '') {
+        if (!is_file($explicitBasedirTxt)) fail("basedir.txt not found: $explicitBasedirTxt");
+        $candidates[] = $explicitBasedirTxt;
     }
-    $bd = trim((string) @file_get_contents($repo . '/public/php/basedir.txt'), "\"' \t\n\r\0\x0B");
-    if ($bd !== '' && is_file(rtrim($bd, '/') . '/config.ini')) {
-        return rtrim($bd, '/') . '/config.ini';
+    foreach (['php/basedir.txt', 'public/php/basedir.txt'] as $rel) {
+        $p = $repo . '/' . $rel;
+        if (is_file($p)) $candidates[] = $p;
     }
-    if (is_file($repo . '/public/php/config.ini')) return $repo . '/public/php/config.ini';
-    fail('no config.ini: pass --agent-config');
+    foreach ($candidates as $txt) {
+        $bd = rtrim(trim((string) @file_get_contents($txt), "\"' \t\n\r\0\x0B"), '/');
+        if ($bd !== '' && is_file($bd . '/config.ini')) return $bd . '/config.ini';
+    }
+    fail('no basedir.txt resolved (it names the DIRECTORY that holds config.ini): pass --basedir-txt <path>');
 }
 
 // ---- harvest side, mirroring tools/agentIndex.py semantics

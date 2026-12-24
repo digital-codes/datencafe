@@ -100,6 +100,29 @@ database user needs password-based authentication in `pg_hba.conf` for
 for `datencafe` on tux3; expect the same on the remote). From the repo on
 the remote:
 
+## Config resolution for the corpus CLIs (pgImport / ckanCrawl / agentIndex.py / pgMimetypesFromUrl)
+
+The deployment `config.ini` is ALWAYS defined via `basedir.txt` (owner
+decision 2026-12-22 — there is no separate config.ini lookup): the file
+`basedir.txt` holds ONE line pointing at the access-files directory, and
+`config.ini` lives there next to `access.ini`/`users.csv`. The corpus
+CLIs share `tools/pgCorpusLib.php resolveConfigIni()`; the CLI flag is
+`--basedir-txt <path>` = the PATH to a basedir.txt. Resolution order:
+
+1. explicit `--basedir-txt <path>` — one-off runs against another
+   instance/machine;
+2. `php/basedir.txt` — the SERVER layout: the deployed bundle
+   (`dist/php` staged, deployed as `<root>/php`, sibling of `tools/`);
+3. `public/php/basedir.txt` — the repo/sandbox emulation (the basedir
+   `config.ini` also carries `[DB]`; the crawler additionally reads
+   `[CRAWL]` + `[tier]` sections from the same file).
+
+With no resolvable basedir.txt the CLIs fail with
+`no basedir.txt resolved (it names the DIRECTORY that holds
+config.ini): pass --basedir-txt <path>` — then pass the deployment's
+`basedir.txt` path. There is intentionally NO fallback to a bare
+`config.ini` path or to `config.ini.example` (template only).
+
 1. Prerequisites (operator-verified there): `php -m` shows `pdo_pgsql`
    + `pgsql`; the `dcaf`/PG15 database has `vector` + `pg_trgm` created;
    pgvector version prints on the first import run (HNSW auto-skip below
@@ -112,7 +135,9 @@ the remote:
    /var/lib/datencafe/agent` (uses the store's flat vectors unchanged) or
    rebuild fresh from a harvest CSV with `--csv ... --portal <id>`.
 4. Deploy the reworked `public/php/agentSearch.php` +
-   `public/php/config.ini.example` (git pull into the deployment).
+   `public/php/config.ini.example` (git pull into the deployment; on
+   the server the bundle deploys as `php/`, see the config-resolution
+   section above).
 5. Stop the python service: kill the running `tools/flatSearch.py`
    process (e.g. `pkill -f flatSearch.py`) and remove it from any
    start-up script; the flat store files stay untouched for rollback.

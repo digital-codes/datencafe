@@ -869,6 +869,38 @@
   stage list corrected (search -> scope -> plan -> review; build stage
   retired). Gates: vue-tsc clean, suite 559 passed / 7 skipped.
 
+## 31. Corpus-tool config contract: basedir.txt-only + dual php layout — DONE 2026-12-23
+
+- **What (owner directive)**: the corpus CLIs read the deployment
+  `config.ini` ONLY via `basedir.txt` (which names the DIRECTORY that
+  holds config.ini / users.csv) — no bare config.ini fallback, the
+  `--agent-config` flag became `--basedir-txt <path>` across
+  `pgImport.php`, `ckanCrawl.php`, `pgMimetypesFromUrl.php`,
+  `agentIndex.py`. PHP-path resolution is DUAL everywhere (spec note in
+  dataset-search "Offline index import tooling", scenario "Tooling
+  resolves both php endpoint layouts"): the SERVER deploys the bundle
+  as `<root>/php` (sibling of `tools/`; basedir.txt + accessLib travel
+  with it), the repo keeps `public/php` (vite DEVPROXY docroot) —
+  `pgCorpusLib phpEndpointDir()` (searchRowLib require), `jw.php`
+  (vendor autoload), `proxyGuardTest.php` (proxyGuard), `agentIndex.py`
+  defaults resolve `php/` first, `public/php` second. The owner's
+  server run (`php tools/pgMimetypesFromUrl.php --basedir-txt
+  ./php/basedir.txt`) hit the hardcoded `../public/php/searchRowLib`
+  require — fixed by the dual layout.
+- **Migration script**: `tools/pgMimetypesFromUrl.php` (committed
+  5e70437, standalone one-off backfill of empty Dataset mimetypes from
+  URL file ext -> url-declared format; dry mode, idempotent; the
+  deployment DB run updated 453 rows: geojson 268, geopackage 80,
+  shapezip 69, csv 34, json 2). Servers with unfilled mimetypes rerun
+  it there with their `--basedir-txt`; rows whose URLs declare nothing
+  stay empty (2069 in the local DB, reported honestly).
+- **Docs**: phase-08-notes "Config resolution for the corpus CLIs"
+  (resolution order, both layouts, deliberate absence of bare-config
+  fallbacks); spec scenario in dataset-search. Verified: php -l 4
+  tools, py_compile, simulated server tree (tools/ + php/ siblings)
+  boots to the DB-connect stage only, zero live `../public/php`
+  requires left.
+
 ## 30. add-dataset-discovery-lock — APPLIED + ARCHIVED 2026-12-22
 
 - **What**: the owner's live report ("one search delivered the correct

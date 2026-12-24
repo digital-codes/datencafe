@@ -69,8 +69,8 @@ usage: php tools/$SELF --from-bin <store_dir> | --csv | --json <harvest> [option
   --portal <id>         portal id stamped into metadata (--csv/--json, required)
   --tier <local|remote> which config section provides the embedding endpoint
                         (--csv/--json, default local)
-  --agent-config <path> config.ini to read ([DB] + emburl/...; default:
-                        basedir from public/php/basedir.txt, fallback
+  --basedir-txt <path> basedir.txt to read (it names the DIRECTORY holding config.ini: [DB] + emburl/...; default:
+                        basedir from php/ (deployment) or public/php/basedir.txt
                         public/php/config.ini)
   --crawled <ts>        portal-crawl datetime of this batch, Europe/Berlin
                         wall time Y-m-d H:i[:s] (--csv/--json; absent = NULL)
@@ -96,7 +96,7 @@ TXT;
 }
 
 $opts = getopt('', ['help', 'dry-run', 'from-bin:', 'csv:', 'json:', 'portal:', 'tier:',
-    'agent-config:', 'text-max:', 'limit:', 'batch:', 'embed-chunk:',
+    'basedir-txt:', 'text-max:', 'limit:', 'batch:', 'embed-chunk:',
     'crawled:', 'location:', 'delete-portal:', 'sync', 'prune',
     'dbhost:', 'dbport:', 'dbname:', 'dbuser:', 'dbpass:']) ?: [];
 if (isset($opts['help'])) { out(usage()); exit(0); }
@@ -128,7 +128,7 @@ if (isset($opts['crawled'])) {
 }
 $cliLocation = trim((string) ($opts['location'] ?? ''));
 
-$ini = parse_ini_file(resolveConfigIni((string) ($opts['agent-config'] ?? ''), $REPO), true, INI_SCANNER_TYPED)
+$ini = parse_ini_file(resolveConfigIni((string) ($opts['basedir-txt'] ?? ''), $REPO), true, INI_SCANNER_TYPED)
     ?: fail('config.ini unreadable');
 $DB = is_array($ini['DB'] ?? null) ? $ini['DB'] : fail('config.ini has no [DB] section');
 $cfg = [];
