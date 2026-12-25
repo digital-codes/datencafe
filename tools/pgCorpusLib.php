@@ -771,7 +771,7 @@ function wfsJsonMimeProbe(string $url): ?array
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_CONNECTTIMEOUT => 10,
         CURLOPT_TIMEOUT => 25,
-        CURLOPT_USERAGENT => 'datencafe-crawler/1.0 (+https://digital-codes.de)',
+        CURLOPT_USERAGENT => Shared::S_CRAWL_CRAWLER_USER_AGENT,
     ]);
     $res = curl_exec($ch);
     $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);

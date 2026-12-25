@@ -979,12 +979,27 @@
   ("WAF profile browser" in the header line; verified, readi unaffected,
   limit-20 dry classification unchanged). The ua[bw] line is in the
   committed config.ini.example + the LOCAL deployment config.ini.
+- **WAF agent-token rule DECODED (owner pointer 2026-12-25, "python for
+  karlsruhe uses ckanapi/3.0 — does that help")**: YES — daten-bw's F5
+  403s unknown-bot tokens ('*crawler*', bare curl) but PASSES harvester
+  tokens (ckanapi/3.0, ckan-harvest, govdata-ckanharvester,
+  myharvester — all probed live 200). The crawler identity is renamed to
+  `datencafe-ckanharvester/1.0 (+https://digital-codes.de)`
+  (S_CRAWL_CRAWLER_USER_AGENT + the WFS probe UA in pgCorpusLib, one
+  constant both). bw crawls run 403-free with the honest agent, no
+  browser handling; the `ua[bw] = browser` line was REMOVED again from
+  the example + local config (the profile mechanism + escalation ladder
+  stay dormant as documented fallbacks). No client-id scheme exists or
+  is needed — the token-conform harvester agent IS the machine access
+  (owner idea "direct request with client id" investigated: no credential
+  scheme documented anywhere, key headers ignored by the edge, backend
+  odpbw-ckan.bwl.de unreachable; operator contact = the only would-be
+  fix, unnecessary now).
 - **Remaining (production deploy only)**: the next production config
-  deploy should carry the same [CRAWL] values as the example
-  (`portals[bw] = https://www.daten-bw.de/ckan` + `ua[bw] = browser`) —
-  the portal url is already live there (owner's manual run succeeded),
-  the ua[bw] line only removes the 403 round-trip noise. Cron unchanged.
-  Docs: agent-assistant.md crawl NOTE closure + OOM + WAF-profile
+  deploy should carry `portals[bw] = https://www.daten-bw.de/ckan` in
+  [CRAWL] (the portal url is already live there via the owner's manual
+  run; NO ua[] line needed since the harvester UA passes). Cron unchanged.
+  Docs: agent-assistant.md crawl NOTE closure + OOM + WAF-rule decoded
   paragraphs; ka-tp warning's "file syncs remain for bw" retired.
 
 ## 30. add-dataset-discovery-lock — APPLIED + ARCHIVED 2026-12-22

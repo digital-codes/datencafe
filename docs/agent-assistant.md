@@ -849,15 +849,21 @@ php tools/ckanCrawl.php --portal readi --limit 5
 # cron now refreshes bw like readi/ka-tp.
 # Deployment-host WAF tier (owner report 2026-12-25, spitaler): RESOLVED —
 # the deployment was simply not fully updated (works after sync); the
-# ladder guards the general case. To avoid the one guaranteed 403 round
-# trip PER PAGE on portals known to browser-require (daten-bw), the crawl
-# config grew a per-portal UA profile:
-#   [CRAWL] ua[bw] = browser   (start the ladder at the browser tier;
-#                              anything else/'crawler' = polite first try)
-# Config note: 'ua[bw] = browser' exists in the committed example AND the
-# local deployment config.ini; add it to the next production config deploy.
-# With it, a bw crawl runs 403-free (header line shows "WAF profile
-# browser"); readi/ka-tp stay polite (default profile).
+# ladder guards the general case. WAF RULE DECODED 2026-12-25 (owner's
+# pointer to the canonical python UA): daten-bw's F5 does NOT demand a
+# browser signature — it 403s UNKNOWN-BOT tokens ('*crawler*', bare curl)
+# while harvester tokens PASS: ckanapi/3.0, ckan-harvest, govdata-
+# ckanharvester, and our renamed agent datencafe-ckanharvester/1.0
+# (+https://digital-codes.de) all answer 200 (probed live). The crawler
+# identity is THAT string now (S_CRAWL_CRAWLER_USER_AGENT; also the WFS
+# mimetype probe in pgCorpusLib) — bw crawls run 403-free WITHOUT any
+# browser handling, as honest metadata harvesters. Fallbacks stay dormant
+# for a WAF that later demands browsers: the 3-step escalation ladder
+# (cookies browser-UA headers HTTP/2) and the config profile
+#   [CRAWL] ua[<portal>] = browser   (start the ladder at the browser tier)
+# documented in config.ini.example; readi/ka-tp unaffected. So to answer
+# the 'client id' idea: no credential scheme exists or is needed — the
+# token-conform harvester agent IS the machine access.
 
 # daily maintenance (crontab, e.g. /etc/cron.d/datencafe-crawl — crawl by
 # root url from config.ini [CRAWL]; no --prune: deletions stay a review

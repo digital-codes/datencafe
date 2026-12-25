@@ -113,7 +113,7 @@ export const DATA_SEARCH_HISTORY_CAP = 512;
 export const DATA_SEARCH_QUERY_CUT = 200;
 
 // crawl
-export const CRAWL_CRAWLER_USER_AGENT = "datencafe-crawler/1.0 (+https://digital-codes.de)";
+export const CRAWL_CRAWLER_USER_AGENT = "datencafe-ckanharvester/1.0 (+https://digital-codes.de)";
 export const CRAWL_BROWSER_USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36";
 export const CRAWL_BROWSER_ACCEPT = "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8";
 export const CRAWL_BROWSER_ACCEPT_LANGUAGE = "de-DE,de;q=0.9,en;q=0.8";

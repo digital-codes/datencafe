@@ -166,12 +166,13 @@ debug = false
 ; portal id -> CKAN base url; skip = comma list of package names to ignore
 ; (ka-tp-specific owner review, 2026-12-16). daten-bw serves its CKAN API
 ; under the /ckan path prefix (found 2026-12-25, root /api/3/action still
-; 404s behind the Next.js front); its WAF 403s non-browser user agents.
-; ua[<portal>] = browser lets a portal START the fetch ladder at the
-; browser tier (browser UA + headers + cookie jar) instead of paying one
-; guaranteed 403 round trip per package_search page; default 'crawler'.
+; 404s behind the Next.js front). Its WAF 403s unknown-bot tokens in the
+; user agent ('*crawler*' etc.) while the canonical harvester tokens pass:
+; the crawler identity is therefore 'datencafe-ckanharvester/1.0 (...)'.
+; OPTION (fall-back, normally unnecessary): ua[<portal>] = browser starts
+; the fetch ladder at the browser tier (browser UA + headers + cookie jar)
+; for a portal whose WAF demands a browser signature after all.
 portals[readi] = https://opendata.readi.de
 portals[ka-tp] = https://transparenz.karlsruhe.de
 portals[bw] = https://www.daten-bw.de/ckan
-ua[bw] = browser
 skip[ka-tp] = 3d-gebaudemodell-der-stadt-karlsruhe
