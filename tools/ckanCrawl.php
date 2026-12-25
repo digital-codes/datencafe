@@ -102,6 +102,13 @@ $skipRaw = is_array($CRAWL['skip'] ?? null) ? ($CRAWL['skip'][$portal] ?? '') : 
 foreach (preg_split('/\s*,\s*/', trim((string) $skipRaw)) ?: [] as $s) {
     if ($s !== '') $skip[] = $s;
 }
+// per-portal WAF user-agent profile (2026-12-25): portals known to 403 the
+// polite crawler UA (daten-bw's F5 WAF) start the ladder at the browser
+// tier — 'browser' (see fetchPage()), anything else/'crawler' keeps the
+// polite first request. Avoids one guaranteed 403 round trip per page.
+$uaProfiles = is_array($CRAWL['ua'] ?? null) ? $CRAWL['ua'] : [];
+$uaProfile = strtolower(trim((string) ($uaProfiles[$portal] ?? Shared::S_CRAWL_UA_PROFILE_CRAWLER)));
+$browserStart = $uaProfile === Shared::S_CRAWL_UA_PROFILE_BROWSER;
 
 $pdo = null;
 if (!in_array('pgsql', PDO::getAvailableDrivers(), true)) fail('pdo_pgsql missing: enable the PHP extension', 2);
@@ -198,9 +205,10 @@ $noteSkip = 0;
 $requests = 0;
 $rows = Shared::S_CRAWL_ROWS_PER_PAGE;
 $start = 0;
-out(sprintf('crawling %s (portal %s) via package_search pages ...', $base, $portal));
+out(sprintf('crawling %s (portal %s%s) via package_search pages ...',
+    $base, $portal, $browserStart ? ', WAF profile browser' : ''));
 while (true) {
-    $page = fetchPage($base, $rows, $start);
+    $page = fetchPage($base, $rows, $start, $browserStart ? 1 : 0);
     $requests++;
     $res = is_array($page['results'] ?? null) ? $page['results'] : [];
     unset($page);

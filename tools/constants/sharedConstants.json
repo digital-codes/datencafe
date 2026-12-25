@@ -119,7 +119,9 @@
     "rowsPerPage": 1000,
     "streamBatch": 2000,
     "retryDelaySeconds": 2,
-    "fetchAttempts": 3
+    "fetchAttempts": 3,
+    "uaProfileCrawler": "crawler",
+    "uaProfileBrowser": "browser"
   },
   "preview": {
     "nodeItems": 10,

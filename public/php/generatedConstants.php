@@ -127,6 +127,8 @@ final class Shared {
     public const S_CRAWL_STREAM_BATCH = 2000;
     public const S_CRAWL_RETRY_DELAY_SECONDS = 2;
     public const S_CRAWL_FETCH_ATTEMPTS = 3;
+    public const S_CRAWL_UA_PROFILE_CRAWLER = 'crawler';
+    public const S_CRAWL_UA_PROFILE_BROWSER = 'browser';
 
     // preview
     public const S_PREVIEW_NODE_ITEMS = 10;

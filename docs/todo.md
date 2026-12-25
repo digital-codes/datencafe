@@ -916,7 +916,7 @@
   boots to the DB-connect stage only, zero live `../public/php`
   requires left.
 
-## 32. bw CKAN API found (2026-12-25) — crawl ready; production config + fill crawl pending
+## 32. bw CKAN API found (2026-12-25) — DONE (closed 2026-12-25 evening)
 
 - **Found**: the bw portal's CKAN API is live again under the /ckan path
   prefix: `https://www.daten-bw.de/ckan/api/3/action/...` (production,
@@ -969,31 +969,23 @@
   ids left (whole corpus re-keyed to stable content-derived ids);
   mimetype geojson=292; dup groups 577 with 1,325 bw members. The daily
   cron needs no change (bw ride was already configured).
-- **Deployment-host WAF tier (owner report 2026-12-25, spitaler)**: on the
-  deployment host the bw crawl answers 403 on BOTH old attempts (works
-  fine from tux3) — stricter F5 treatment for that datacenter egress IP.
-  Fix attempt: fetchPage() is now a 3-step escalation ladder (crawler UA +
-  cookie jar -> browser UA + Accept/Accept-Language + cookie echo ->
-  + HTTP/2 when libcurl supports it; constants S_CRAWL_BROWSER_ACCEPT,
-  S_CRAWL_BROWSER_ACCEPT_LANGUAGE, S_CRAWL_RETRY_DELAY_SECONDS,
-  S_CRAWL_FETCH_ATTEMPTS=3) and the final failure prints the portal's
-  block-page snippet. **Owner to re-run on spitaler with this build and
-  paste the snippet** — an F5 JS-challenge page would mean curl cannot
-  pass from that egress at all, and the bw crawl stays on the dev-host
-  cron pointing at the deployment DB (or a tunnel) per owner decision.
-  Verified locally: attempt-1 passes, limit-20 dry-run classification
-  unchanged (unchanged=31 changed=0 gone=11029, corpus fresh from today).
-  NOTE: dist/php/basedir.txt (untracked pointer to the local access dir)
-  had vanished after a dist rebuild — recreated as `/var/www/files/
-  datencafe`, paths otherwise unchanged.
-- **Remaining**: (a) pass the same `portals[bw]` value into the
-  PRODUCTION server's config.ini at next deploy (this session only
-  updated the local access dir); (b) DONE 2026-12-25 — first full live
-  fill crawl completed in 300 s, evidence above; (c) cron unchanged.
-  Docs: agent-assistant.md crawl section NOTE rewritten as closure
-  (portal regression CLOSED 2026-12-25 + OOM fix + first-fill evidence);
-  ka-tp warning's "file syncs remain for bw" line updated (retired for
-  good).
+- **Deployment-host WAF tier (owner report 2026-12-25, spitaler) —
+  RESOLVED**: the spitaler 403-on-both-attempts was a stale/not-fully-
+  updated deployment (owner: "works now"); the escalation ladder + final
+  block-page snippet stay as the general guard. Noise round removed:
+  `ua[bw] = browser` in [CRAWL] starts the fetch ladder at the browser
+  tier on known portals (constants S_CRAWL_UA_PROFILE_CRAWLER/BROWSER,
+  default 'crawler' for readi/ka-tp) — a bw crawl now runs 403-free
+  ("WAF profile browser" in the header line; verified, readi unaffected,
+  limit-20 dry classification unchanged). The ua[bw] line is in the
+  committed config.ini.example + the LOCAL deployment config.ini.
+- **Remaining (production deploy only)**: the next production config
+  deploy should carry the same [CRAWL] values as the example
+  (`portals[bw] = https://www.daten-bw.de/ckan` + `ua[bw] = browser`) —
+  the portal url is already live there (owner's manual run succeeded),
+  the ua[bw] line only removes the 403 round-trip noise. Cron unchanged.
+  Docs: agent-assistant.md crawl NOTE closure + OOM + WAF-profile
+  paragraphs; ka-tp warning's "file syncs remain for bw" retired.
 
 ## 30. add-dataset-discovery-lock — APPLIED + ARCHIVED 2026-12-22
 

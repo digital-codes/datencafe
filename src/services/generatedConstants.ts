@@ -121,6 +121,8 @@ export const CRAWL_ROWS_PER_PAGE = 1000;
 export const CRAWL_STREAM_BATCH = 2000;
 export const CRAWL_RETRY_DELAY_SECONDS = 2;
 export const CRAWL_FETCH_ATTEMPTS = 3;
+export const CRAWL_UA_PROFILE_CRAWLER = "crawler";
+export const CRAWL_UA_PROFILE_BROWSER = "browser";
 
 // preview
 export const PREVIEW_NODE_ITEMS = 10;
