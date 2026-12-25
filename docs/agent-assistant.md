@@ -847,6 +847,17 @@ php tools/ckanCrawl.php --portal readi --limit 5
 # mimetype geojson=292, dup groups 577 total with 1,325 bw members.
 # Remaining: production server config at next deploy (todo 32); the daily
 # cron now refreshes bw like readi/ka-tp.
+# Deployment-host WAF tier (owner report 2026-12-25, spitaler): THERE the
+# first crawl answered 403 on BOTH attempts ("error: CKAN request failed
+# (HTTP 403)") — a datacenter egress IP gets stricter F5 treatment than the
+# dev host. The retry ladder escalates now instead of one browser-UA step:
+# attempt 0 = crawler UA + cookie jar, attempt 1 = browser UA + Accept /
+# Accept-Language + the attempt-0 Set-Cookie echoed, attempt 2 = additionally
+# forced HTTP/2 when libcurl supports it; final failure prints the portal's
+# block-page snippet (re-run spitaler with this build and paste the snippet:
+# an F5 JS-challenge page means curl CANNOT pass from that egress and the
+# bw crawl needs another network path — e.g. keep it on the dev host's cron
+# with the deployment DB, or tunnel; decision by owner on evidence).
 
 # daily maintenance (crontab, e.g. /etc/cron.d/datencafe-crawl — crawl by
 # root url from config.ini [CRAWL]; no --prune: deletions stay a review

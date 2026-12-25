@@ -117,39 +117,72 @@ try {
 
 // ---- crawl via paged package_search (no downloads, no per-package calls)
 // daten-bw WAF (verified 2026-12-25): 403 HTML for non-browser user agents
-// (curl default AND the polite crawler UA) — the single retry escalates to
-// the browser UA constant; readi/ka-tp keep the crawler UA.
+// (curl default AND the polite crawler UA) — the retry laddER escalates:
+// attempt 0 = crawler UA + cookie jar, attempt 1 = browser UA + headers +
+// jar, attempt 2 = additionally forced HTTP/2 (ALPN falls back to 1.1).
+// Deployment evidence (spitaler, 2026-12-25): a datacenter egress IP gets
+// stricter F5 treatment than the dev host — there BOTH plain attempts
+// 403'd, so the ladder adds the cookie echo (the attempt-0 403's
+// Set-Cookie rides attempt 1) and reports the block page on final failure.
+// readi/ka-tp keep the crawler UA (attempt 0 succeeds).
 // Memory (owner OOM 2026-12-25): datasets of a page are mapped into flat
 // rows IMMEDIATELY and the raw page arrays freed before the next request —
 // a full bw crawl (~2k datasets / ~10k resources) OOM'd the 128M CLI
 // default when every raw CKAN response was held until the sync phase.
-function fetchPage(string $base, int $rows, int $start, int $attempt = 0, bool $browserUa = false): array
+function wafCookieJar(string $base): string
+{
+    return sys_get_temp_dir() . '/dcaf-ckan-cookies-' . substr(sha1($base), 0, 12) . '.txt';
+}
+
+function fetchPage(string $base, int $rows, int $start, int $attempt = 0): array
 {
     $url = $base . '/api/3/action/package_search?q=&rows=' . $rows . '&start=' . $start;
     $ch = curl_init($url);
     if ($ch === false) fail('curl init failed');
-    curl_setopt_array($ch, [
+    $browser = $attempt >= 1;
+    $opts = [
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_CONNECTTIMEOUT => 15,
         CURLOPT_TIMEOUT => 120,
-        CURLOPT_USERAGENT => $browserUa
+        CURLOPT_USERAGENT => $browser
             ? Shared::S_CRAWL_BROWSER_USER_AGENT
             : Shared::S_CRAWL_CRAWLER_USER_AGENT,
-    ]);
+        CURLOPT_COOKIEFILE => wafCookieJar($base),
+        CURLOPT_COOKIEJAR => wafCookieJar($base),
+    ];
+    if ($browser) {
+        $opts[CURLOPT_HTTPHEADER] = [
+            'Accept: ' . Shared::S_CRAWL_BROWSER_ACCEPT,
+            'Accept-Language: ' . Shared::S_CRAWL_BROWSER_ACCEPT_LANGUAGE,
+        ];
+        if ($attempt >= 2 && defined('CURL_VERSION_HTTP2')
+            && (curl_version()['features'] ?? 0) & CURL_VERSION_HTTP2) {
+            $opts[CURLOPT_HTTP_VERSION] = CURL_HTTP_VERSION_2_0;
+        }
+    }
+    curl_setopt_array($ch, $opts);
     $res = curl_exec($ch);
     $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
     curl_close($ch);
     if ($res === false || $code !== 200) {
-        if ($attempt === 0) {
-            if ($code === Shared::S_HTTP_FORBIDDEN) out('  (403 from the portal WAF — retrying with browser user agent)');
-            sleep(2);
-            return fetchPage($base, $rows, $start, 1, $code === Shared::S_HTTP_FORBIDDEN);
+        if ($attempt + 1 < Shared::S_CRAWL_FETCH_ATTEMPTS) {
+            if ($code === Shared::S_HTTP_FORBIDDEN) {
+                out("  (403 from the portal WAF — escalating: "
+                    . ($attempt === 0 ? 'browser user agent + cookie jar' : '+ browser headers + HTTP/2') . ")");
+            }
+            sleep(Shared::S_CRAWL_RETRY_DELAY_SECONDS);
+            return fetchPage($base, $rows, $start, $attempt + 1);
         }
-        fail("CKAN request failed (HTTP $code): " . substr($base, 0, 60));
+        $snippet = trim(preg_replace('/\s+/', ' ', strip_tags((string) $res)) ?? '');
+        fail("CKAN request failed (HTTP $code): " . substr($base, 0, 60)
+            . ($snippet !== '' ? ' — portal answer: ' . substr($snippet, 0, 240) : ''));
     }
     $j = json_decode((string) $res, true);
     if (!is_array($j) || ($j['success'] ?? false) !== true || !is_array($j['result'] ?? null)) {
-        if ($attempt === 0) { sleep(2); return fetchPage($base, $rows, $start, 1); }
+        if ($attempt + 1 < Shared::S_CRAWL_FETCH_ATTEMPTS) {
+            sleep(Shared::S_CRAWL_RETRY_DELAY_SECONDS);
+            return fetchPage($base, $rows, $start, $attempt + 1, $browser);
+        }
         fail('CKAN answered no result: ' . substr((string) $res, 0, 120));
     }
     return $j['result'];
