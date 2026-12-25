@@ -837,9 +837,16 @@ php tools/ckanCrawl.php --portal readi --limit 5
 # gone=9953); the FULL bw dry-run now completes in 17 s within 80M
 # (~48M headroom under the 128M default): 2131 datasets / 9970 resources
 # / 3 requests, geojson-probe 81->77, changed=8892 new=1078 gone=1090.
-# CAUTION on the first REAL bw crawl: 'changed' re-embeds (~8.9k rows at
-# current drift) through the configured embedding tier — schedule it, it
-# is not a 17 s dry-run; gone rows stay (no --prune per policy).
+# CAUTION re the first REAL bw crawl: 'changed' re-embeds (~8.9k rows at
+# current drift) through the configured embedding tier — schedule it; gone
+# rows stay (no --prune per policy). → DONE 2026-12-25 (owner run,
+# completed in 300 s incl. the ~8.9k re-embeds through the LOCAL tier).
+# db evidence: bw=11,060 rows = exactly 9,970 crawled 2026-12-25 + 1,090
+# gone rows kept; all 11,060 rows carry embeddings; ZERO legacy positional
+# ids left — the whole bw corpus is re-keyed to stable content-derived ids;
+# mimetype geojson=292, dup groups 577 total with 1,325 bw members.
+# Remaining: production server config at next deploy (todo 32); the daily
+# cron now refreshes bw like readi/ka-tp.
 
 # daily maintenance (crontab, e.g. /etc/cron.d/datencafe-crawl — crawl by
 # root url from config.ini [CRAWL]; no --prune: deletions stay a review

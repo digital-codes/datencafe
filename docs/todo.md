@@ -962,14 +962,21 @@
   **CAUTION for the REAL crawl**: ~8.9k changed rows re-embed through the
   tier endpoint (schedule the run); gone rows stay (no --prune);
   the 77 geojson url rewrites re-key those identities by design.
+- **FIRST REAL FILL DONE 2026-12-25 (owner run, completed in 300 s incl.
+  the ~8.9k re-embeds through the LOCAL tier)**: db evidence — bw=11,060
+  rows = exactly 9,970 crawled 2026-12-25 + 1,090 gone rows kept
+  (no --prune); all 11,060 rows carry embeddings; ZERO legacy positional
+  ids left (whole corpus re-keyed to stable content-derived ids);
+  mimetype geojson=292; dup groups 577 with 1,325 bw members. The daily
+  cron needs no change (bw ride was already configured).
 - **Remaining**: (a) pass the same `portals[bw]` value into the
   PRODUCTION server's config.ini at next deploy (this session only
-  updated the local access dir); (b) run the first full live fill crawl
-  server-side: `php tools/ckanCrawl.php --portal bw --basedir-txt
-  ./php/basedir.txt`; (c) the existing cron entry already includes bw —
-  nothing else to change. Docs: agent-assistant.md crawl section NOTE
-  rewritten as closure (portal regression CLOSED 2026-12-25); ka-tp
-  warning's "file syncs remain for bw" line updated (retired for good).
+  updated the local access dir); (b) DONE 2026-12-25 — first full live
+  fill crawl completed in 300 s, evidence above; (c) cron unchanged.
+  Docs: agent-assistant.md crawl section NOTE rewritten as closure
+  (portal regression CLOSED 2026-12-25 + OOM fix + first-fill evidence);
+  ka-tp warning's "file syncs remain for bw" line updated (retired for
+  good).
 
 ## 30. add-dataset-discovery-lock — APPLIED + ARCHIVED 2026-12-22
 
