@@ -853,8 +853,9 @@ php tools/ckanCrawl.php --portal readi --limit 5
 # pointer to the canonical python UA): daten-bw's F5 does NOT demand a
 # browser signature — it 403s UNKNOWN-BOT tokens ('*crawler*', bare curl)
 # while harvester tokens PASS: ckanapi/3.0, ckan-harvest, govdata-
-# ckanharvester, and our renamed agent datencafe-ckanharvester/1.0
-# (+https://digital-codes.de) all answer 200 (probed live). The crawler
+# ckanharvester, and our renamed agent
+# datencafe-ckanharvester/1.0 (+https://daten.cafe — the project's own
+# reachable host, owner call 2026-12-25) all answer 200 (probed live). The crawler
 # identity is THAT string now (S_CRAWL_CRAWLER_USER_AGENT; also the WFS
 # mimetype probe in pgCorpusLib) — bw crawls run 403-free WITHOUT any
 # browser handling, as honest metadata harvesters. Fallbacks stay dormant

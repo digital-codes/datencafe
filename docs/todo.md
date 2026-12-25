@@ -984,9 +984,9 @@
   403s unknown-bot tokens ('*crawler*', bare curl) but PASSES harvester
   tokens (ckanapi/3.0, ckan-harvest, govdata-ckanharvester,
   myharvester — all probed live 200). The crawler identity is renamed to
-  `datencafe-ckanharvester/1.0 (+https://digital-codes.de)`
-  (S_CRAWL_CRAWLER_USER_AGENT + the WFS probe UA in pgCorpusLib, one
-  constant both). bw crawls run 403-free with the honest agent, no
+  `datencafe-ckanharvester/1.0 (+https://daten.cafe)` (owner: daten.cafe
+  is the proper contact host here; S_CRAWL_CRAWLER_USER_AGENT + the WFS
+  probe UA in pgCorpusLib, one constant both). bw crawls run 403-free with the honest agent, no
   browser handling; the `ua[bw] = browser` line was REMOVED again from
   the example + local config (the profile mechanism + escalation ladder
   stay dormant as documented fallbacks). No client-id scheme exists or
