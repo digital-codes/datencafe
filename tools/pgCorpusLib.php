@@ -516,38 +516,61 @@ function plainDocId(array $m, array $tieCounts): string
 }
 
 // --sync: incremental classification (design D2/D3; owner decisions
-// 2026-12-16). Loads the stored portal rows once, classifies the streamed
-// harvest rows, re-keys legacy positional ids by copying stored embeddings,
-// refreshes metadata of unchanged rows without embedding calls, re-embeds
-// changed/new rows and reports (with opt-in prune) rows gone from the hunt.
+// 2026-12-16). Streams the stored portal rows in keyset windows and keeps
+// only compact classification state (fingerprint hashes + legacy match
+// keys; memory fix 2026-12-25), classifies the harvest rows, re-keys legacy
+// positional ids by copying stored embeddings, refreshes metadata of
+// unchanged rows without embedding calls, re-embeds changed/new rows and
+// reports (with opt-in prune) rows gone from the hunt.
 function syncCorpus(PDO $pdo, array $rows, array $ecfg, string $portal, int $batch, int $embChunk, int $textMax, bool $prune, bool $dry): void
-{    // stored corpus of this portal (UTC text for timestamp comparison)
-    $stored = [];
+{    // stored corpus of this portal — STREAMED + COMPACT (memory fix
+    // 2026-12-25: bw's ~10k stored rows with full notes texts OOM'd the
+    // 128M CLI default at the old fetchAll; full stored rows are never
+    // held now). Keyset windows over the pkey fetch only the
+    // classification inputs and reduce each window to fingerprint hashes
+    // + legacy match keys; $withName stays a GLOBAL flag, so both name
+    // variants of each fingerprint are precomputed per stored row.
+    // Semantics unchanged (same fingerprint inputs, same match keys).
+    $newFpNn = [];  // stable id -> fingerprint WITHOUT name
+    $newFpWn = [];  // stable id -> fingerprint WITH name (fidelity: the
+                    // with-name variant appends '' names too)
+    $legFp = [];    // legacy positional id -> fingerprint without name
+    $legPkg = [];   // legacy id -> package|url match key
+    $legTitle = []; // legacy id -> title (tie-break)
+    $sawNamed = false;
+    $legacyPat = '/^' . preg_quote($portal, '/') . ':[^:]+:[0-9]{1,7}$/';
     try {
         $pdo->exec("SET TIME ZONE 'UTC'");
         $q = $pdo->prepare('SELECT d.id, d.package, d.title, d.notes_description, d.group_name, d.mimetype, d.url,'
-            . " COALESCE(l.uri, '') AS license, d.name, d.rid, d.dataset_id,"
-            . ' d.crawled_at::text AS crawled_at, d."date"::text AS "date", d."latest"::text AS "latest"'
-            . ' FROM datasets d LEFT JOIN licenses l ON l.id = d.license_id WHERE d.portal = :portal ORDER BY d.id');
-        $q->execute([':portal' => $portal]);
-        $stored = $q->fetchAll(PDO::FETCH_ASSOC);
+            . " COALESCE(l.uri, '') AS license, d.name,"
+            . ' d."date"::text AS "date", d."latest"::text AS "latest"'
+            . ' FROM datasets d LEFT JOIN licenses l ON l.id = d.license_id'
+            . " WHERE d.portal = :portal AND d.id > :last ORDER BY d.id LIMIT CAST(:n AS integer)");
+        $last = '';
+        while (true) {
+            $q->execute([':portal' => $portal, ':last' => $last, ':n' => Shared::S_CRAWL_STREAM_BATCH]);
+            $win = $q->fetchAll(PDO::FETCH_ASSOC);
+            if ($win === []) break;
+            foreach ($win as $s) {
+                $last = (string) $s['id'];
+                if (preg_match($legacyPat, $last) === 1) {
+                    $legFp[$last] = fingerprint($s, false);
+                    $legPkg[$last] = (string) $s['package'] . "\x1f" . (string) $s['url'];
+                    $legTitle[$last] = (string) $s['title'];
+                } else {
+                    $newFpNn[$last] = fingerprint($s, false);
+                    $newFpWn[$last] = fingerprint($s, true);
+                    if ((string) ($s['name'] ?? '') !== '') $sawNamed = true;
+                }
+            }
+            unset($win);
+        }
     } catch (PDOException $e) {
-        $stored = [];
+        $newFpNn = []; $newFpWn = []; $legFp = []; $legPkg = []; $legTitle = []; $sawNamed = false;
     }
-    $withName = false;
-    foreach ($stored as $s) { if (($s['name'] ?? '') !== '') { $withName = true; break; } }
-    // legacy = old positional docId (<portal>:<package>:<rowindex>): the
-    // index is a short counter — a stable key12 is exactly 12 hex chars, so
-    // a pure-digit suffix up to 7 chars cannot be a stable id
-    $legacyPat = '/^' . preg_quote($portal, '/') . ':[^:]+:[0-9]{1,7}$/';
-    $newRows = [];
-    $legacy = [];
-    foreach ($stored as $s) {
-        if (preg_match($legacyPat, (string) $s['id'])) $legacy[(string) $s['id']] = $s;
-        else $newRows[(string) $s['id']] = $s;
-    }
+    $withName = $sawNamed;
     $byPkgUrl = [];
-    foreach ($legacy as $lid => $s) $byPkgUrl[$s['package'] . "\x1f" . $s['url']][] = $lid;
+    foreach ($legPkg as $lid => $key) $byPkgUrl[$key][] = $lid;
 
     // classification
     $refreshRows = [];   // [storedRow + harvest-normalized metadata]
@@ -557,10 +580,11 @@ function syncCorpus(PDO $pdo, array $rows, array $ecfg, string $portal, int $bat
     $matchedNew = [];
     $plan = ['unchanged' => [], 'changed' => [], 'new' => []];
     foreach ($rows as $r) {
-        $sid = $newRows[$r['docid']] ?? null;
+        $sid = isset($newFpNn[$r['docid']]) ? $r['docid'] : null;
         if ($sid !== null) {
             $matchedNew[$r['docid']] = true;
-            if (fingerprint($sid, $withName) === fingerprint($r, $withName)) {
+            $storedFp = $withName ? $newFpWn[$sid] : $newFpNn[$sid];
+            if ($storedFp === fingerprint($r, $withName)) {
                 $refreshRows[] = ['s' => $sid, 'r' => $r];
                 $plan['unchanged'][] = $r['docid'];
             } else {
@@ -573,11 +597,11 @@ function syncCorpus(PDO $pdo, array $rows, array $ecfg, string $portal, int $bat
         foreach ($byPkgUrl[$r['package'] . "\x1f" . $r['url']] ?? [] as $lid) {
             if (isset($matchedLegacy[$lid])) continue;
             $cand = $lid;
-            if (trim((string) $legacy[$lid]['title']) === $r['title']) break;
+            if (trim($legTitle[$lid]) === $r['title']) break;
         }
         if ($cand !== null) {
             $matchedLegacy[$cand] = true;
-            if (fingerprint($legacy[$cand], false) === fingerprint($r, false)) {
+            if ($legFp[$cand] === fingerprint($r, false)) {
                 $rekeyRows[] = ['m' => $r, 'oldId' => $cand];
                 $plan['unchanged'][] = $r['docid'];
             } else {
@@ -590,8 +614,8 @@ function syncCorpus(PDO $pdo, array $rows, array $ecfg, string $portal, int $bat
         $plan['new'][] = $r['docid'];
     }
     $gone = [];
-    foreach ($legacy as $lid => $s) if (!isset($matchedLegacy[$lid])) $gone[] = $lid;
-    foreach ($newRows as $nid => $s) if (!isset($matchedNew[$nid])) $gone[] = $nid;
+    foreach (array_keys($legFp) as $lid) if (!isset($matchedLegacy[$lid])) $gone[] = $lid;
+    foreach (array_keys($newFpNn) as $nid) if (!isset($matchedNew[$nid])) $gone[] = $nid;
 
     // ---- report (+ dry-run exit)
     $list = function (array $ids) use ($rows): array {

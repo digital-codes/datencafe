@@ -115,6 +115,8 @@ export const DATA_SEARCH_QUERY_CUT = 200;
 // crawl
 export const CRAWL_CRAWLER_USER_AGENT = "datencafe-crawler/1.0 (+https://digital-codes.de)";
 export const CRAWL_BROWSER_USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36";
+export const CRAWL_ROWS_PER_PAGE = 1000;
+export const CRAWL_STREAM_BATCH = 2000;
 
 // preview
 export const PREVIEW_NODE_ITEMS = 10;

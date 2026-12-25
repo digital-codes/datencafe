@@ -942,6 +942,26 @@
   no writes. Note: the drift dry-run at limit-20 already reports
   changed=29 / new / gone≈10k against the March corpus — expect a large
   diff on the real crawl (no `--prune` per policy).
+- **OOM fix (owner report, full crawl 2026-12-25)**: the first real bw
+  crawl reached "crawled 2131 datasets / mapped 9970 resources /
+  geojson-probe 81->77" then died
+  (`Allowed memory size of 134217728 bytes exhausted` at the pgCorpusLib
+  stored-corpus fetchAll — the crawler held every raw CKAN page array +
+  the sync phase held all ~10k stored rows with full notes). Requests did
+  NOT need splitting — memory did: (1) ckanCrawl.php maps each page's
+  datasets immediately and frees the raw page before the next request;
+  (2) pgCorpusLib syncCorpus streams the stored corpus in keyset windows
+  (`LIMIT CAST(:n AS integer)`, n = S_CRAWL_STREAM_BATCH) and holds only
+  fingerprint hashes + legacy match keys (both name variants precomputed;
+  semantics byte-identical — limit-20 regression reproduced changed=29 /
+  new=2 / gone=9953 with the same ids). New named constants
+  S_CRAWL_ROWS_PER_PAGE=1000 + S_CRAWL_STREAM_BATCH=2000
+  (sharedConstants.json crawl group; also the fetched raw UA literals
+  unified there). Full bw dry-run: 17 s inside an 80M limit (48M headroom
+  at the 128M default), report changed=8892 new=1078 gone=1090.
+  **CAUTION for the REAL crawl**: ~8.9k changed rows re-embed through the
+  tier endpoint (schedule the run); gone rows stay (no --prune);
+  the 77 geojson url rewrites re-key those identities by design.
 - **Remaining**: (a) pass the same `portals[bw]` value into the
   PRODUCTION server's config.ini at next deploy (this session only
   updated the local access dir); (b) run the first full live fill crawl

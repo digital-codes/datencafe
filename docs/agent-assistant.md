@@ -825,6 +825,21 @@ php tools/ckanCrawl.php --portal readi --limit 5
 # (config resolution, UA escalation, paging, mapping, sync classification).
 # The repo example + the local deployment config.ini carry the new value;
 # the production server config still needs it at next deploy (todo 32).
+# OOM fix (owner report 2026-12-25, full bw crawl died at the stored
+# fetchAll — "Allowed memory size of 134217728 bytes exhausted"): (1)
+# ckanCrawl maps each page's datasets IMMEDIATELY and frees the raw page
+# before the next request (the raw CKAN arrays used to be held for the
+# whole portal); (2) pgCorpusLib syncCorpus streams the stored portal
+# corpus in keyset windows and keeps only COMPACT state — fingerprint
+# hashes + legacy match keys (both name variants precomputed for the
+# global with-name flag), no full stored rows. Classification outputs
+# verified byte-identical on the limit-20 regression (changed=29 new=2
+# gone=9953); the FULL bw dry-run now completes in 17 s within 80M
+# (~48M headroom under the 128M default): 2131 datasets / 9970 resources
+# / 3 requests, geojson-probe 81->77, changed=8892 new=1078 gone=1090.
+# CAUTION on the first REAL bw crawl: 'changed' re-embeds (~8.9k rows at
+# current drift) through the configured embedding tier — schedule it, it
+# is not a 17 s dry-run; gone rows stay (no --prune per policy).
 
 # daily maintenance (crontab, e.g. /etc/cron.d/datencafe-crawl — crawl by
 # root url from config.ini [CRAWL]; no --prune: deletions stay a review

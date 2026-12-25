@@ -113,7 +113,9 @@
   },
   "crawl": {
     "crawlerUserAgent": "datencafe-crawler/1.0 (+https://digital-codes.de)",
-    "browserUserAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36"
+    "browserUserAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36",
+    "rowsPerPage": 1000,
+    "streamBatch": 2000
   },
   "preview": {
     "nodeItems": 10,

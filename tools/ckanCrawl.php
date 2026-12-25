@@ -119,6 +119,10 @@ try {
 // daten-bw WAF (verified 2026-12-25): 403 HTML for non-browser user agents
 // (curl default AND the polite crawler UA) — the single retry escalates to
 // the browser UA constant; readi/ka-tp keep the crawler UA.
+// Memory (owner OOM 2026-12-25): datasets of a page are mapped into flat
+// rows IMMEDIATELY and the raw page arrays freed before the next request —
+// a full bw crawl (~2k datasets / ~10k resources) OOM'd the 128M CLI
+// default when every raw CKAN response was held until the sync phase.
 function fetchPage(string $base, int $rows, int $start, int $attempt = 0, bool $browserUa = false): array
 {
     $url = $base . '/api/3/action/package_search?q=&rows=' . $rows . '&start=' . $start;
@@ -151,62 +155,66 @@ function fetchPage(string $base, int $rows, int $start, int $attempt = 0, bool $
     return $j['result'];
 }
 
-$datasets = [];
+// per-page map-then-free crawl: fetch a page, map its datasets through the
+// shared corpus mapping, free the raw arrays, next page. Peak memory =
+// ONE page of raw CKAN JSON + the mapped rows.
+$resources = [];
+$datasetCount = 0;
+$resourceCount = 0;
+$noteSkip = 0;
 $requests = 0;
-$rows = 1000;
+$rows = Shared::S_CRAWL_ROWS_PER_PAGE;
 $start = 0;
-out("crawling $base (portal $portal) via package_search pages ...");
+out(sprintf('crawling %s (portal %s) via package_search pages ...', $base, $portal));
 while (true) {
     $page = fetchPage($base, $rows, $start);
     $requests++;
     $res = is_array($page['results'] ?? null) ? $page['results'] : [];
+    unset($page);
+    $pageCount = 0;
     foreach ($res as $ds) {
         if (!is_array($ds)) continue;
         if (in_array((string) ($ds['name'] ?? ''), $skip, true)) continue;
-        $datasets[] = $ds;
-        if ($limit > 0 && count($datasets) >= $limit) break 2;
+        $datasetCount++;
+        $pageCount++;
+        $gp = is_array($ds['groups'] ?? null) ? $ds['groups'] : [];
+        $group = '';
+        foreach ($gp as $g) {
+            if (is_array($g) && ($g['name'] ?? '') !== '') { $group = (string) $g['name']; break; }
+        }
+        if ($group === '' && $gp !== [] && is_array($gp[0])) $group = (string) ($gp[0]['title'] ?? '');
+        $location = locationFromOrg($ds);
+        foreach ((is_array($ds['resources'] ?? null) ? $ds['resources'] : []) as $r) {
+            if (!is_array($r)) continue;
+            $m = [
+                'package' => (string) ($ds['name'] ?? ''),
+                'title' => (string) ($ds['title'] ?? ''),
+                'notes' => (string) ($ds['notes'] ?? ''),
+                'license_id' => (string) ($ds['license_id'] ?? ''),
+                'id' => (string) ($ds['id'] ?? ''),
+                'group' => $group,
+                'name' => (string) ($r['name'] ?? ''),
+                'description' => (string) ($r['description'] ?? ''),
+                'last_modified' => (string) ($r['last_modified'] ?? ''),
+                'created' => (string) ($r['created'] ?? ''),
+                'url' => (string) ($r['url'] ?? ''),
+            ];
+            $row = flatRow($m);
+            if ($row['title'] === '' && $row['notes_description'] === '') { $noteSkip++; continue; }
+            if ($location !== '') $row['location'] = $location; // member city beats CLI default
+            $resources[] = $row;
+        }
+        $resourceCount = count($resources);
+        if ($limit > 0 && $datasetCount >= $limit) break 2;
     }
-    if (count($res) < $rows) break;
+    unset($res, $ds, $gp);
+    if ($pageCount < $rows) break;
     $start += $rows;
 }
+unset($group, $location, $row, $m, $r, $g);
 out(sprintf('crawled %d datasets in %d request(s), skip list: %s',
-    count($datasets), $requests, $skip === [] ? '-' : implode(', ', $skip)));
-
-// ---- map datasets/resources through the shared corpus mapping
-$defaults = [];
-$resources = [];
-$rr = [];
-foreach ($datasets as $ds) {
-    $gp = is_array($ds['groups'] ?? null) ? $ds['groups'] : [];
-    $group = '';
-    foreach ($gp as $g) {
-        if (is_array($g) && ($g['name'] ?? '') !== '') { $group = (string) $g['name']; break; }
-    }
-    if ($group === '' && $gp !== [] && is_array($gp[0])) $group = (string) ($gp[0]['title'] ?? '');
-    $location = locationFromOrg($ds);
-    foreach ((is_array($ds['resources'] ?? null) ? $ds['resources'] : []) as $r) {
-        if (!is_array($r)) continue;
-        $m = [
-            'package' => (string) ($ds['name'] ?? ''),
-            'title' => (string) ($ds['title'] ?? ''),
-            'notes' => (string) ($ds['notes'] ?? ''),
-            'license_id' => (string) ($ds['license_id'] ?? ''),
-            'id' => (string) ($ds['id'] ?? ''),
-            'group' => $group,
-            'name' => (string) ($r['name'] ?? ''),
-            'description' => (string) ($r['description'] ?? ''),
-            'last_modified' => (string) ($r['last_modified'] ?? ''),
-            'created' => (string) ($r['created'] ?? ''),
-            'url' => (string) ($r['url'] ?? ''),
-        ];
-        $row = flatRow($m);
-        if ($row['title'] === '' && $row['notes_description'] === '') continue;
-        if ($location !== '') $row['location'] = $location; // member city beats CLI default
-        $resources[] = $row;
-    }
-}
-unset($rr, $defaults);
-out(sprintf('mapped %d resources (%d skipped: no title/notes)', count($resources), max(0, count($datasets) - count($resources))));
+    $datasetCount, $requests, $skip === [] ? '-' : implode(', ', $skip)));
+out(sprintf('mapped %d resources (%d skipped: no title/notes)', $resourceCount, $noteSkip));
 
 // karlsruhe geofix (owner amendment 2026-12-16): WFS export urls without a
 // derived mimetype are probed with the outputFormat=json variant —
@@ -241,6 +249,6 @@ $ecfg = [
 ];
 $textMax = 1500;
 $cliLocation = trim((string) ($opts['location'] ?? ''));
-$rows = prepareSyncRows($resources, $portal, $crawledLit, $cliLocation);
-syncCorpus($pdo, $rows, $ecfg, $portal, 64, 256, $textMax, isset($opts['prune']), $dry);
-out(sprintf('crawl done: %d datasets, %d resources, %d request(s)', count($datasets), count($resources), $requests));
+$syncRows = prepareSyncRows($resources, $portal, $crawledLit, $cliLocation);
+syncCorpus($pdo, $syncRows, $ecfg, $portal, 64, 256, $textMax, isset($opts['prune']), $dry);
+out(sprintf('crawl done: %d datasets, %d resources, %d request(s)', $datasetCount, count($resources), $requests));
