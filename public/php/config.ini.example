@@ -164,8 +164,11 @@ debug = false
 [CRAWL]
 ; live CKAN portals for tools/ckanCrawl.php (metadata crawls, no downloads).
 ; portal id -> CKAN base url; skip = comma list of package names to ignore
-; (ka-tp-specific owner review, 2026-12-16).
+; (ka-tp-specific owner review, 2026-12-16). daten-bw serves its CKAN API
+; under the /ckan path prefix (found 2026-12-25, root /api/3/action still
+; 404s behind the Next.js front); its WAF 403s non-browser user agents —
+; the crawler escalates to the browser UA constant on 403.
 portals[readi] = https://opendata.readi.de
 portals[ka-tp] = https://transparenz.karlsruhe.de
-portals[bw] = https://www.daten-bw.de
+portals[bw] = https://www.daten-bw.de/ckan
 skip[ka-tp] = 3d-gebaudemodell-der-stadt-karlsruhe

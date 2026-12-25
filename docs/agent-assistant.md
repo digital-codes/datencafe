@@ -808,24 +808,29 @@ php tools/ckanCrawl.php --portal bw --dry-run
 # restrict to a few datasets while testing:
 php tools/ckanCrawl.php --portal readi --limit 5
 
-# NOTE (portal regression, 2026-12-16): daten-bw.de no longer answers the
-# CKAN Action API from the root path (Next.js front, HTTP 404/403) — the bw
-# corpus stays on the owner's March harvest until the portal or its API
-# location changes; update portals[bw] in config.ini when it returns.
-# Hunted 2026-12-16 (closure): www.daten-bw.de AND www-test.daten-bw.de
-# answer 404 on every conventional CKAN path (/api/3/action/*, /api/rest,
-# .json variants) and DCAT endpoints (/catalog.[xml|rdf], /data.json,
-# /dcat.json, /dataset/*.rdf); the SPA search routes (/suche,
-# /erweitertesuche) WAF-block non-browser clients (403). The test front's
-# FAQ (www-test.daten-bw.de/informationen/faq) PROMISES a login-free CKAN
-# API ("Metadaten werden bei daten.bw in CKAN verwaltet..."), but neither
-# host exposes it yet and the test front carries a placeholder page — the
-# API is mid-migration. The crawler is ready: once the endpoint appears,
-# set portals[bw] in config.ini and run as usual.
+# NOTE (portal regression CLOSED 2026-12-25): the bw CKAN API is back —
+# it moved under the /ckan path prefix, so the base url gains it:
+#   portals[bw] = https://www.daten-bw.de/ckan   (config.ini [CRAWL])
+# Verified live 2026-12-25: www.daten-bw.de/ckan/api/3/action answers —
+# package_search count=2131 (metadata fresh to 2026-12-24), facet.field
+# groups+organizations and package_show all work; the test front
+# www-test.daten-bw.de/ckan/api/3/action/... serves 2464 datasets (help
+# fields leak the backends odpbw-ckan[.bwl.de]:5000). The root /api/3/action
+# paths STILL 404 behind the Next.js front — the 2026-12-16 hunt closure
+# stands for the root, the /ckan prefix was the miss. WAF: daten-bw 403s
+# non-browser user agents (default curl AND the polite crawler UA) with an
+# HTML error page — fetchPage() retries a 403 with the browser UA constant
+# (S_CRAWL_BROWSER_USER_AGENT; sharedConstants.json crawl group); readi and
+# ka-tp keep the crawler UA. Dry-run crawl verified end-to-end 2026-12-25
+# (config resolution, UA escalation, paging, mapping, sync classification).
+# The repo example + the local deployment config.ini carry the new value;
+# the production server config still needs it at next deploy (todo 32).
 
 # daily maintenance (crontab, e.g. /etc/cron.d/datencafe-crawl — crawl by
 # root url from config.ini [CRAWL]; no --prune: deletions stay a review
-# decision; BW blocks nothing else, hence chained with ';' not '&&'):
+# decision; BW's WAF still answers 403 once per request before the browser-UA
+# retry succeeds, so a failed bw crawl must not kill the later portals —
+# hence chained with ';' not '&&'):
 #   17 5 * * * cd <repo> && { php tools/ckanCrawl.php --portal readi; \
 #     php tools/ckanCrawl.php --portal ka-tp --location karlsruhe; \
 #     php tools/ckanCrawl.php --portal bw; true; } >> /var/log/datencafe/crawl.log 2>&1
@@ -834,8 +839,9 @@ php tools/ckanCrawl.php --portal readi --limit 5
 # harvest file with pgImport --sync — items1-normal-karlsruhe.json is a
 # frozen snapshot and re-writing it over a live-crawled corpus reverts the
 # live metadata (it happened once and needed a re-crawl repair). ka-tp
-# refreshes go through tools/ckanCrawl.php only; file syncs remain for bw
-# (until its API returns) and new cold-import portals.
+# refreshes go through tools/ckanCrawl.php only; file syncs are retired for
+# bw as well (2026-12-25: its API is live again under the /ckan prefix) —
+# all three portals refresh through tools/ckanCrawl.php.
 
 # INDEX TABLE: agent_docs was renamed to datasets (2026-12-16); indexes
 # follow (datasets_pkey / datasets_title_trgm / datasets_notes_trgm /

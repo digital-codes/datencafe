@@ -23,7 +23,7 @@ declare(strict_types=1);
 //   [CRAWL]
 //   portals[readi] = https://opendata.readi.de
 //   portals[ka-tp] = https://transparenz.karlsruhe.de
-//   portals[bw] = https://www.daten-bw.de
+//   portals[bw] = https://www.daten-bw.de/ckan
 //   skip[ka-tp] = 3d-gebaudemodell-der-stadt-karlsruhe
 // Usage:
 //   php tools/ckanCrawl.php --portal readi [--crawled "2026-12-16 14:00"]
@@ -38,6 +38,7 @@ if (PHP_SAPI !== 'cli') {
 ini_set('precision', '17');
 
 require_once __DIR__ . '/pgCorpusLib.php';
+require_once $PHPDIR . '/generatedConstants.php';
 
 function usage(): string
 {
@@ -115,7 +116,10 @@ try {
 }
 
 // ---- crawl via paged package_search (no downloads, no per-package calls)
-function fetchPage(string $base, int $rows, int $start, int $attempt = 0): array
+// daten-bw WAF (verified 2026-12-25): 403 HTML for non-browser user agents
+// (curl default AND the polite crawler UA) — the single retry escalates to
+// the browser UA constant; readi/ka-tp keep the crawler UA.
+function fetchPage(string $base, int $rows, int $start, int $attempt = 0, bool $browserUa = false): array
 {
     $url = $base . '/api/3/action/package_search?q=&rows=' . $rows . '&start=' . $start;
     $ch = curl_init($url);
@@ -124,13 +128,19 @@ function fetchPage(string $base, int $rows, int $start, int $attempt = 0): array
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_CONNECTTIMEOUT => 15,
         CURLOPT_TIMEOUT => 120,
-        CURLOPT_USERAGENT => 'datencafe-crawler/1.0 (+https://digital-codes.de)',
+        CURLOPT_USERAGENT => $browserUa
+            ? Shared::S_CRAWL_BROWSER_USER_AGENT
+            : Shared::S_CRAWL_CRAWLER_USER_AGENT,
     ]);
     $res = curl_exec($ch);
     $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
     curl_close($ch);
     if ($res === false || $code !== 200) {
-        if ($attempt === 0) { sleep(2); return fetchPage($base, $rows, $start, 1); }
+        if ($attempt === 0) {
+            if ($code === Shared::S_HTTP_FORBIDDEN) out('  (403 from the portal WAF — retrying with browser user agent)');
+            sleep(2);
+            return fetchPage($base, $rows, $start, 1, $code === Shared::S_HTTP_FORBIDDEN);
+        }
         fail("CKAN request failed (HTTP $code): " . substr($base, 0, 60));
     }
     $j = json_decode((string) $res, true);

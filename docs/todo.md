@@ -916,6 +916,41 @@
   boots to the DB-connect stage only, zero live `../public/php`
   requires left.
 
+## 32. bw CKAN API found (2026-12-25) — crawl ready; production config + fill crawl pending
+
+- **Found**: the bw portal's CKAN API is live again under the /ckan path
+  prefix: `https://www.daten-bw.de/ckan/api/3/action/...` (production,
+  package_search count=2131, metadata fresh to 2026-12-24; facet.field
+  groups+organizations + package_show verified; help fields leak the
+  backends odpbw-ckan[.bwl.de]:5000) — the test front serves 2464 datasets
+  under `https://www-test.daten-bw.de/ckan/api/3/action/...`. Root
+  `/api/3/action/*` still 404s behind the Next.js front: the /ckan prefix
+  was the one path variant the 2026-12-16 hunt closure never tried.
+- **WAF accommodation**: daten-bw 403s non-browser user agents (default
+  curl UA AND the crawler's polite `datencafe-crawler/1.0`) with an HTML
+  error page — `tools/ckanCrawl.php fetchPage()` retries a 403 once with
+  the browser UA constant; both UAs live in
+  `tools/constants/sharedConstants.json` (crawl group, `npm run
+  constants:gen`). readi/ka-tp keep the crawler UA on the first attempt.
+- **Applied 2026-12-25**: `public/php/config.ini.example` + the LOCAL
+  deployment config.ini (`/var/www/files/datencafe/config.ini`, via
+  basedir.txt dist/php) updated to
+  `portals[bw] = https://www.daten-bw.de/ckan`; `php -l` clean; dry-run
+  crawl verified end-to-end (`php tools/ckanCrawl.php --portal bw
+  --dry-run --limit 20 --basedir-txt dist/php/basedir.txt`): 403-
+  escalation line fires, paging/mapping/sync classification all green,
+  no writes. Note: the drift dry-run at limit-20 already reports
+  changed=29 / new / gone≈10k against the March corpus — expect a large
+  diff on the real crawl (no `--prune` per policy).
+- **Remaining**: (a) pass the same `portals[bw]` value into the
+  PRODUCTION server's config.ini at next deploy (this session only
+  updated the local access dir); (b) run the first full live fill crawl
+  server-side: `php tools/ckanCrawl.php --portal bw --basedir-txt
+  ./php/basedir.txt`; (c) the existing cron entry already includes bw —
+  nothing else to change. Docs: agent-assistant.md crawl section NOTE
+  rewritten as closure (portal regression CLOSED 2026-12-25); ka-tp
+  warning's "file syncs remain for bw" line updated (retired for good).
+
 ## 30. add-dataset-discovery-lock — APPLIED + ARCHIVED 2026-12-22
 
 - **What**: the owner's live report ("one search delivered the correct
