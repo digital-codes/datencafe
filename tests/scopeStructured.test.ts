@@ -73,7 +73,7 @@ async function bootstrapTools(stub: (url: string, init?: any) => any) {
   return executeTool;
 }
 
-describe("structured-data scope chip", () => {
+describe("structured-only searching (chip removed)", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
     searchFilters().clear();
@@ -88,9 +88,8 @@ describe("structured-data scope chip", () => {
     expect(isStructuredMime(undefined)).toBe(false);
   });
 
-  it("govdata live search unions the structured kinds into the fq", async () => {
+  it("govdata live search unions the structured kinds into the fq UNCONDITIONALLY", async () => {
     searchFilters().setScope("govdata");
-    searchFilters().setStructured(true);
     const urls: string[] = [];
     const executeTool = await bootstrapTools((url: string) => {
       urls.push(String(url));
@@ -112,13 +111,11 @@ describe("structured-data scope chip", () => {
     expect(rows[0].filterEcho).toEqual({
       scope: "govdata",
       live: true,
-      structured: true,
     });
   });
 
   it("explicit tool formats still win over the structured union", async () => {
     searchFilters().setScope("govdata");
-    searchFilters().setStructured(true);
     const urls: string[] = [];
     const executeTool = await bootstrapTools((url: string) => {
       urls.push(String(url));
@@ -136,15 +133,15 @@ describe("structured-data scope chip", () => {
     expect(fq).not.toContain(formatUri("geojson"));
   });
 
-  it("db rows narrow by mimetype when structured is on", async () => {
-    searchFilters().setStructured(true);
+  it("db rows pass through as the server filters (no client narrowing, no echo)", async () => {
     const posts: any[] = [];
     const db = {
       status: "ok",
       results: [
+        // the SERVER filters now — a pdf row that still arrives (mocked
+        // backend without the filter) PASSES THROUGH (no client echo)
         { title: "Karte", mimetype: "application/pdf", url: "https://a/x.pdf" },
         { title: "Tabelle", mimetype: "CSV", url: "https://a/y.csv" },
-        { title: "Geo", mimetype: "GeoJSON", url: "https://a/z.json" },
       ],
     };
     const executeTool = await bootstrapTools((url: string, init?: any) => {
@@ -162,10 +159,12 @@ describe("structured-data scope chip", () => {
     if (!r.ok) console.log("DB tool error:", r.error);
     expect(r.ok).toBe(true);
     expect(posts.length).toBe(1);
-    // the DB branch returns the rows as a bare result array
+    // the DB branch returns the rows as a bare result array — NO client
+    // narrowing, NO structured restriction in the payload, NO echo
     const out = Array.isArray(r.result) ? r.result : ((r.result ?? {}).results ?? []);
-    expect(out.map((x: any) => x.title)).toEqual(["Tabelle", "Geo"]);
-    expect(out[0].filterEcho).toEqual({ structured: true });
+    expect(out.map((x: any) => x.title)).toEqual(["Karte", "Tabelle"]);
+    expect(out[0].filterEcho).toBeUndefined();
+    expect(posts[0].structured).toBeUndefined();
 
 // (no-chip pass-through is pinned by every pre-existing all-chips-off search test)
   });
@@ -179,7 +178,6 @@ describe("genesis scope chip routing", () => {
 
   it("the genesis scope chip routes the search to the destatis portal", async () => {
     searchFilters().setScope("genesis");
-    searchFilters().setStructured(true); // no-effect: tables are structured
     const urls: string[] = [];
     const dbPosts: string[] = [];
     const executeTool = await bootstrapTools((url: string, init?: any) => {

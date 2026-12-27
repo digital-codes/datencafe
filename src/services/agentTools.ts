@@ -15,10 +15,11 @@ import { sniffDelimiter, parseCsv } from "@/services/csvParse";
 import { searchFilters, STRUCTURED_FORMATS } from "@/services/searchFilters";
 import { capLog } from "@/services/capDebug";
 
-// structured-data chip narrowing helper (agent-pane-reset-scope-chips): a
-// stored mimetype matches when it contains one of the loader-backed kind
-// tokens (case- and spelling-tolerant; "geojson" matches the json kind too,
-// geojson IS structured)
+// structured-kind helper (structured-only-search): a stored mimetype
+// matches when it contains one of the loader-backed kind tokens (case-
+// and spelling-tolerant; "geojson" matches the json kind too — geojson IS
+// structured); the standalone search grouping uses it via the shared
+// constant
 export function isStructuredMime(value: unknown): boolean {
   const s = String(value ?? "").toLowerCase();
   return STRUCTURED_FORMATS.some((k) => s.includes(k));
@@ -334,7 +335,6 @@ function mergeChipFilters(
 ): Record<string, unknown> {
   const chips = searchFilters().active() as {
     scope?: "db" | "govdata" | "genesis";
-    structured?: boolean;
     portal?: string;
     locations?: string[];
     groups?: string[];
@@ -354,8 +354,7 @@ function mergeChipFilters(
       | "live"
       | "formats"
       | "orgs"
-      | "scope"
-      | "structured",
+      | "scope",
     val: unknown,
     doEcho = true
   ) => {
@@ -378,14 +377,12 @@ function mergeChipFilters(
     if (args.orgs) take("orgs", args.orgs);
     else if (chips.orgs?.length) take("orgs", chips.orgs);
     if (chips.live === true) take("live", true);
-    if (chips.structured === true) take("structured", true);
     if (Object.keys(echo).length > 0) merged.filterEcho = echo;
     return merged;
   }
   // scope chips (agent-pane-reset-scope-chips): the genesis kategorie
   // routes the dispatch (portal: "genesis"), not the DB portals filter
   if (chips.scope === "genesis") take("scope", "genesis");
-  if (chips.structured === true) take("structured", true);
   // explicit arguments always win over chips
   if (args.portal) take("portal", args.portal);
   else if (chips.scope === "genesis") take("portal", GENESIS_SCOPE_PORTAL);
@@ -432,7 +429,6 @@ async function ckanSearch(
   // back to the DB corpus (scopes are distinct by design).
   const chips = searchFilters().active() as {
     scope?: "db" | "govdata" | "genesis";
-    structured?: boolean;
     portal?: string;
     locations?: string[];
     groups?: string[];
@@ -463,11 +459,11 @@ async function ckanSearch(
       // structured chip (agent-pane-reset-scope-chips): OR-union the
       // loader-backed kinds into the res_format fq (label -> URI mapping
       // as today); explicit tool formats still win
+      // structured-only searching: the OR-union is UNCONDITIONAL (the app
+      // never surfaces files it cannot load)
       formats:
         opts.formats ??
-        (chips.structured === true
-          ? Array.from(new Set([...(chips.formats ?? []), ...STRUCTURED_FORMATS]))
-          : chips.formats),
+        Array.from(new Set([...(chips.formats ?? []), ...STRUCTURED_FORMATS])),
       orgs: opts.orgs ?? chips.orgs,
       sort: opts.sort,
       page: opts.page,
@@ -528,29 +524,13 @@ async function ckanSearch(
         search: "db",
         ...(echo ? { filterEcho: echo } : {}),
       })) as Array<Record<string, unknown>>;
-      // structured chip on the DB scope: narrow the bounded result set to
-      // loader-backed mimetypes client-side (post-filter after the bounded
-      // request — the honest filter echo names the narrowing). If the
-      // narrowing drops EVERYTHING while the backend returned rows, the
-      // answer carries an honest echo instead of a silent [] (owner live
-      // finding: ka-tp POI rows with empty mimetype vanished under the
-      // structured chip)
-      const narrowed = chips.structured === true;
-      const mapped = narrowed
-        ? raw.filter((row) => isStructuredMime(row.mimetype))
-        : raw;
+      // structured-only searching: the SERVER restricts DB result sets to
+      // loadable rows (dataset-search: structured-only searching) — the
+      // former client-side narrowing + structuredDropped echo are gone
       if (opts.facets) {
-        return { results: mapped, facets: (r as any).facets ?? null };
+        return { results: raw, facets: (r as any).facets ?? null };
       }
-      if (narrowed && mapped.length === 0 && raw.length > 0) {
-        return {
-          results: [],
-          structuredDropped: raw.length,
-          structuredEcho:
-            `The structured-data chip narrowed this search: ${raw.length} dataset(s) matched "${query}" but none carries a csv/json/xlsx/geojson mimetype. Remove the structured chip (or ask to remove it) to see them.`,
-        };
-      }
-      return mapped;
+      return raw;
     } catch (e) {
       // facets never fall back to a live keyword search (no facet counts
       // without the index) — surface the degradation honestly instead
@@ -866,13 +846,24 @@ export function getStateForModel(full: {
 // discovery lock bridge (add-dataset-discovery-lock): the agent store
 // mirrors its current lock here so tool executes see it WITHOUT importing
 // the store (circular import). null = no lock; run-start unlock detection
-// clears both sides before an instructed search.
+// clears both sides before an instructed search. v2 (decouple-agent-and-
+// search): entries = the whole selection, one per dataset — get_dataset
+// serves ANY entry from its cached envelope
+export interface DiscoveryLockEntry {
+  id: string;
+  portal: string;
+  title: string;
+  urls: string[];
+  dist: unknown[];
+  envelope: Record<string, unknown>;
+}
 export interface DiscoveryLockBridge {
   id: string;
   portal: string;
   title: string;
   urls: string[];
   envelope: Record<string, unknown>;
+  entries: DiscoveryLockEntry[];
 }
 let discoveryLock: DiscoveryLockBridge | null = null;
 export function setDiscoveryLock(lock: DiscoveryLockBridge | null): void {
@@ -1197,8 +1188,25 @@ export function buildTools(): Tool[] {
         // round-trip, survives history eviction); a foreign dataset id
         // still answers from the backend only when unlocked — refuse
         // honestly otherwise (the lock keeps the discovery stage).
-        if (discoveryLock && reqId === discoveryLock.id) {
-          const cached = { ...(discoveryLock.envelope as Record<string, unknown>), fromCache: true };
+        // v2: ANY dataset of the locked selection serves its own cached
+        // envelope (decouple-agent-and-search)
+        const lockEntries = discoveryLock?.entries?.length
+          ? discoveryLock.entries
+          : discoveryLock
+            ? [
+                {
+                  id: discoveryLock.id,
+                  portal: discoveryLock.portal,
+                  title: discoveryLock.title,
+                  urls: discoveryLock.urls,
+                  dist: [],
+                  envelope: discoveryLock.envelope,
+                },
+              ]
+            : [];
+        const lockEntry = lockEntries.find((e) => e.id === reqId) ?? null;
+        if (lockEntry) {
+          const cached = { ...lockEntry.envelope, fromCache: true };
           noteResultUrls(cached);
           return cached;
         }

@@ -652,12 +652,12 @@ cross-location counterparts.
 ### Requirement: Dataset discovery lock
 
 Accepted search results SHALL become a harness run contract: the
-discovery stage ends with a dataset selection card whose lock chip
-stores the resource set; while locked, discovery searches are refused
-honestly and the dataset detail is served from the locked envelope;
-the plan-coverage gate binds to the locked urls; the user can discard
-or replace the lock at any time. Discovery locking never writes the
-design.
+discovery stage ends with a selection card whose lock chip stores the
+resource set; while locked, discovery searches are refused honestly,
+dataset details are served cached, plan coverage binds to the locked
+urls, and the user can discard or replace the lock at any time. The
+lock never writes the design; the pane-session reset clears it; the
+standalone search surface's selection establishes the same contract.
 
 #### Scenario: Selection card after discovery
 - **WHEN** the discovery stage has answered (a search that found the
@@ -717,7 +717,38 @@ design.
 #### Scenario: Lock rides the pane session
 - **WHEN** the agent pane session resets (clearFlow, design import)
 - **THEN** the dataset lock clears with the rest of the session state,
-  so a fresh pipeline starts without a stale run contract
+  so a fresh pipeline starts without a stale run contract AND the
+  standalone search surface's selection tray clears with it
+
+### Requirement: Standalone selection establishes the lock
+
+A selection made in the standalone search surface (one or more
+datasets) SHALL establish the same discovery lock without any
+conversation-side card or search call: the pane shows it compactly
+(count, portals, compact titles) with the existing discard control,
+locked details are served per dataset, and the coverage gate binds to
+the selected datasets' combined resource set.
+
+#### Scenario: Lock established from the standalone search
+- **WHEN** the user checks one or more datasets in the standalone
+  search surface (outside any agent run)
+- **THEN** the harness stores the selection (every selected dataset's
+  resource urls) as the same discovery lock, the pane shows it
+  compactly with the existing discard control, and the next run plans
+  from that contract without any overhead search
+
+#### Scenario: Multi-dataset detail served cached
+- **WHEN** the model calls get_dataset for ANY dataset of the locked
+  selection while the lock stands
+- **THEN** that dataset's detail is served from its cached selection
+  envelope (marked as cached) and a dataset outside the selection
+  answers honestly that it is not part of the locked selection
+
+#### Scenario: Coverage binds across the selection
+- **WHEN** the user asks to load all files of the locked selection
+- **THEN** the plan must contain one loader step per locked resource
+  across ALL selected datasets (zero gaps, grouped per dataset), with
+  the same honest exhaustion on failure
 
 ### Requirement: Filter chips in the agent pane
 

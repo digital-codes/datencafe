@@ -157,14 +157,6 @@ const loadFacets = async () => {
   }
 };
 
-// structured-data hint: genesis results are tables — the chip has no
-// narrowing effect there (spec: genesis stays table-shaped)
-const structuredHint = computed(() =>
-  filters.state.scope === "genesis"
-    ? i18n.t("searchFilters.structuredHintGenesis")
-    : i18n.t("searchFilters.structuredHint")
-);
-
 const groupName = (slug: string): string =>
   i18n.te(`searchFilters.groups.${slug}`)
     ? i18n.t(`searchFilters.groups.${slug}`)
@@ -373,13 +365,6 @@ const goLogin = () => {
           @click="filters.setScope('genesis')"
           :title="i18n.t('searchFilters.scopeGenesisHint')"
         >{{ i18n.t("searchFilters.scopeGenesis") }}</button>
-        <button
-          class="fchip structured"
-          :class="{ on: filters.state.structured, noEffect: filters.state.scope === 'genesis' }"
-          :disabled="agent.running"
-          @click="filters.setStructured(!filters.state.structured)"
-          :title="structuredHint"
-        >{{ i18n.t("searchFilters.structured") }}</button>
         <button class="fchip reset" @click="filters.clear()">✕ {{ i18n.t("searchFilters.reset") }}</button>
       </div>
       <div v-if="facetsState === 'ready' && facets.locations.length" class="fgroup">

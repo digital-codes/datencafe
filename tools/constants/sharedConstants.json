@@ -1,5 +1,5 @@
 {
-  "_comment": "single source of truth for constants shared across languages (TS client + PHP relay). Never edit the generated files — run `npm run constants:gen`.",
+  "_comment": "single source of truth for constants shared across languages (TS client + PHP relay). Never edit the generated files \u2014 run `npm run constants:gen`.",
   "agent": {
     "maxMessages": 32,
     "maxCharsTotal": 120000,
@@ -36,7 +36,13 @@
     "loadgeoFeatureMax": 1000,
     "notesCut": 200,
     "pageDefault": 25,
-    "pageHardCap": 200
+    "pageHardCap": 200,
+    "searchAnonRowsCap": 25,
+    "searchEmbHourlyCap": 100,
+    "standaloneFetchRows": 60,
+    "standaloneListRows": 20,
+    "standaloneInfoResources": 8,
+    "structuredSearchKinds": "csv,json,geojson,xlsx,shapezip,wfs"
   },
   "provenance": {
     "noteDepthMax": 3,
@@ -128,5 +134,9 @@
     "rows": 5,
     "geoRows": 5,
     "columns": 12
+  },
+  "geo": {
+    "wfsCapTimeout": 20,
+    "wfsFeatureTimeout": 60
   }
 }

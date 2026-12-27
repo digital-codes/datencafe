@@ -44,6 +44,12 @@ final class Shared {
     public const S_DATASET_NOTES_CUT = 200;
     public const S_DATASET_PAGE_DEFAULT = 25;
     public const S_DATASET_PAGE_HARD_CAP = 200;
+    public const S_DATASET_SEARCH_ANON_ROWS_CAP = 25;
+    public const S_DATASET_SEARCH_EMB_HOURLY_CAP = 100;
+    public const S_DATASET_STANDALONE_FETCH_ROWS = 60;
+    public const S_DATASET_STANDALONE_LIST_ROWS = 20;
+    public const S_DATASET_STANDALONE_INFO_RESOURCES = 8;
+    public const S_DATASET_STRUCTURED_SEARCH_KINDS = 'csv,json,geojson,xlsx,shapezip,wfs';
 
     // provenance
     public const S_PROVENANCE_NOTE_DEPTH_MAX = 3;
@@ -135,5 +141,9 @@ final class Shared {
     public const S_PREVIEW_ROWS = 5;
     public const S_PREVIEW_GEO_ROWS = 5;
     public const S_PREVIEW_COLUMNS = 12;
+
+    // geo
+    public const S_GEO_WFS_CAP_TIMEOUT = 20;
+    public const S_GEO_WFS_FEATURE_TIMEOUT = 60;
 
 }

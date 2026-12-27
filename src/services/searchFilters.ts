@@ -1,7 +1,11 @@
-// searchFilters (add-faceted-dataset-search; agent-pane-reset-scope-chips):
-// reactive facet-chip state of the agent pane — scope (kategorie chips:
-// "db" = indexed corpus, "govdata" = live CKAN, "genesis" = destatis
-// live), the structured-data filter, locations and groups (toggle sets).
+// searchFilters (add-faceted-dataset-search; agent-pane-reset-scope-chips;
+// structured-only-search): reactive facet-chip state of the agent pane —
+// scope (kategorie chips: "db" = indexed corpus, "govdata" = live CKAN,
+// "genesis" = destatis live), locations and groups (toggle sets).
+// Structured-only searching is UNCONDITIONAL since structured-only-search:
+// the former structured chip/store field/echo are gone (dataset-search:
+// structured-only searching — the app never surfaces files it cannot
+// load).
 // Deliberately a STANDALONE module: the agent loop (agent.ts ->
 // agentPrompts -> agentTools) and the pane both read it, so importing
 // agent services here would close an import cycle.
@@ -19,11 +23,10 @@ export type SearchScope = "db" | "govdata" | "genesis";
 // structured data = the file-loader kinds (single source of truth; a new
 // loader like WFS joins this constant). Plain .txt (LoadText) is NOT
 // structured for the chip — it stays on the "alle" side.
-export const STRUCTURED_FORMATS = ["csv", "json", "geojson", "xlsx"] as const;
+export const STRUCTURED_FORMATS = ["csv", "json", "geojson", "xlsx", "shapezip", "wfs"] as const;
 
 export interface SearchFiltersState {
   scope: SearchScope;
-  structured: boolean;
   portal: string | null;
   locations: string[];
   groups: string[];
@@ -47,7 +50,6 @@ import { reactive, readonly } from "vue";
 
 const state = reactive<SearchFiltersState>({
   scope: "db",
-  structured: false,
   portal: null,
   locations: [],
   groups: [],
@@ -102,13 +104,8 @@ function setPortal(value: string | null): void {
   state.portal = value;
 }
 
-function setStructured(value: boolean): void {
-  state.structured = value;
-}
-
 function clear(): void {
   state.scope = "db";
-  state.structured = false;
   state.portal = null;
   state.locations = [];
   state.groups = [];
@@ -121,7 +118,6 @@ function clear(): void {
 // stay undefined so agentTools can distinguish "not set" from "set empty"
 function active(): {
   scope?: SearchScope;
-  structured?: boolean;
   portal?: string;
   locations?: string[];
   groups?: string[];
@@ -131,7 +127,6 @@ function active(): {
 } {
   const out: Record<string, unknown> = {};
   if (state.scope !== "db") out.scope = state.scope;
-  if (state.structured) out.structured = true;
   if (state.portal && state.scope !== "genesis") out.portal = state.portal;
   if (state.locations.length) out.locations = [...state.locations];
   if (state.groups.length) out.groups = [...state.groups];
@@ -151,7 +146,6 @@ export function searchFilters() {
     setScope,
     setLive,
     setPortal,
-    setStructured,
     clear,
     active,
   };

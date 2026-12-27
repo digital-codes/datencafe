@@ -21,6 +21,7 @@
     "modelNoise": "Dieses Modell hat wiederholt unbrauchbare Werkzeugaufrufe geliefert. Nimm ein tool-fähiges Modell (z. B. Mistral Small, nemotron) oder formuliere die Anfrage als Text.",
     "toolErrorStop": "Die Werkzeugaufrufe schlagen wiederholt fehl, daher beende ich diesen Durchlauf — angewendet ist nur, was in der Ablaufverfolgung sichtbar ist. Über das Journal kannst du Schritte rückgängig machen.",
     "loopStop": "Ich beende diesen Durchlauf: meine letzten Schreibaufrufe haben den Entwurf wiederholt in einen früheren Zustand zurückgesetzt (oszillierende Konfiguration), ohne Fortschritt. Der Entwurf behält den zuletzt zuverlässig angewendeten Zustand; prüfe das Journal oder sag mir, welchen Teil ich ändern soll.",
-    "greeting": "Hallo! Ich bin die datencafe-Assistenz. Frag mich nach offenen Daten (Portale wie Karlsruhe oder Readi) oder sag, was du berechnen oder darstellen möchtest — ich schlage Knoten und einen Plan vor, den du Schritt für Schritt bestätigst."
+    "greeting": "Hallo! Ich bin die datencafe-Assistenz. Frag mich nach offenen Daten (Portale wie Karlsruhe oder Readi) oder sag, was du berechnen oder darstellen möchtest — ich schlage Knoten und einen Plan vor, den du Schritt für Schritt bestätigst.",
+    "discoveryLocked": "Abgelehnt: die Auswahl fuer diesen Lauf ist gesperrt ('{dataset}') — arbeite mit den gesperrten Ressourcen und suche nicht erneut. Zum Aendern: 'Freigeben' druecken (oder explizit eine andere Auswahl verlangen); der naechste Lauf sucht dann wieder."
   }
 }

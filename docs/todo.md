@@ -1485,3 +1485,172 @@ final suite 426 passed / 6 skipped, vue-tsc clean.
 - **2026-12-17 — xlsxreader 0.2.0 alignment**: shipped as OpenSpec
   change `align-loadexcel-empty-strip` (loader dropEmpty/report removed,
   tests pin strip semantics, recipes/docs synced).
+
+## 33. decouple-agent-and-search — DONE (APPLIED + ARCHIVED 2026-12-26; deploy follow-up b remains)
+
+- Item-33 addendum RESOLVED 2026-12-26: the archive order held (decouple first), the standalone-search "Structured-only results" delta merged clean.
+
+- **What (owner task + 2 late additions)**: agent/search decoupled — a
+  login-free standalone dataset search surface (toolbar magnifier,
+  desktop + mobile), public search path in agentSearch.php (missing/
+  invalid JWT = anonymous search, rows cap 25 + note), multi-select tray
+  = the agent's discovery lock (lock bridge v2: per-dataset cached
+  envelopes, flattened url union), per-dataset resource picker -> typed
+  loader nodes (createFlowNode seam, url prefilled, unknown mimetypes
+  uncheckable), owner add-ons: hourly embedding budget for ANONYMOUS
+  searches ([SEARCH] embHourlyCap default 100/h, flock-guarded counter;
+  429 over budget; valid JWTs unlimited) and a per-result info button
+  (full title/name/portal/notes/url via .dsinfo expansion).
+- **Artifacts**: openspec/changes/decouple-agent-and-search/
+  (proposal + specs standalone-search NEW / dataset-search +2 ADDED
+  requirements + agent-assistant MODIFIED-discovery-lock + ADDED
+  selection-source, design D1-D8, tasks 24/24 done);
+  `openspec validate` 0 issues. Verified: php -l; anonymous/malformed/
+  authorized curl matrix (200 / 200-fallback / byte-identical; 429 at
+  cap; JWT bypass after cap 200 with a fresh token); vitest 622 passed /
+  7 skipped (new: standaloneSearch 6, standaloneLock 5, search-sheet 8
+  incl. info-button + toolbar pins); vue-tsc clean; CDP DS-SMOKE ALL
+  PASS 12/12 (logged-out /work: toolbar -> real public-path results
+  (bw/ka-tp rows), tray -> agent pane lock display -> release clears
+  both surfaces, picker rows with cap note, loadcsv node created on the
+  canvas via the real seam, mobile 375px sheet contained — screenshot
+  /tmp/opencode/ds-mobile.png, harness /tmp/opencode/dssmoke.mjs).
+- **Archived 2026-12-26** as
+  `openspec/changes/archive/2026-12-26-decouple-agent-and-search`
+  (specs synced: agent-assistant lock MODIFIED + ADDED selection-source,
+  dataset-search +3 anonymous/budget requirements, standalone-search NEW
+  main spec incl. the late "Resource info preview per dataset"
+  requirement — the info expansion now fetches the package set and lists
+  every resource title/type/url distinguishable, capped at 8 with a
+  remainder note; owner request from the deploy round);
+  `openspec validate --specs` 15/0. **Remaining: (b) deploy follow-up:**
+  `public/php/agentSearch.php` (search public path + embed budget),
+  regenerated `generatedConstants.php` (TS/PHP/dist already synced),
+  locales + frontend REBUILD (src bundle) travel with the next deploy;
+  the production config.ini can optionally set `[SEARCH] anonRowsCap`
+  (default 25) / `embHourlyCap` (default 100) — no change required;
+  (c) the picker's loader publish can open the standard manual-download
+  bridge on CORS-failing urls (existing app behavior; headless smokes
+  need window.alert/confirm stubbed — noted in the harness).
+
+## 34. add-geo-advanced-loaders — DONE (APPLIED + ARCHIVED 2026-12-26 as 2026-12-26-add-geo-advanced-loaders; specs synced)
+
+- **Picker/info label follow-up (owner tmp/search.png round, 2026-12-26
+  evening)**: corpus resource rows repeat the DATASET title, so the
+  picker/info entries were indistinguishable (the karlsruhe
+  FeatureServer round: ~8 urls differing only in layer index + where
+  param). `resourceDisplayLabel()` (standaloneSearch.ts) derives the row
+  label from the url when title == package title: path tail + up to 2
+  meaningful query params (f/outFields/returnGeometry/... noise
+  dropped); numbered rows (1 · …); url lines restyled readable
+  (inherit+opacity+monospace, no more near-invisible light gray); type
+  badges uppercase, "?" for unknown. NEW mapping:
+  AGS FeatureServer/MapServer ".../N/query" urls -> loadgeo (empty
+  mimetype ka-tp rows stay loadable under the structured-only search).
+  Evidence: geoLoaders.test.ts 10 + datasetSearchSheet.test.ts picker
+  pins; live /tmp/opencode/pickerlabels{.mjs,-kinos.png} (typeNames +
+  download-filename labels render distinguishable).
+
+- **What (owner task)**: two advanced (expert-mode) geo source loaders —
+  `loadshapezip` (zipped ESRI shapefile archives, in-house binary
+  readers in `src/services/shapefile.ts`: .shp/.shx geometry index,
+  .dbf dBASE attributes, .prj CRS passthrough; point/line/polygon
+  kinds; honest missing-member/unknown-code failures) and `loadwfs`
+  (capabilities probe 2.0.0->1.1.0->1.0.0 in `src/services/wfs.ts`,
+  layer select, GetFeature with the ADVERTISED json outputFormat —
+  strict services reject the plain "json" shorthand: freiburg geoportal
+  verified) — both publish FeatureCollections through the shared
+  `src/services/geoPublish.ts` contract (LoadGeo's validation + cap +
+  EPSG:25832 transform extracted; LoadGeo delegates). Owner add-ons:
+  the structured vocabulary gains `shapezip` (STRUCTURED_FORMATS;
+  structured chip, DB narrowing, picker typing follow) and the
+  standalone search shows STRUCTURED-ONLY packages (services wfs urls
+  type to loadwfs; pdf/aspx-only packages drop).
+- **Artifacts**: openspec/changes/add-geo-advanced-loaders/
+  (geo-nodes delta 2 ADDED requirements + standalone-search delta
+  "Structured-only results", design, tasks 15/15); validate 0 issues.
+  NOTE the archive-order dependency: decouple-agent-and-search MUST
+  archive first (standalone-search main spec).
+- **Verified**: vitest 631 passed / 7 skipped (new tests/geoLoaders.test.ts
+  9: binary shp/dbf fixtures point+polygon+multipart, honest failures,
+  WFS version fallback + localName XML parse, vocabulary/mapping/
+  structured-only grouping pins); vue-tsc clean; npm audit 0; LIVE
+  corpus evidence: the real LUBW Naturschutzgebiete.zip parses
+  (>1000 features, CRS ETRS_89_UTM_Zone_32) and freiburg WFS
+  capabilities lists layers (ms:pls et al.); CDP GEO-LOADERS SMOKE
+  ALL PASS 4/4 (design import centers both advanced nodes on the real
+  canvas, shapezip -> 1000-feature FeatureCollection in the pubstore,
+  WFS -> ms:pls -> 20 Point features published with the 25832
+  transform, zero failure warnings — screenshot
+  /tmp/opencode/geoloaders.png, harness /tmp/opencode/geosmoke.mjs;
+  the LUBW zip rides SAME-ORIGIN in the smoke — /data/tmp-nsg.zip —
+  because rips-datenlink sends no CORS headers: logged-in deployments
+  use the php proxy as usual).
+- **Remaining (archive-time)**: archive the change AFTER
+  decouple-agent-and-search (geo-nodes delta syncs onto the main
+  geo-nodes spec; standalone-search delta merges the structured-only
+  requirement); deploy = frontend rebuild only; the LoadWfs popover's
+  layer select fills after the url configure (staged like LoadExcel
+  sheets — the agent teaching names the two-step).
+
+## 35. add-geo-append-node — DONE (APPLIED + ARCHIVED 2026-12-26 as 2026-12-26-add-geo-append-node; geo-nodes spec synced, validate --specs 15/0; no active changes remain)
+
+- **What (owner request)**: the addrows-analog for the geo path —
+  `geoappend` (expert mode, two featureset inputs A+B, one featureset
+  out): stacks A's features followed by B's (`{...A,
+  features:[...A,...B]}`), per-feature properties pass through
+  (heterogeneous schemas), A's crs rides; combined set truncated at
+  DATASET_LOADGEO_FEATURE_MAX with the explicit note; publishes only
+  when BOTH inputs carry valid FeatureCollections (one-sided stays
+  stale; wrong payloads answer port-naming diagnostics — "port B
+  carries dataframe — needs a FeatureCollection"). Configless
+  processor (gpcopy/gpmerge family: pop mixed, no options); msgOn/
+  msgOff implemented (design-import sig booking; LoadGeo lacks them —
+  loader nodes carry NO sigs in designs, roots listen to nothing).
+- **Verified**: tests/geoAppend.test.ts (5: stacking order + properties
+  + crs, cap truncation with note, port-naming refusals, nodeTypes/
+  factory/INPUT_PORTS wiring pins; PubStore stubbed via vi.mock +
+  hoisted stub — class-side split means the stub receives PRE-SPLIT
+  keys); gates vue-tsc clean, vitest 639 passed / 7 skipped; CDP
+  GEOAPPEND SMOKE ALL PASS (design import WFS+geojson+geoappend,
+  explicit loader configures, geoappend published 22 = 20 WFS + 2
+  geojson features; pointmap joined via the store seams — screenshot
+  /tmp/opencode/geoappend-smoke.png, harness
+  /tmp/opencode/geoappend-final2.mjs).
+- **Remaining (archive-time)**: archive the change (geo-nodes delta
+  syncs onto the main spec; order-independent of the other pending
+  change); deploy = frontend rebuild only.
+
+## 36. structured-only-search — APPLIED 2026-12-26 (awaiting review + archive)
+
+- **What (owner request)**: searching surfaces only loadable files.
+  (a) ONE-TIME MIGRATION `tools/pgGeoTypesMigration.php` (dry-first CLI,
+  pgMimetypesFromUrl pattern): 723 rows stamped `wfs` (service-only WFS
+  urls), geojson 0 (the AGS query rows were already typed by the
+  url-declared-format backfill), rerun zero = idempotent, non-loadable
+  rows now 8,314 (hidden by the filter). (b) CRAWLER INFERENCE in
+  pgCorpusLib urlDeclaredMime: service-wfs -> wfs, FeatureServer/
+  MapServer N/query -> geojson (before the f=/format=/outputFormat
+  fallback; verified wfs/geojson/shapezip live). (c) SERVER FILTER in
+  agentSearch.php: structuredOnlyFrag() (pool subquery + outer rerank +
+  both facet counts) over dataset.structuredSearchKinds
+  (csv,json,geojson,xlsx,shapezip,wfs — shared constant) + wfs/ArcGIS
+  url markers; a missing-pool-WHERE bug caught live by the curl
+  matrix ("search query failed: Syntax error ... AND" — fixed:
+  frag-only still emits WHERE). (d) CLIENT: the structured chip + the
+  store's structured field + setStructured + the inject merge + the
+  context-anchor token + the structuredDropped/structuredEcho paths
+  REMOVED; loaderClassFor maps the stored 'wfs' mimetype -> loadwfs;
+  STRUCTURED_FORMATS + wfs; locale keys searchFilters.structured*
+  removed; searchFilters/scopeStructured/readRedundancy/agentReset test
+  pins rewritten (chip removed, rows pass through, echo gone).
+- **Verified**: php -l; curl matrix (schulplan n=5 all-loadable
+  geojson/wfs, parken n=8 all geojson, 502->fixed); CDP chips ["Portal
+  (Datenbank)","GovData (live)","Genesis","Filter zurück"] — structured
+  chip GONE; suite 639 passed / 7 skipped; vue-tsc clean.
+- **Remaining**: archive the change (dataset-search REMOVED-chip +
+  ADDED structured-only/migration/crawler + agent-assistant chip
+  MODIFIED sync onto the main specs); deploy = php (agentSearch.php +
+  pgCorpusLib.php) + frontend rebuild together; the migration is DONE
+  on the local corpus — the production DB runs it once at deploy
+  (order-free: the filter is forward-only).

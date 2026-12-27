@@ -106,6 +106,16 @@ function fileExtMime(string $path): string
 // given otherwise). Alphanumeric cap rejects query junk.
 function urlDeclaredMime(string $url): string
 {
+    // geo service endpoints (structured-only-search): service-only WFS
+    // urls -> 'wfs', ArcGIS FeatureServer/MapServer .../N/query (f=geojson
+    // answers) -> 'geojson' — BEFORE the declared-format fallback, so
+    // crawls type them without a migration
+    $lower = strtolower($url);
+    if (str_contains($lower, 'service=wfs') && !str_contains($lower, 'typenames=')
+        && !str_contains($lower, 'outputformat=')) {
+        return 'wfs';
+    }
+    if (preg_match('#/(featureserver|mapserver)/\d+/query#i', $lower)) return 'geojson';
     $q = '';
     $qpos = strpos($url, '?');
     if ($qpos !== false) $q = substr($url, $qpos + 1);

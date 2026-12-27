@@ -164,12 +164,11 @@ describe("structured narrowing honesty (POI-ignored finding)", () => {
     us.$patch({ token: "t", key: "k" } as any);
   });
 
-  it("a structured narrowing that drops EVERYTHING answers with the echo, not a silent []", async () => {
+  it("structured-only: rows pass through without the client echo (server filters now)", async () => {
     const { UserStore, searchFilters } = { UserStore: (await import("@/services/UserStore")).UserStore, searchFilters: (await import("@/services/searchFilters")).searchFilters };
     const us: any = UserStore();
     vi.spyOn(us, "jwtVerify").mockResolvedValue(true);
     us.$patch({ token: "t", key: "k" } as any);
-    searchFilters().setStructured(true);
     const body = {
       status: "ok",
       results: Array.from({ length: 10 }, (_, i) => ({
@@ -191,11 +190,12 @@ describe("structured narrowing honesty (POI-ignored finding)", () => {
       { actor: "agent", writeAllowed: false }
     );
     expect(res.ok).toBe(true);
-    // the narrowing dropped ALL 10 rows (ka-tp mimetype empty at ingest):
-    // the tool result is the HONEST echo, not a silent []
-    expect(res.result?.results).toEqual([]);
-    expect(res.result?.structuredDropped).toBe(10);
-    expect(String(res.result?.structuredEcho)).toContain("10");
-    expect(String(res.result?.structuredEcho)).toContain("structured");
+    // structured-only-search: the client narrowing + the honest echo are
+    // GONE — the rows pass through as the backend answers (the server
+    // restricts result sets, structured-only-search dataset delta)
+    // the DB branch answers a BARE result array (rows mapped search:"db")
+    expect(Array.isArray(res.result)).toBe(true);
+    expect((res.result as any[]).length).toBe(10);
+    expect((res.result as any[])[0].search).toBe("db");
   });
 });

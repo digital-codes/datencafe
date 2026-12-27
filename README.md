@@ -42,7 +42,7 @@ Flow editor is the in-house [dataPipes](https://github.com/digital-codes/dataPip
 
 Visualizations run on [Apache ECharts](https://echarts.apache.org/en/index.html) (canvas renderer, modular `echarts/core` imports) behind the shared adapter `src/services/echarts.ts` — chart tiles are declarative configs (`src/assets/charts/*.json`) with i18n label keys and light/dark theme presets following the `--dc-*` theme tokens (modernization phase 03; Plotly/danfojs plotting was removed). Data table views are plain HTML.
 
-Maps render with [Leaflet](https://leafletjs.com/): raster tile sources are configured in `src/services/mapTiles.ts` (public OSM/BKG templates or the same-origin tile proxy when logged in), GeoJSON overlays drawn client-side, map image export composites tiles + overlay in the browser (modernization phase 03).
+Maps render with [Leaflet](https://leafletjs.com/): raster tile sources are configured in `src/services/mapTiles.ts` (public OSM/BKG templates or the same-origin tile proxy when logged in), GeoJSON overlays drawn client-side, map image export composites tiles + overlay in the browser (modernization phase 03). Two advanced geo loaders round out the source family (expert mode, `add-geo-advanced-loaders`): `loadshapezip` reads zipped ESRI shapefile archives (.zip with .shp/.shx/.dbf, in-house binary readers — point/line/polygon kinds, attributes joined from the .dbf, .prj CRS passthrough) and `loadwfs` reads WFS services (version-tolerant GetCapabilities, layer select from FeatureTypeList, bounded GetFeature with the ADVERTISED json output format) — both publish FeatureCollections on the same featureset port as `loadgeo`; the structured search vocabulary carries `shapezip` (`add-geo-advanced-loaders`, so the standalone search offers those datasets and the picker types them into the loaders; WFS service urls type to `loadwfs`), and the `geoappend` processor stacks two FeatureCollections into one (the addrows-analog for the geo path — two WFS layers or city extracts render together on one pointmap; `add-geo-append-node`).
 
 Orange3 [widget symbols](https://orangedatamining.com/widget-catalog/) are used when possible.
 
@@ -181,10 +181,20 @@ the design through
 the app's validated node paths — with plans the learner approves, trace
 entries for every call and undoable steps. Clearing or reloading a design
 (wastebin tool, JSON import) resets the conversation to a fresh session.
-Search scoping uses one compact chip row: a kategorie chip per scope
-(Portal (Datenbank), GovData (live), Genesis) plus a structured-data
-chip (csv, geojson, json, xlsx — the loader-backed formats) over the
-"alle" side (pdf and other unreadable files). Plan cards are machine-actionable: each step is a validated
+Dataset discovery is also available WITHOUT the assistant: the toolbar
+magnifier opens the standalone dataset search (works logged-out — client
+component + the same search backend only), lists up to 20 datasets with
+portal shortcut, title and description excerpt as a multi-select, and the
+checked datasets BECOME the assistant's discovery lock (shown in the pane,
+releaseable from either side); a per-dataset resource picker loads checked
+resources directly onto the canvas as typed loader nodes
+(decouple-agent-and-search).
+Search is structured-only: the corpus and live scopes surface only
+loader-backed datasets (csv, json, geojson, xlsx, shapezip, wfs — the
+server restricts result sets; `pgGeoTypesMigration.php` stamped the geo
+kinds on WFS/ArcGIS rows once, the crawler types them at harvest) — no
+narrowing toggle exists. The pane keeps one compact chip row: a
+kategorie chip per scope (Portal (Datenbank), GovData (live), Genesis). Plan cards are machine-actionable: each step is a validated
 write-tool call (addNode/configureNode/connectNode), and the approval
 chips — approve, or "try it" to build and review on the canvas — run the
 plan deterministically in plain TypeScript (no model turns, no searches

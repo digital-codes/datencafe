@@ -92,6 +92,12 @@ export const nodeFactory = async (id: string, type: any) => {
       return await new LoadGeo(id, type);
     case "loadtext":
       return await new LoadText(id, type);
+    case "geoappend":
+      return await new (await import("@/classes/GeoAppend")).GeoAppend(id, type);
+    case "loadshapezip":
+      return await new (await import("@/classes/LoadShapeZip")).LoadShapeZip(id, type);
+    case "loadwfs":
+      return await new (await import("@/classes/LoadWfs")).LoadWfs(id, type);
     case "loadexcel":
       return await new LoadExcel(id, type);
 

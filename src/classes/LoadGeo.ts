@@ -1,4 +1,5 @@
-import { DATASET_LOADGEO_FEATURE_MAX } from "@/services/generatedConstants";;
+import { publishGeoCollection } from "@/services/geoPublish";
+
 // csv node class, extends DcNode
 
 import { DcNode } from "./DcNode"
@@ -7,11 +8,6 @@ import { StorageTypes } from "@/services/GlobalDefs";
 import { decodeText } from "@/services/textDecode";
 
 import testFetch from "@/services/TestFetch";
-
-import proj4 from 'proj4'
-import { CRS_DEFS } from "@/services/geoCrs";
-const EPSG25832 = CRS_DEFS["EPSG:25832"];
-const EPSG4326 = CRS_DEFS["EPSG:4326"];
 // Example coordinates in EPSG:25832
 // const coordinates = [500000, 5700000];
 // Perform the transformation
@@ -132,87 +128,11 @@ export class LoadGeo extends DcNode {
     const json = JSON.parse(decodeText(new Uint8Array(bytes)))
     await this.saveContent(json)
   }
-  // save the stuff, if geojson
+  // save the stuff, if geojson — the shared geo publish contract
+  // (validation/refusal, feature cap, EPSG:25832 transform, featureset
+  // meta) extracted to services/geoPublish.ts for the advanced loaders
   async saveContent (data:any) {
-    // standard validity check (owner review obs. 4): refuse anything that is
-    // not a GeoJSON FeatureCollection — the old inverted check was dead code
-    // (missing 'type' crashed with a TypeError, other types slipped through)
-    const isFc = Object.keys(data ?? {}).includes("type")
-      && String(data.type).toLowerCase() === "featurecollection";
-    if (!isFc || !Array.isArray(data.features)) {
-      console.warn("loadgeo: refused — not a GeoJSON FeatureCollection");
-      alert("No Geo Feature Collection");
-      try {
-        // captured node warning: visible to getState/getPreview/peek AND the
-        // agent loop (same pattern as the loadjson refusal)
-        if (!(await DcNode.providers.exists(this.id ?? super.id))) {
-          await DcNode.providers.add(this.id ?? super.id, true);
-        }
-        const wmeta = await DcNode.providers.getMeta(this.id ?? super.id)
-        wmeta.warning = "No Geo Feature Collection — use loadgeo only for GeoJSON FeatureCollections"
-        await DcNode.providers.setMeta(this.id ?? super.id, wmeta)
-      } catch {
-        /* provider unavailable: the alert already surfaced it */
-      }
-      return;
-    }
-    if (!(await DcNode.providers.exists(this.id))) {
-      // create item in pubstore if not exists
-      await DcNode.providers.add(this.id, true); // file loaders are root nodes
-    }
-    // features beyond the cap are truncated (stale "first 50" comment gone)
-    const features = data.features;
-    const maxFeatures = DATASET_LOADGEO_FEATURE_MAX;
-    if (features.length > maxFeatures) {
-      data.features = features.slice(0, maxFeatures);
-      alert(`Only first ${maxFeatures} features are loaded.`);
-    }
-    // check crs: if not WGS84, transform to WGS84
-    const crs = data.crs
-    if (crs && crs.properties) {
-      const crsName = crs.properties.name
-      console.log("CRS:",crsName,crs)
-      if (crsName && crsName.toLowerCase().includes("epsg") && crsName.includes("25832")) {
-        console.log("Transforming from", crsName);
-        
-        for (const f of features) {
-          //console.log("Feature",f)
-          const geom = f.geometry;
-
-          if (geom.type.toLowerCase() == "point") {
-            const coords = geom.coordinates;
-            const transformed = proj4(EPSG25832, EPSG4326, coords);
-            geom.coordinates = transformed;
-          }
-          if (geom.type.toLowerCase() == "linestring") {
-            const coords = geom.coordinates;
-            for (let i = 0; i < coords.length; i++) {
-              const transformed = proj4(EPSG25832, EPSG4326, coords[i]);
-              coords[i] = transformed;
-            }
-          }
-          if (geom.type.toLowerCase() == "polygon") {
-            const coords = geom.coordinates;
-            for (let j = 0; j < coords.length; j++) {
-              for (let i = 0; i < coords[j].length; i++) {
-                const transformed = proj4(EPSG25832, EPSG4326, coords[j][i]);
-                coords[j][i] = transformed;
-              }
-            }
-          }
-        }
-      }
-    }    
-    //await DcNode.providers.update(super.id, JSON.stringify(data));
-    const meta = await DcNode.providers.getMeta(this.id)
-    const dt = await new Date().toISOString()
-    meta.date = dt
-    // set storage type of this class
-    meta.storagetype = StorageTypes.FEATURESET
-    await DcNode.providers.update(this.id, data,meta);
-    await this.messaging.emit(DcNode.signals.NODEANIMATE, this.id)
-    await super.messaging.emit((DcNode.signals.UPDPREFIX as string) + super.id);
-
+    await publishGeoCollection({ id: this.id, messaging: this.messaging }, data, "loadgeo");
   }
 
   // getters

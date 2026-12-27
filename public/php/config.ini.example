@@ -131,6 +131,16 @@ password = CHANGE-ME
 ; slightly favour the lexical/trigram signal on typo-prone queries:
 vectorWeight = 0.7
 trigramWeight = 0.8
+; anonymous public searches (decouple-agent-and-search: the search endpoint
+; serves requests WITHOUT a JWT, search-only, embeddings via [LOCAL]) are
+; capped at this row count; capped answers carry an explicit note. Set to a
+; lower value on public deployments to bound the embedding spend.
+; anonRowsCap = 25
+; hourly embedding budget for the SEARCH endpoint (tasks 1.5/1.6): anonymous
+; embedding requests stay under this threshold per UTC clock hour; valid-JWT
+; clients are unlimited. Over the budget answers 429 to the anonymous client.
+; Default 100.
+; embHourlyCap = 100
 ; facet filters + facets metadata + related modes (add-faceted-dataset-search):
 ; request fields portals/locations/groups/packages (string arrays, <=12
 ; values) and facets/facetPackage (facet mode; package typeahead capped at

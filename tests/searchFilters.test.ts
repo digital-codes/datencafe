@@ -70,10 +70,10 @@ describe("searchFilters store", () => {
 describe("search filter scopes and structured kinds", () => {
   beforeEach(() => searchFilters().clear());
 
-  it("defaults to the database scope with structured off", () => {
+  it("defaults to the database scope (structured-only searching: no chip field)", () => {
     const s = searchFilters().state as any;
     expect(s.scope).toBe("db");
-    expect(s.structured).toBe(false);
+    expect(s.structured).toBeUndefined();
     expect(s.live).toBe(false);
     expect(searchFilters().active()).toEqual({});
   });
@@ -107,27 +107,19 @@ describe("search filter scopes and structured kinds", () => {
     expect((f.state as any).live).toBe(false);
   });
 
-  it("structured toggles independently of the scope", () => {
-    const f = searchFilters();
-    f.setScope("genesis");
-    f.setStructured(true);
-    const active = f.active() as any;
-    expect(active.structured).toBe(true);
-    expect(active.scope).toBe("genesis");
-    f.setStructured(false);
-    expect((f.active() as any).structured).toBeUndefined();
+  it("STRUCTURED_FORMATS carries the structured-only vocabulary incl. wfs (structured-only-search)", () => {
+    expect([...STRUCTURED_FORMATS]).toEqual(["csv", "json", "geojson", "xlsx", "shapezip", "wfs"]);
   });
 
-  it("clear() also returns scope/structured and the merge-mapped fields", () => {
+  it("clear() also returns scope and the merge-mapped fields", () => {
     const f = searchFilters();
     f.setScope("govdata");
-    f.setStructured(true);
     f.toggleFormat("pdf");
     f.toggleOrg("ka");
     f.clear();
     const s = f.state as any;
     expect(s.scope).toBe("db");
-    expect(s.structured).toBe(false);
+    expect(s.structured).toBeUndefined();
     expect(s.live).toBe(false);
     expect(s.formats).toEqual([]);
     expect(s.orgs).toEqual([]);
@@ -135,6 +127,7 @@ describe("search filter scopes and structured kinds", () => {
 
   it("STRUCTURED_FORMATS mirrors the file-loader kinds (single source)", () => {
     // LoadCsv/LoadJson/LoadGeo/LoadExcel — LoadText (.txt) is NOT structured
-    expect([...STRUCTURED_FORMATS]).toEqual(["csv", "json", "geojson", "xlsx"]);
+    // add-geo-advanced-loaders: shapezip joins; structured-only-search: wfs
+    expect([...STRUCTURED_FORMATS]).toEqual(["csv", "json", "geojson", "xlsx", "shapezip", "wfs"]);
   });
 });

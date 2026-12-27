@@ -38,6 +38,12 @@ export const DATASET_LOADGEO_FEATURE_MAX = 1000;
 export const DATASET_NOTES_CUT = 200;
 export const DATASET_PAGE_DEFAULT = 25;
 export const DATASET_PAGE_HARD_CAP = 200;
+export const DATASET_SEARCH_ANON_ROWS_CAP = 25;
+export const DATASET_SEARCH_EMB_HOURLY_CAP = 100;
+export const DATASET_STANDALONE_FETCH_ROWS = 60;
+export const DATASET_STANDALONE_LIST_ROWS = 20;
+export const DATASET_STANDALONE_INFO_RESOURCES = 8;
+export const DATASET_STRUCTURED_SEARCH_KINDS = "csv,json,geojson,xlsx,shapezip,wfs";
 
 // provenance
 export const PROVENANCE_NOTE_DEPTH_MAX = 3;
@@ -129,4 +135,8 @@ export const PREVIEW_NODE_ITEMS = 10;
 export const PREVIEW_ROWS = 5;
 export const PREVIEW_GEO_ROWS = 5;
 export const PREVIEW_COLUMNS = 12;
+
+// geo
+export const GEO_WFS_CAP_TIMEOUT = 20;
+export const GEO_WFS_FEATURE_TIMEOUT = 60;
 

@@ -844,5 +844,59 @@
       "info": "Gespiegelte horizontale Balken um eine Mittelachse — die klassische Alterspyramide. Optionen (erst nach Datenanschluss): Kategorien (gemeinsame Achse), Links (negierte Reihe) und Rechts; die Defaults nehmen die beiden letzten numerischen Spalten, z. B. männlich/weiblich neben den Altersgruppen."
     },
     "function": "pyramidplot(A): mirrored horizontal bars for a category pyramid. Options after data connects: xaxis = the category column (default FIRST non-numeric), leftcol = the LEFT series (rendered NEGATED, default second-to-last numeric), rightcol = the RIGHT series (default last numeric). Category axis bottom-up, first row on top; the stack grows both bars from the central axis. No output port."
+  },
+  "loadshapezip": {
+    "name": "loadshapezip",
+    "group": "source",
+    "implemented": true,
+    "expert": true,
+    "thumb": "/img/widgets/GEOFile.png",
+    "consent": false,
+    "out": "featureset",
+    "function": "loadshapezip(url): load a zipped ESRI shapefile archive (.zip with .shp/.shx/.dbf; .prj optional) and publish a GeoJSON FeatureCollection (featureset port; point/line/polygon kinds; EPSG:25832 transforms like loadgeo; >1000 features truncated). Missing/broken members answer a captured warning, no partial publish. .zip upload supported.",
+    "en": {
+      "label": "Load SHP (zip)",
+      "info": "Loads a zipped shapefile archive as FeatureCollection (attributes joined from the .dbf; prj CRS kept)."
+    },
+    "de": {
+      "label": "SHP (zip) laden",
+      "info": "Lädt ein gepacktes Shapefile-Archiv als FeatureCollection (Attribute aus der .dbf; CRS aus der .prj)."
+    }
+  },
+  "loadwfs": {
+    "name": "loadwfs",
+    "group": "source",
+    "implemented": true,
+    "expert": true,
+    "thumb": "/img/widgets/GeoTransform.png",
+    "consent": false,
+    "out": "featureset",
+    "function": "loadwfs(url, layer?): query a WFS service (GetCapabilities version-tolerant 2.0.0/1.1.0/1.0.0), pick a layer from FeatureTypeList, then fetch it as GeoJSON via GetFeature outputFormat=json (featureset port; >1000 features truncated by count). Failures answer captured warnings naming the failing stage (capabilities vs feature fetch).",
+    "en": {
+      "label": "Load WFS layer",
+      "info": "Reads a WFS service: lists the layers (capabilities), fetches the chosen layer as GeoJSON FeatureCollection."
+    },
+    "de": {
+      "label": "WFS-Layer laden",
+      "info": "Liest einen WFS-Dienst: listet die Layer (Capabilities), lädt den gewählten Layer als GeoJSON-FeatureCollection."
+    }
+  },
+  "geoappend": {
+    "name": "geoappend",
+    "group": "processing",
+    "implemented": true,
+    "expert": true,
+    "thumb": "/img/widgets/MergeData.png",
+    "consent": false,
+    "out": "featureset",
+    "function": "geoappend(A, B): stack two FeatureCollections into one (A's features followed by B's; per-feature properties pass through untouched, A's crs rides; combined set truncated at 1000 features with a note). Both inputs must be valid FeatureCollections — one-sided inputs stay stale; wrong payloads answer a port-naming diagnostic. The addrows-analog for the geo path.",
+    "en": {
+      "label": "Append Features",
+      "info": "Stacks two FeatureCollections into one (A then B); homogeneous rendering on pointmap/choropleth from multiple sources (two WFS layers, two cities)."
+    },
+    "de": {
+      "label": "Features anhängen",
+      "info": "Hängt zwei FeatureCollections zu einer zusammen (A dann B); mehrere Quellen (zwei WFS-Layer, zwei Städte) auf EINER Karte."
+    }
   }
 }

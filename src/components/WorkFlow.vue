@@ -84,6 +84,7 @@ import InputselPopover from "@/components/popovers/InputselPopover.vue";
 import NodesPopover from "@/components/popovers/NodesPopover.vue";
 import CtxPopover from "@/components/popovers/CtxPopover.vue";
 import SettingsPopover from "@/components/popovers/SettingsPopover.vue";
+import DatasetSearchPopover from "@/components/popovers/DatasetSearchPopover.vue";
 
 // config popups
 import CfgValuePop from "@/components/popovers/CfgValuePopover.vue";
@@ -300,6 +301,9 @@ type PopCtl = { open: boolean; dismiss: (data: unknown, role?: string) => void }
 
 const storyOpen = ref(false);
 const settingsOpen = ref(false);
+// standalone dataset search (decouple-agent-and-search): toolbar entry,
+// works logged-out — the popover reads the shared standaloneSearch store
+const searchOpen = ref(false);
 const cfgValueOpen = ref(false);
 const cfgSelectOpen = ref(false);
 const cfgMixedOpen = ref(false);
@@ -1995,14 +1999,14 @@ const catalogMethods = (() => {
     // optional classid) answers ONE class with the FULL fn: contract
     // (420 bound) once it is selected for planning
     const INPUT_PORTS: Record<string, string[]> = {
-      loadcsv: [], loadjson: [], loadgeo: [], loadexcel: [], loadtext: [],
+      loadcsv: [], loadjson: [], loadgeo: [], loadexcel: [], loadtext: [], loadshapezip: [], loadwfs: [],
       randomgen: [], realtime: [],
       datainfo: ["A"], tableplot: ["A"], wordcloud: ["A"], lineplot: ["A"], barplot: ["A"],
       scatterplot: ["A"], histoplot: ["A"], linregress: ["A"],
       kmeanscluster: ["A"], pointmap: ["A"], pyramidplot: ["A"],
       addrows: ["A", "B"], joindata: ["A", "B"],
       renamecols: ["A"], grpitems: ["A"], aggvalues: ["A"], bagofwords: ["A", "B"], selrows: ["A", "B"], selvalues: ["A"],
-      geocreate: ["A", "B"], gpcopy: ["A"], gpmerge: ["A", "B"],
+      geocreate: ["A", "B"], gpcopy: ["A"], gpmerge: ["A", "B"], geoappend: ["A", "B"],
     };
     const all = Object.entries(nodeTypeDefs)
       .filter(([, defs]) => (defs as any).implemented !== false)
@@ -2572,6 +2576,29 @@ if (import.meta.hot) {
 
       <div class="tb-actions start">
         <va-dropdown
+          v-model="searchOpen"
+          :trigger="'none'"
+          placement="bottom-start"
+          stick-to-edges
+          :close-on-content-click="false"
+        >
+          <template #anchor>
+            <va-button id="searchRef" preset="secondary" aria-label="find datasets" @click="searchOpen = !searchOpen">
+              <font-awesome-icon
+                :icon="['fas', 'magnifying-glass']"
+                size="2x"
+                class="toolbtn"
+              />
+            </va-button>
+          </template>
+          <div class="pop-panel">
+            <DatasetSearchPopover />
+          </div>
+        </va-dropdown>
+      </div>
+
+      <div class="tb-actions start">
+        <va-dropdown
           v-model="storyOpen"
           :trigger="'none'"
           placement="bottom-start"
@@ -2699,6 +2726,29 @@ if (import.meta.hot) {
             class="toolbtn"
           />
         </va-button>
+      </div>
+
+      <div class="tb-actions start">
+        <va-dropdown
+          v-model="searchOpen"
+          :trigger="'none'"
+          placement="bottom-start"
+          stick-to-edges
+          :close-on-content-click="false"
+        >
+          <template #anchor>
+            <va-button id="searchRef" preset="secondary" aria-label="find datasets" @click="searchOpen = !searchOpen">
+              <font-awesome-icon
+                :icon="['fas', 'magnifying-glass']"
+                size="xs"
+                class="toolbtn"
+              />
+            </va-button>
+          </template>
+          <div class="pop-panel">
+            <DatasetSearchPopover />
+          </div>
+        </va-dropdown>
       </div>
 
       <div class="tb-actions start">

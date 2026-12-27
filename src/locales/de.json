@@ -180,9 +180,27 @@
     "scopeGovdata": "GovData (live)",
     "scopeGovdataHint": "Live-Suche im GovData-CKAN-Katalog (govdata.de)",
     "scopeGenesis": "Genesis",
-    "scopeGenesisHint": "Live-Suche im amtlichen GENESIS-Online von destatis (verbundene Tabellen)",
-    "structured": "nur strukturierte Daten",
-    "structuredHint": "Beschränkt auf Lader-kompatible Formate: csv, json, geojson, xlsx (alle = inkl. pdf und Sonstigem)",
-    "structuredHintGenesis": "Wirkt bei Genesis nicht: Tabellen sind immer strukturiert"
+    "scopeGenesisHint": "Live-Suche im amtlichen GENESIS-Online von destatis (verbundene Tabellen)"
+  },
+  "standaloneSearch": {
+    "title": "Datensätze suchen",
+    "placeholder": "Suchbegriff …",
+    "searchBtn": "Suchen",
+    "trayTitle": "Auswahl",
+    "empty": "Nichts gefunden — neuen Suchbegriff suchen.",
+    "nothingSelected": "Nichts ausgewählt — Suchbegriff eingeben und Datensätze wählen.",
+    "loadBtn": "Laden",
+    "pickerBack": "Zurück",
+    "pickerConfirm": "{n} Ressource(n) laden",
+    "resources": "Ressourcen",
+    "close": "Schliessen",
+    "error": "Suche fehlgeschlagen",
+    "infoTitle": "Titel",
+    "infoName": "Name",
+    "infoPortal": "Portal",
+    "infoNotes": "Beschreibung",
+    "infoUrl": "URL",
+    "infoResources": "Ressourcen",
+    "infoMore": "{n} weitere nicht aufgelistet"
   }
 }

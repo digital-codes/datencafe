@@ -32,6 +32,7 @@ import { capLog, setCapDebug, setCapSink, capResetRun, capSuppressedRepeats, cap
 import { useJournal } from "@/services/journal";
 import { useDesignOps, catalogLine, designFingerprint, type DesignState } from "@/services/designOps";
 import { searchFilters } from "@/services/searchFilters";
+import { clearAll as clearStandaloneSelection } from "@/services/standaloneSearch";
 import { noteUrl, extractUrls } from "@/services/urlProvenance";
 import { DEVPROXY } from "@/services/GlobalDefs";
 
@@ -338,6 +339,17 @@ export interface DatasetSelection {
   resources: DatasetResource[];
 }
 
+// the dataset entry of a shared selection (decouple-agent-and-search):
+// ONE dataset of the lock with its own cached get_dataset-shaped envelope
+export interface DatasetLockEntry {
+  id: string;
+  portal: string;
+  title: string;
+  urls: string[];
+  dist: DatasetResource[];
+  envelope: Record<string, unknown>;
+}
+
 // the stored run contract after the user locked a selection card
 export interface DatasetLock {
   id: string;
@@ -348,6 +360,10 @@ export interface DatasetLock {
   // rebuilt get_dataset-shaped envelope served back on locked detail
   // reads (cached, byte-stable, survives history eviction)
   envelope: Record<string, unknown>;
+  // v2 (decouple-agent-and-search): the whole selection, one entry per
+  // dataset — get_dataset serves ANY entry; urls/dist are the flattened
+  // union. A single locked dataset = a 1-entry list (legacy shape kept).
+  entries: DatasetLockEntry[];
 }
 
 export type ProxyState = "unknown" | "up" | "down" | "degraded";
@@ -624,6 +640,9 @@ export const useAgent = defineStore("agent", {
       this.statusDirty = false;
       this.lastJournalLen = 0;
       this.datasetLock = null;
+      // the shared selection tray rides the pane lifecycle (decouple-
+      // agent-and-search): a pane reset clears BOTH surfaces
+      clearStandaloneSelection();
       this.mirrorLock();
     },
 
@@ -636,22 +655,60 @@ export const useAgent = defineStore("agent", {
         ? (s.resources as DatasetResource[]).filter((r) => typeof r?.url === "string" && r.url !== "")
         : [];
       if (dist.length === 0 || !s.id) return false;
+      return this.lockDatasetSelections([s]);
+    },
+
+    // shared selection contract (decouple-agent-and-search): ONE lock over
+    // the standalone selection (agent's discovery lock = every selected
+    // dataset's resource urls); per-dataset cached envelopes serve locked
+    // detail reads; urls/dist are the flattened union so the refusal /
+    // coverage guards run over the whole selection unchanged
+    lockDatasetSelections(selections: unknown[]): boolean {
+      const entries: DatasetLockEntry[] = [];
+      for (const sel of selections as Array<Partial<DatasetSelection> & { package?: string }>) {
+        const id = String(sel?.id ?? sel?.package ?? "");
+        const dist = Array.isArray(sel?.resources)
+          ? (sel.resources as DatasetResource[]).filter((r) => typeof r?.url === "string" && r.url !== "")
+          : [];
+        if (dist.length === 0 || !id) continue;
+        const portal = String(sel?.portal ?? "");
+        const title = String(sel?.title ?? id) || id;
+        entries.push({
+          id,
+          portal,
+          title,
+          urls: dist.map((d) => d.url),
+          dist,
+          envelope: {
+            portal,
+            id,
+            title,
+            total: dist.length,
+            from: 0,
+            count: dist.length,
+            resources: datasetResourceLines(dist),
+            distributions: dist,
+          },
+        });
+      }
+      if (entries.length === 0) return false;
+      const dist = entries.flatMap((e) => e.dist);
+      const urls = [...new Set(entries.flatMap((e) => e.urls))];
+      const title =
+        entries.length === 1
+          ? entries[0].title
+          : `${entries.length} datasets: ${entries
+              .slice(0, 3)
+              .map((e) => e.title)
+              .join(" | ")}${entries.length > 3 ? " ..." : ""}`;
       const lock: DatasetLock = {
-        id: String(s.id),
-        portal: String(s.portal ?? ""),
-        title: String(s.title ?? s.id),
-        urls: dist.map((d) => d.url),
+        id: entries[0].id,
+        portal: entries[0].portal,
+        title,
+        urls,
         dist,
-        envelope: {
-          portal: String(s.portal ?? ""),
-          id: String(s.id),
-          title: String(s.title ?? s.id),
-          total: dist.length,
-          from: 0,
-          count: dist.length,
-          resources: datasetResourceLines(dist),
-          distributions: dist,
-        },
+        envelope: entries[0].envelope,
+        entries,
       };
       this.datasetLock = lock;
       this.mirrorLock();
@@ -660,6 +717,7 @@ export const useAgent = defineStore("agent", {
 
     unlockDataset() {
       this.datasetLock = null;
+      clearStandaloneSelection();
       this.mirrorLock();
     },
 
@@ -668,7 +726,15 @@ export const useAgent = defineStore("agent", {
     mirrorLock() {
       const l = this.datasetLock;
       const bridge: DiscoveryLockBridge | null = l
-        ? { id: l.id, portal: l.portal, title: l.title, urls: l.urls, envelope: l.envelope }
+        ? {
+            id: l.id,
+            portal: l.portal,
+            title: l.title,
+            urls: l.urls,
+            envelope: l.envelope,
+            // v2: per-dataset cached envelopes (decouple-agent-and-search)
+            entries: l.entries,
+          }
         : null;
       setDiscoveryLock(bridge);
     },
@@ -1128,7 +1194,6 @@ export const useAgent = defineStore("agent", {
         const parts: string[] = [];
         if (f.state.scope === "genesis") parts.push("scope=genesis");
         else if (f.state.scope === "govdata") parts.push("scope=govdata (live)");
-        if (f.state.structured) parts.push("structured=csv|json|geojson|xlsx");
         if (f.state.portal) parts.push(`portal=${f.state.portal}`);
         if (f.state.locations.length) parts.push(`locations=${f.state.locations.join("|")}`);
         if (f.state.groups.length) parts.push(`groups=${f.state.groups.join("|")}`);

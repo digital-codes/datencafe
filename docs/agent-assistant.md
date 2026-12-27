@@ -330,17 +330,23 @@ zero server-side session state.
   delta into the next wire, resetting the read budget.
 - **Tighter context**: `maxChars` 45000, `historyTurns` 8 — stale tool
   payloads evict in read-heavy runs instead of riding every request.
-- **Dataset discovery lock** (add-dataset-discovery-lock, 2026-12-22):
+- **Dataset discovery lock** (add-dataset-discovery-lock, 2026-12-22;
+  shared selection via decouple-agent-and-search, 2026-12-25):
   the discovery stage ends with a SELECTION CARD (dataset + one line
   per resource); the lock chip stores the resource set as the run
   contract. While locked, `search_datasets` is refused harness-side
   (no upstream query) with the `discoveryLocked` note naming the
-  unlock paths; the locked dataset's `get_dataset` answers from the
-  cached envelope (`fromCache`) — byte-stable and eviction-proof; the
-  plan-coverage gate binds to the locked urls on "alle" intent; the
-  pane shows the locked dataset with a Release control (chat phrases
-  like "suche neu" unlock at run start). The discovery stage stops
-  doing re-discovery + schema sweeps + planning in one turn.
+  unlock paths; any locked dataset's `get_dataset` answers from its
+  cached per-dataset envelope (`fromCache`) — byte-stable and
+  eviction-proof; the plan-coverage gate binds to the locked urls on
+  "alle" intent; the pane shows the locked dataset with a Release
+  control (chat phrases like "suche neu" unlock at run start). The
+  lock source is SHARED with the standalone dataset-search surface
+  (toolbar magnifier): a multi-dataset selection made there (works
+  logged-out over the public search path) establishes the SAME lock —
+  the pane shows it as the selection contract ("2 datasets: ..." title,
+  the flattened resource set), the whole selection is the coverage
+  reference, and the pane-session reset clears both surfaces.
   STAGING ENFORCEMENT: teaching alone was not enough (live: nano
   planned right after the detail in the same run) — the harness hides
   such a premature plan card and re-asks ONCE with the selection
@@ -928,16 +934,18 @@ agent-pane-reset-scope-chips re-organized the pane chip area 2026-12-20)
 **Pane chip area** (one compact row above the assistant input): one
 kategorie chip per search scope — "Portal (Datenbank)" (indexed corpus,
 default), "GovData (live)" (live CKAN) and "Genesis" (destatis live) —
-plus the structured-data chip ("nur strukturierte Daten" = the
-loader-backed kinds csv/json/geojson/xlsx — `STRUCTURED_FORMATS` in
-`searchFilters.ts`, joined by future loaders like WFS; `.txt` stays on
-the "alle" side; genesis results are tables, the chip dims as no-effect
-there) and the reset chip. The DB location/group facet chips stay
-(counts once per session); the former portal-value facet row, the live
-format chips and the govdata organization chips are removed from the
-pane. Scope/structured state rides the deterministic chip-merge
-contract (explicit tool arguments win) and is stated in the bounded
-context anchor line (`scope=…, structured=csv|json|geojson|xlsx`).
+plus the reset chip. The DB location/group facet chips stay (counts
+once per session); the former portal-value facet row, the live format
+chips, the govdata organization chips AND the structured-data chip are
+removed from the pane (structured-only-search, 2026-12-26: searching is
+STRUCTURED-ONLY unconditionally — the server restricts DB result sets
+to the loader-backed kinds csv/json/geojson/xlsx/shapezip/wfs
+(`dataset.structuredSearchKinds`), the GovData live scope OR-unions the
+same kinds into the fq without a toggle, `.txt` rows are excluded from
+search per owner decision, and the client-side narrowing + the
+`structuredDropped` echo are gone). Scope state rides the deterministic
+chip-merge contract (explicit tool arguments win) and the bounded
+context anchor line names the scope (`scope=…`) only.
 
 **Pane session lifecycle**: clearing the flow (wastebin tool, invalid
 node, failed story) and loading a flow from JSON reset the agent store
@@ -1049,7 +1057,7 @@ instead of guessing. The configurability classes the `info` texts encode
 
 | class | input ports | options |
 |---|---|---|
-| `loadcsv`, `loadjson`, `loadgeo`, `loadexcel`, `loadtext`, `randomgen`, `realtime`, `datainfo` | none / A | **immediately** (static options, e.g. url, cols, run) |
+| `loadcsv`, `loadjson`, `loadgeo`, `loadexcel`, `loadtext`, `loadshapezip`, `loadwfs`, `geoappend`, `randomgen`, `realtime`, `datainfo` | none / A (geoappend: A+B) | **immediately** (static options, e.g. url, cols, run; loadshapezip/loadwfs = advanced geo sources, loadwfs = url then layer) |
 | `lineplot`, `barplot`, `scatterplot`, `histoplot`, `linregress`, `kmeanscluster`, `pointmap`, `renamecols`, `joindata`, `grpitems`, `aggvalues`, `bagofwords`, `selrows`, `selvalues` | A [B] | **only after data is connected** (built from the live schema — read `getState`) |
 | `tableplot`, `wordcloud`, `addrows` | A [B] | **none** — these render/stack as-is and cannot be configured |
 

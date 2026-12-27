@@ -94,29 +94,37 @@ $jti_claim = $CONFIG['jti_claim'];
 $public_file = $CONFIG['public_pem'] ?? '';
 $publicKey = file_get_contents($public_file);
 
-function authCheck($token): void
+function authValid($token): bool
 {
+    // non-exiting credential check (decouple-agent-and-search): the search
+    // endpoint falls back to the anonymous public path on invalid
+    // credentials instead of 401; authCheck keeps the strict-gate behavior
     global $publicKey, $jti_claim;
     $parser = new Parser(new JoseEncoder());
     try {
         $tok = $parser->parse($token);
     } catch (CannotDecodeContent | InvalidTokenStructure | UnsupportedHeaderFound $e) {
-        http_response_code(Shared::S_HTTP_UNAUTHORIZED);
-        exit('Unauthorized');
+        return false;
     }
     assert($tok instanceof UnencryptedToken);
     $check = InMemory::plainText($publicKey);
     $validator = new Validator();
     if (!$validator->validate($tok, new SignedWith(new Sha256(), $check))) {
-        http_response_code(Shared::S_HTTP_UNAUTHORIZED);
-        exit('Unauthorized');
+        return false;
     }
     if (!$validator->validate($tok, new IdentifiedBy($jti_claim))) {
-        http_response_code(Shared::S_HTTP_UNAUTHORIZED);
-        exit('Unauthorized');
+        return false;
     }
     $clock = new SystemClock(new DateTimeZone(date_default_timezone_get()));
     if (!$validator->validate($tok, new LooseValidAt($clock))) {
+        return false;
+    }
+    return true;
+}
+
+function authCheck($token): void
+{
+    if (!authValid($token)) {
         http_response_code(Shared::S_HTTP_UNAUTHORIZED);
         exit('Unauthorized');
     }
@@ -126,39 +134,28 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'OPTIONS') {
     http_response_code(204);
     exit();
 }
-function parseTokenFull($token): array
-{
-    // local copy of agentChat.php's helper (agentSearch must run standalone):
-    // validates via the local authCheck and returns uid/role claims
-    global $publicKey;
-    $parser = new Parser(new JoseEncoder());
-    $tok = null;
-    try {
-        $tok = $parser->parse($token);
-    } catch (CannotDecodeContent | InvalidTokenStructure | UnsupportedHeaderFound $e) {
-        http_response_code(Shared::S_HTTP_UNAUTHORIZED);
-        exit('Unauthorized');
-    }
-    assert($tok instanceof UnencryptedToken);
-    authCheck($token);
-    return [
-        'user' => (string) $tok->claims()->get('uid', ''),
-        'role' => (string) $tok->claims()->get('role', 'user'),
-    ];
-}
 $authHeader = $_SERVER['HTTP_AUTHORIZATION']
     ?? (function_exists('apache_request_headers') ? (apache_request_headers()['Authorization'] ?? null) : null)
     ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? null;
-if (!$authHeader) {
-    http_response_code(Shared::S_HTTP_UNAUTHORIZED);
-    exit('Unauthorized');
+// public search path (decouple-agent-and-search): search-only requests are
+// served WITHOUT credentials — missing/invalid/malformed JWT rides the
+// anonymous search instead of 401; every other endpoint keeps its strict
+// gate. Anonymous requests embed via the [LOCAL] tier (deployment-local
+// spend) and are rows-capped with an explicit note (see below).
+$claims = ['user' => '', 'role' => 'anon'];
+if ($authHeader !== null && $authHeader !== '') {
+    $cand = str_replace('Bearer ', '', $authHeader);
+    if (authValid($cand)) {
+        $tok = (new Parser(new JoseEncoder()))->parse($cand);
+        assert($tok instanceof UnencryptedToken);
+        $c = ['user' => (string) $tok->claims()->get('uid', ''), 'role' => (string) $tok->claims()->get('role', 'user')];
+        if ($c['user'] !== '') $claims = $c;
+    }
 }
-$claims = parseTokenFull(str_replace('Bearer ', '', $authHeader));
-if ($claims['user'] === '') {
-    http_response_code(Shared::S_HTTP_UNAUTHORIZED);
-    exit('Unauthorized');
-}
+$isAnon = $claims['user'] === '';
 require_once __DIR__ . '/accessLib.php';
+// flock mutex (hourly embedding budget counter, task 1.5)
+require_once __DIR__ . '/locking.php';
 
 // ---- request parsing (faceted-dataset-search): facet filters validated
 // BEFORE any embedding/DB work; malformed input answers 400 naming the
@@ -183,7 +180,19 @@ $facetsOnly = $wantFacets && ((int) ($data['rows'] ?? 6)) <= 0;
 // so the overview answers even without a term (2026-12-22 live finding:
 // the nano session's first facets search answered 0 rows with no counts)
 if ($wantFacets && $query === '') $facetsOnly = true;
-$rows = $facetsOnly ? 0 : max(1, min((int) ($data['rows'] ?? 6), 25));
+// anonymous bound (decouple-agent-and-search): [SEARCH] anonRowsCap caps
+// anonymous searches (default from generated constants) — capped answers
+// carry an explicit note; authorized requests keep the pre-change clamp
+$anonCap = max(1, min(
+    (int) ($SEARCH['anonRowsCap'] ?? Shared::S_DATASET_SEARCH_ANON_ROWS_CAP),
+    Shared::S_DATASET_PAGE_HARD_CAP
+));
+$rows = $facetsOnly
+    ? 0
+    : max(1, min((int) ($data['rows'] ?? 6), $isAnon ? $anonCap : 25));
+$rowsCapNote = (!$facetsOnly && $isAnon && (int) ($data['rows'] ?? 6) > $anonCap && $rows === $anonCap)
+    ? 'anonymous search answers at most ' . $anonCap . ' results (rowsCap ' . $anonCap . ')'
+    : '';
 if ($query === '' && !$facetsOnly) {
     http_response_code(Shared::S_HTTP_BAD_REQUEST);
     exit(json_encode(['status' => 'error', 'error' => 'missing query']));
@@ -230,13 +239,15 @@ if (!$EMBED || (string) ($EMBED['emburl'] ?? '') === '') {
 }
 function embedTier(array $claims): ?array
 {
-    // tier routing like agentChat.php: user "any" / role "dummy" -> [LOCAL],
-    // role "user" -> [REMOTE]; the embedding endpoint of this tier embeds
-    // the query and MUST be the same model family the index was built with
+    // tier routing like agentChat.php: user "any" / role "dummy" / the
+    // anonymous public path -> [LOCAL]; role "user" -> [REMOTE]; the
+    // embedding endpoint of this tier embeds the query and MUST be the
+    // same model family the index was built with. Anonymous spend stays
+    // deployment-local, never a hosted key.
     global $INI;
     $uid = (string) ($claims['user'] ?? '');
     $role = (string) ($claims['role'] ?? 'user');
-    $section = ($uid === 'any' || $role === 'dummy') ? 'LOCAL' : 'REMOTE';
+    $section = ($uid === 'any' || $uid === '' || $role === 'dummy' || $role === 'anon') ? 'LOCAL' : 'REMOTE';
     return is_array($INI[$section] ?? null) ? $INI[$section] : null;
 }
 $timeoutSec = (int) ($EMBED['embtimeout'] ?? 120);
@@ -245,6 +256,48 @@ $timeoutSec = (int) ($EMBED['embtimeout'] ?? 120);
 if ($facetsOnly) {
     $vecLit = null;
 } else {
+    // hourly embedding budget (decouple-agent-and-search tasks 1.5/1.6,
+    // owner): [SEARCH] embHourlyCap bounds THIS endpoint's embedding calls
+    // for ANONYMOUS clients, one window per clock hour (UTC YmdH),
+    // flock-guarded counter in sys_get_temp_dir/agentLocks — valid-JWT
+    // clients keep unlimited embedding. Over the budget -> 429 with an
+    // explicit error BEFORE any embed spend.
+    $embCap = $isAnon
+        ? max(1, min(
+            (int) ($SEARCH['embHourlyCap'] ?? Shared::S_DATASET_SEARCH_EMB_HOURLY_CAP),
+            100000
+        ))
+        : 0; // 0 = unlimited (valid JWT)
+    if ($embCap > 0) {
+    if (!is_dir(sys_get_temp_dir() . '/agentLocks')) {
+        @mkdir(sys_get_temp_dir() . '/agentLocks', 0700, true);
+    }
+    $rateFile = sys_get_temp_dir() . '/agentLocks/agentSearchEmbRate.json';
+    $rateOk = false;
+    if (acquireLock('agentSearchEmbRate')) {
+        $rate = ['hour' => gmdate('YmdH'), 'c' => 0];
+        $raw = @file_get_contents($rateFile);
+        $prev = $raw !== false ? json_decode((string) $raw, true) : null;
+        if (is_array($prev) && ($prev['hour'] ?? '') === gmdate('YmdH') && isset($prev['c'])) {
+            $rate['c'] = (int) $prev['c'];
+        }
+        if ($rate['c'] >= $embCap) {
+            releaseLock('agentSearchEmbRate');
+            http_response_code(Shared::S_HTTP_TOO_MANY_REQUESTS);
+            exit(json_encode(['status' => 'error', 'error' => "hourly embedding limit reached ($embCap/h)"]));
+        }
+        $rate['c']++;
+        file_put_contents($rateFile, json_encode($rate), LOCK_EX);
+        releaseLock('agentSearchEmbRate');
+        $rateOk = true;
+    }
+    if (!$rateOk) {
+        // the flock mutex could not be taken (path/mode trouble): fail
+        // closed for the embed — an uncountable spend is refused, not sent
+        http_response_code(Shared::S_HTTP_UNAVAILABLE);
+        exit(json_encode(['status' => 'error', 'error' => 'embedding rate counter unavailable']));
+    }
+    }
     try {
         $vec = embedQuery((string) $EMBED['emburl'], (string) ($EMBED['embmdl'] ?? 'BAAI/bge-m3'), (string) ($EMBED['embkey'] ?? ''), $query, $timeoutSec);
     } catch (RuntimeException $e) {
@@ -346,6 +399,7 @@ function facetCounts(PDO $pdo, string $dimExpr, array $F, array $skipFields): ar
         . ' WHERE d.portal IS NOT NULL AND d.portal <> \'\''
         . ($frag !== '' ? ' AND ' . $frag : '')
         . ($dimExpr !== 'd.portal' ? ' AND ' . $dimExpr . ' IS NOT NULL AND ' . $dimExpr . ' <> \'\'' : '')
+        . ' AND ' . structuredOnlyFrag('d.')
         . ' GROUP BY ' . $dimExpr . ' ORDER BY count(*) DESC, value ASC LIMIT 20';
     $stmt = $pdo->prepare($sql);
     foreach ($bind as $ph => $v) $stmt->bindValue($ph, $v, PDO::PARAM_STR);
@@ -367,6 +421,7 @@ function facetPackages(PDO $pdo, array $F, string $match): array
         . ' FROM datasets d'
         . ' WHERE d.package IS NOT NULL AND d.package <> \'\''
         . ($frag !== '' ? ' AND ' . $frag : '')
+        . ' AND ' . structuredOnlyFrag('d.')
         . ' AND (d.package ILIKE :pkgpfx OR word_similarity(:pkgw, d.package) >= 0.35)'
         . ' GROUP BY d.package ORDER BY word_similarity(:pkgw, d.package) DESC, count(*) DESC, value ASC LIMIT 10';
     $stmt = $pdo->prepare($sql);
@@ -379,6 +434,21 @@ function facetPackages(PDO $pdo, array $F, string $match): array
 }
 
 $F['portal'] = $F['portal'] ?? '';
+// structured-only searching (structured-only-search): hard restriction to
+// loader-backed kinds for DB result sets AND facet counts — the app never
+// surfaces rows it cannot load; the shared kind list rides the generated
+// constants; wfs/arcrest url markers count as geo kinds even with a junk
+// mimetype stamp
+function structuredOnlyFrag(string $p = 'd.'): string
+{
+    $clauses = [];
+    foreach (explode(',', Shared::S_DATASET_STRUCTURED_SEARCH_KINDS) as $kind) {
+        $clauses[] = $p . "mimetype ILIKE '%" . strtolower(trim($kind)) . "%'";
+    }
+    $clauses[] = $p . "url ILIKE '%service=wfs%'";
+    $clauses[] = $p . "url ~* '/(featureserver|mapserver)/[0-9]+/query'";
+    return '(' . implode(' OR ', $clauses) . ')';
+}
 // per-portal word blacklist union over the REQUESTED portal scope; the
 // legacy unscoped behavior (union of ALL configured lists) is preserved
 // when no portal filter is active
@@ -436,9 +506,10 @@ try {
                 . str_replace(':QWORD', ':q2', $triExpr) . ' AS trigram_score'
                 . ' FROM datasets d LEFT JOIN licenses l ON l.id = d.license_id'
                 . ' WHERE d.id IN (SELECT dp.id FROM datasets dp'
-                . ($poolFrag !== '' ? ' WHERE ' . str_replace('d.', 'dp.', $poolFrag) : '')
+                . ($poolFrag !== '' ? ' WHERE ' . str_replace('d.', 'dp.', $poolFrag) . ' AND ' . structuredOnlyFrag('dp.') : ' WHERE ' . structuredOnlyFrag('dp.'))
                 . ' ORDER BY dp.embedding <=> :vec3::vector LIMIT ' . (int) $pool . ')'
                 . ($outFrag !== '' ? ' AND ' . $outFrag : '')
+                . ' AND ' . structuredOnlyFrag('d.')
                 . ' ORDER BY similarity DESC LIMIT :rows';
             $stmt = $pdo->prepare($sql);
             $stmt->bindValue(':vec1', $vecLit);
@@ -495,4 +566,5 @@ unset($r);
 $answer = ['status' => 'ok', 'backend' => $backend, 'results' => $results];
 // facets key ONLY when requested (legacy responses stay byte-identical)
 if ($facetsOut !== null) $answer['facets'] = $facetsOut;
+if ($rowsCapNote !== '') $answer['note'] = $rowsCapNote;
 echo json_encode($answer, JSON_UNESCAPED_UNICODE);

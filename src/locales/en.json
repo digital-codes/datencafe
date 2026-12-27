@@ -180,9 +180,27 @@
     "scopeGovdata": "GovData (live)",
     "scopeGovdataHint": "Live search in the GovData CKAN catalog (govdata.de)",
     "scopeGenesis": "Genesis",
-    "scopeGenesisHint": "Live search in the official GENESIS-Online database of destatis (linked tables)",
-    "structured": "structured data only",
-    "structuredHint": "Restrict to loader-backed formats: csv, json, geojson, xlsx (all = incl. pdf and other files)",
-    "structuredHintGenesis": "No effect for Genesis: table results are always structured"
+    "scopeGenesisHint": "Live search in the official GENESIS-Online database of destatis (linked tables)"
+  },
+  "standaloneSearch": {
+    "title": "Search datasets",
+    "placeholder": "Search term ...",
+    "searchBtn": "Search",
+    "trayTitle": "Selection",
+    "empty": "Nothing matched - try a new search term.",
+    "nothingSelected": "Nothing selected - enter a search term and pick datasets.",
+    "loadBtn": "Load",
+    "pickerBack": "Back",
+    "pickerConfirm": "Load {n} resource(s)",
+    "resources": "resources",
+    "close": "Close",
+    "error": "Search failed",
+    "infoTitle": "Title",
+    "infoName": "Name",
+    "infoPortal": "Portal",
+    "infoNotes": "Description",
+    "infoUrl": "URL",
+    "infoResources": "resources",
+    "infoMore": "{n} more not listed"
   }
 }

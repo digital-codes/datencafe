@@ -85,7 +85,7 @@
     "coverageContract": "Coverage contract: the user asked for ALL files/groups of one dataset. Before planning: search with the active scope, call get_dataset for the matching dataset, then re-present the plan with ONE addNode loader step per listed resource (no sampling).",
     "contractReady": "Refused '{class}': the full fn: contract for this class is already in the conversation history — read it there and configure directly. Re-calls are refused.",
     "storeUnchanged": "Refused: the design is unchanged since the last read (no write in between) — use the state already in the conversation, or act on it.",
-    "discoveryLocked": "Refused: the user locked a dataset for this run ('{dataset}') — work with the locked resources and do not search again. To change the dataset, tell the user to press 'Release' (Freigeben) or to ask for a different dataset explicitly; the next run then searches normally."
+    "discoveryLocked": "Refused: the user locked the selection for this run ('{dataset}') — work with the locked resources and do not search again. To change the selection, tell the user to press 'Release' (Freigeben) or to ask for a different dataset explicitly; the next run then searches normally."
   },
   "jsonFallback": "You are running without native tool support. Reply ONLY with one JSON object per turn: {\"action\": {\"tool\": \"<name>\", \"arguments\": {...}}} to call exactly one tool, or {\"reply\": \"<text>\"} when you present results or a plan to the user. Never output both and never output anything outside the JSON object."
 }

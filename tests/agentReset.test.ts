@@ -74,10 +74,10 @@ describe("agent store reset (pane session lifecycle)", () => {
   it("the pane-side filter half defaults via the store's clear()", () => {
     const f = searchFilters();
     f.setScope("genesis");
-    f.setStructured(true);
+  
     f.clear(); // the resetAgentPane hook pairs agent.reset() with this
     expect((f.state as any).scope).toBe("db");
-    expect((f.state as any).structured).toBe(false);
+    expect((f.state as any).structured).toBeUndefined();
   });
 });
 

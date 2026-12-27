@@ -59,15 +59,23 @@ in `agent.ts`; turn-cap logic in the native tool path of `send()`.
 - **search_datasets** — hybrid vector/trigram search over the imported
   Postgres index (default), live CKAN portals or the anonymous
   GENESIS-Online search on demand (`where = "portal"`,
-  `portal = "destatis"`); facet filters ride the active chips plus the
+  `portal = "destatis"`); facet filters ride the active scope chips plus the (searching is
+  structured-only: the server restricts DB result sets to the
+  loader-backed kinds — csv/json/geojson/xlsx/shapezip/wfs — and the
+  GovData live scope OR-unions them unconditionally;
+  structured-only-search),
   explicit arguments. Returns dataset cards (title, notes, license,
   format, portal, `datasetId`). While a DATASET LOCK stands
-  (add-dataset-discovery-lock: the user accepted a selection card),
-  searching is REFUSED harness-side with the `discoveryLocked` note and
+  (add-dataset-discovery-lock: the user accepted a selection card or a
+  standalone-search selection), searching is REFUSED harness-side with
+  the `discoveryLocked` note naming the whole selection and
   no upstream query — a user-instructed re-search ("suche neu") unlocks
   at run start. Source: `agentTools.ts`
   `search_datasets` execute + `facets.ts`-backed filter merge; backend
-  contract in openspec/specs/dataset-search.
+  contract in openspec/specs/dataset-search (the endpoint also serves
+  the anonymous public path used by the standalone search surface;
+  anonymous searches ride the hourly embedding budget `[SEARCH]
+  embHourlyCap` (429 over budget), valid JWTs are unlimited).
 - **find_related_datasets** — siblings / similar / equivalents for one
   search-result document id (combination/comparison teaching); server
   endpoint in `public/php/agentRelated.php` + `relatedLib.php`.
@@ -77,9 +85,10 @@ in `agent.ts`; turn-cap logic in the native tool path of `send()`.
   (default `config.datasetPageSize` = 25, hard cap 200, numeric only —
   never mid-text truncation). Every served url registers provenance on
   all pages. While a DATASET LOCK stands (add-dataset-discovery-lock),
-  the LOCKED dataset's detail is served from the cached locked envelope
-  (`fromCache: true`, byte-stable, no backend round-trip); a foreign
-  dataset id is refused while locked. Source:
+  ANY dataset of the locked selection (an accepted selection card or a
+  standalone-search selection) is served from its cached per-dataset
+  envelope (`fromCache: true`, byte-stable, no backend round-trip); a
+  foreign dataset id is refused while locked. Source:
   `agentTools.ts get_dataset` +
   `datasetResourceLines()`/`setDatasetPageDefaults()`.
 - **peek_dataset** — fetch one candidate URL WITHOUT creating a node;

@@ -45,6 +45,7 @@ import { faBookAtlas } from '@fortawesome/free-solid-svg-icons/faBookAtlas'
 import { faHatWizard } from '@fortawesome/free-solid-svg-icons/faHatWizard'
 import { faWandMagicSparkles } from '@fortawesome/free-solid-svg-icons/faWandMagicSparkles'
 import { faExpand } from '@fortawesome/free-solid-svg-icons/faExpand'
+import { faMagnifyingGlass } from '@fortawesome/free-solid-svg-icons'
 import { faMagnifyingGlassMinus } from '@fortawesome/free-solid-svg-icons/faMagnifyingGlassMinus'
 import { faMagnifyingGlassPlus } from '@fortawesome/free-solid-svg-icons/faMagnifyingGlassPlus'
 import { faRocket } from '@fortawesome/free-solid-svg-icons/faRocket'
@@ -102,6 +103,7 @@ library.add(faList, faListCheck, faTag, faTags, faHeading, faTimeline, faNewspap
 library.add(faPenToSquare, faInfo, faMessage,faComment,faFilePdf)
 library.add(faRecycle,faPeopleRoof,faCloudSunRain,faMicroscope,faBookMedical,faLeaf)
 library.add(faGear, faLock, faLockOpen,faVideo,faPencil)
+library.add(faMagnifyingGlass)
 library.add(faArrowRotateLeft, faPaperPlane)
 library.add(faRobot, faStop)
 library.add(faCircleCheck)
