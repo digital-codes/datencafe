@@ -269,9 +269,7 @@ if ($facetsOnly) {
         ))
         : 0; // 0 = unlimited (valid JWT)
     if ($embCap > 0) {
-    if (!is_dir(sys_get_temp_dir() . '/agentLocks')) {
-        @mkdir(sys_get_temp_dir() . '/agentLocks', 0700, true);
-    }
+    ensureGroupWritableDir(sys_get_temp_dir() . '/agentLocks');
     $rateFile = sys_get_temp_dir() . '/agentLocks/agentSearchEmbRate.json';
     $rateOk = false;
     if (acquireLock('agentSearchEmbRate')) {
@@ -288,6 +286,9 @@ if ($facetsOnly) {
         }
         $rate['c']++;
         file_put_contents($rateFile, json_encode($rate), LOCK_EX);
+        if ((fileperms($rateFile) & 0o060) !== 0o060) {
+            @chmod($rateFile, 0664); // group-writable (cross-account counter)
+        }
         releaseLock('agentSearchEmbRate');
         $rateOk = true;
     }

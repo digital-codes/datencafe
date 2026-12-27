@@ -5,6 +5,23 @@
 
 $globalLockHandles = [];
 
+// lock dir/files must be USABLE ACROSS the accounts that run the php
+// layer (relay web user AND cli crawls): group permissions allowed
+// (0775 dir / 0664 files) — an existing too-strict dir/file is relaxed
+// best-effort (owner report: the first creator locked the other user out)
+function ensureGroupWritableDir($dir): void
+{
+    if (!is_dir($dir)) {
+        @mkdir($dir, 0775, true);
+    }
+    if (is_dir($dir)) {
+        $perms = fileperms($dir) & 0o777;
+        if (($perms & 0o030) !== 0o030) { // group rw(x) missing
+            @chmod($dir, 0775);
+        }
+    }
+}
+
 function getLockFilePath($name) {
     return sys_get_temp_dir() . '/agentLocks/' . preg_replace('/[^a-z0-9_\-]/i', '_', $name) . '.lock';
 }
@@ -13,11 +30,12 @@ function acquireLock($name) {
     global $globalLockHandles;
 
     $filePath = getLockFilePath($name);
-    if (!is_dir(dirname($filePath))) {
-        mkdir(dirname($filePath), 0700, true);
-    }
+    ensureGroupWritableDir(dirname($filePath));
 
     $fp = fopen($filePath, 'c');
+    if (is_file($filePath) && ((fileperms($filePath) & 0o060) !== 0o060)) { // group rw missing
+        @chmod($filePath, 0664);
+    }
     if (!$fp) {
         return false;
     }
