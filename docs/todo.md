@@ -1621,7 +1621,7 @@ final suite 426 passed / 6 skipped, vue-tsc clean.
   syncs onto the main spec; order-independent of the other pending
   change); deploy = frontend rebuild only.
 
-## 36. structured-only-search — APPLIED 2026-12-26 (awaiting review + archive)
+## 36. structured-only-search — DONE (APPLIED + ARCHIVED 2026-12-26 as 2026-12-26-structured-only-search; specs synced: dataset-search chip REMOVED + structured-only/migration/crawler ADDED, agent-assistant chips MODIFIED; validate --specs 15/0)
 
 - **What (owner request)**: searching surfaces only loadable files.
   (a) ONE-TIME MIGRATION `tools/pgGeoTypesMigration.php` (dry-first CLI,
@@ -1648,7 +1648,7 @@ final suite 426 passed / 6 skipped, vue-tsc clean.
   geojson/wfs, parken n=8 all geojson, 502->fixed); CDP chips ["Portal
   (Datenbank)","GovData (live)","Genesis","Filter zurück"] — structured
   chip GONE; suite 639 passed / 7 skipped; vue-tsc clean.
-- **Remaining**: archive the change (dataset-search REMOVED-chip +
+- **Archived 2026-12-26**. Former remaining: dataset-search REMOVED-chip +
   ADDED structured-only/migration/crawler + agent-assistant chip
   MODIFIED sync onto the main specs); deploy = php (agentSearch.php +
   pgCorpusLib.php) + frontend rebuild together; the migration is DONE

@@ -754,15 +754,12 @@ the selected datasets' combined resource set.
 
 The agent pane SHALL render one compact scope-chip row above the
 assistant input: one kategorie chip per search scope (Portal (aus
-Datenbank) = indexed corpus and default, GovData (live) = live CKAN,
-Genesis = destatis live), a structured-data chip, the reset chip, and
-the kept DB location/group facet rows. Chip state SHALL live in the
-dedicated reactive store (no import cycle into the agent loop) with
-scope + structured fields under the deterministic injection contract of
-the scenarios, SHALL state the active scope/structured filter in the
-chat context anchor (one bounded line), and SHALL stay plain CSS chips
-consistent with the trace-chip style (no new dependency) with de/en
-locale labels.
+Datenbank) = default, GovData (live), Genesis), the reset chip, and
+the kept location/group facet rows — no structured chip (searching is
+structured-only unconditionally). Chip state lives in the dedicated
+reactive store (scope only), rides the deterministic injection
+contract, anchors the active scope in the chat context line and stays
+plain CSS with de/en labels.
 
 #### Scenario: Chip constrains the next search
 
@@ -792,25 +789,23 @@ locale labels.
 #### Scenario: Compact chip row replaces the large facet area
 
 - **WHEN** the chip row renders
-- **THEN** at most the scope chips, the structured chip, the reset chip
-  plus the kept location/group rows appear — the former GovData live
-  toggle, the live format chips, the live organization chips and the DB
-  portal-value facet row are gone
+- **THEN** at most the scope chips, the reset chip plus the kept
+  location/group rows appear — the structured chip, the former GovData
+  live toggle, the live format chips, the live organization chips and
+  the DB portal-value facet row are gone
 
 #### Scenario: Structured chip narrows per scope
-
-- **WHEN** the structured chip is active and a search runs
-- **THEN** the scope determines the filtering: GovData narrows by the
-  loader-backed formats, Portal (aus Datenbank) narrows DB results to
-  loader-backed mimetypes, Genesis results are tables and pass
-  regardless (dataset-search: structured-data scope chip)
+- **WHEN** a search runs with any scope (the structured chip no longer
+  exists — the narrowing is unconditional per dataset-search:
+  structured-only searching)
+- **THEN** the results carry only loader-backed kinds, no chip state
+  and no narrowing hint appears in the pane
 
 #### Scenario: Anonymous/offline state
 
 - **WHEN** no user is logged in or the search backend is unreachable
 - **THEN** the chip row shows a disabled/hint state (no chips, no error
   spam), and chat downgrade paths behave as specified previously
-
 ### Requirement: Pane session follows the design lifecycle
 
 The agent pane conversation SHALL belong to the current flow design:
