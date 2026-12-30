@@ -71,7 +71,7 @@
   "overrides": {
     "editorconfig": "^4.0.3",
     "glob": "^14.0.6",
-    "minimatch": "^11.0.13",
+    "minimatch": "^11.0.31",
     "tar": "^8.1.8"
   }
 }
