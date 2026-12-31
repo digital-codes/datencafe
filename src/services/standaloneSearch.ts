@@ -144,15 +144,15 @@ async function search(): Promise<void> {
   }
 }
 
-function toggleSelected(key: string): void {
+async function toggleSelected(key: string): Promise<void> {
   const i = state.selected.findIndex((d) => d.key === key);
   if (i >= 0) {
     state.selected.splice(i, 1);
-    return;
+  } else {
+    const d = state.list.find((x) => x.key === key);
+    if (d) state.selected.push(d);
   }
-  const d = state.list.find((x) => x.key === key);
-  if (d) state.selected.push(d);
-  void syncSelectionLock();
+  await syncSelectionLock();
 }
 
 function isSelected(key: string): boolean {

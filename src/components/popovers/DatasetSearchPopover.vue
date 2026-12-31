@@ -145,8 +145,8 @@ function runSearch(): void {
   void s.search();
 }
 
-function toggle(key: string): void {
-  s.toggleSelected(key);
+async function toggle(key: string): Promise<void> {
+  await s.toggleSelected(key);
 }
 
 function kindOf(mimetype: string): string {

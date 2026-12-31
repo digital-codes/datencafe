@@ -448,17 +448,21 @@
   cross-port deployment talk to the proxy; default behaviour for
   same-origin unchanged; dataset-io spec updated if observable.
 
-## 4. Isolate the intermittent parallel-suite timing flake
+## 4. Isolate the intermittent parallel-suite timing flake — DONE 2026-12-31
 
 - **What** (phase-08 handover item 4): one timing flake in the full
   parallel `npx vitest run` (green on rerun) predates phase 08 — worth
   isolating before it blocks a build gate. Session 2026-12-17 ran the
   suite three times (367 passed / 6 skipped) without a hit.
-- **How to resume**: run the suite repeatedly
-  (`npx vitest run --sequence.concurrent=true` variants / CI loop),
-  keep the first failing run's log, bisect the file pair that races.
-- **Acceptance**: either a deterministic test (fake timers/await) or a
-  documented reproduce command and a skipped-tracked issue.
+- **Evidence (CI job 163901618713, 2026-12-31)**: all 639 runnable tests
+  passed, but Vitest exited 1 because `datasetSearchSheet.test.ts` left
+  `syncSelectionLock()` importing the agent prompts after jsdom teardown.
+- **Fix**: `standaloneSearch.toggleSelected()` now returns its lock-sync
+  promise; UI/store test callers await it, and the component test explicitly
+  drains the promise after checkbox selection.
+- **Verify**: `npm run typecheck && npm test -- tests/datasetSearchSheet.test.ts
+  tests/standaloneSearch.test.ts` (repeat targeted CI loops first), then the
+  normal full `npm test` command.
 
 ## 10b. iOS max-width media queries dead on the old iPhone (mystery)
 

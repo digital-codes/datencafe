@@ -84,8 +84,8 @@ describe("standalone search store", () => {
     const st = s.standaloneSearch();
     st.setQuery("x");
     await st.search();
-    st.toggleSelected("bw|pkg-a");
-    st.toggleSelected("ka-tp|pkg-b");
+    await st.toggleSelected("bw|pkg-a");
+    await st.toggleSelected("ka-tp|pkg-b");
     expect(st.isSelected("bw|pkg-a")).toBe(true);
     await st.syncSelectionLock();
 
@@ -103,8 +103,8 @@ describe("standalone search store", () => {
     void agent;
 
     // unchecking everything clears the lock
-    st.toggleSelected("bw|pkg-a");
-    st.toggleSelected("ka-tp|pkg-b");
+    await st.toggleSelected("bw|pkg-a");
+    await st.toggleSelected("ka-tp|pkg-b");
     await st.syncSelectionLock();
     const agent2 = (await import("@/services/agent")).useAgent();
     expect(agent2.datasetLock).toBeNull();
@@ -117,7 +117,7 @@ describe("standalone search store", () => {
     const st = s.standaloneSearch();
     st.setQuery("x");
     await st.search();
-    st.toggleSelected("bw|pkg-a");
+    await st.toggleSelected("bw|pkg-a");
     await st.syncSelectionLock();
 
     const { useAgent } = await import("@/services/agent");
