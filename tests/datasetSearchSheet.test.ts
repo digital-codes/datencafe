@@ -71,9 +71,11 @@ describe("dataset search sheet", () => {
     await w.get("button").trigger("click");
     await flushPromises();
     await w.find("input[type='checkbox']").setValue(true);
+    await flushPromises();
     expect(w.text()).toContain("Auswahl");
     expect(w.text()).toContain("A");
     await w.find("input[type='checkbox']").setValue(false);
+    await flushPromises();
     expect(w.find(".tray").exists()).toBe(false);
   });
 
